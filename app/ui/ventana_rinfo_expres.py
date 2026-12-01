@@ -1,0 +1,573 @@
+# -*- coding: utf-8 -*-
+"""
+ventana_rinfo_expres.py — Acción 7, «RINFO exprés» (petición de Víctor, 1 dic 2026): un RINFO con solo uno o
+varios materiales de un proveedor, para una oferta puntual o para corregir un precio mal cargado.
+
+Una ventana en tres pasos:
+  1. Materiales: se escriben o pegan los códigos SAP; cada uno sale como una etiqueta (✔ del proveedor, ✘ de otro
+     proveedor o sin Registro Info). Si no hay Purchasing, el aviso de siempre con «Descargar el Purchasing de SAP»
+     y «Crear desde cero».
+  2. Qué hacer y la LÍNEA DE TIEMPO: «Oferta puntual», «Corregir un precio» (se pulsa la barra del periodo) o
+     «Precio nuevo desde una fecha»; fechas con atajos; un precio por material para todos los hoteles, con la opción
+     de poner otro en alguno; arriba «Ahora en SAP» y abajo «Quedará en SAP», que cambia al momento.
+  3. Resumen y «Generar RINFO exprés».
+
+La lógica está en app/comun/rinfo_expres.py (sin tkinter, con pruebas). La ventana no lee archivos: recibe
+`buscar(codigos)` (se llama en un hilo) y `generar(peticion)`, y `descargar(nombre_proveedor)` para la ayuda de SAP.
+
+Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de
+Víctor Alejandro Martín Andrade (VAMA).
+"""
+import datetime as _dt
+import threading
+import tkinter as tk
+
+from app.comun import rinfo_expres as RX
+from app.comun.datos_tarifa import CENTROS_TARIFA
+from app.comun.tarifa_constants import (
+    C_ACCENT, C_BG, C_DARK, C_ERROR, C_SUCCESS, C_TEXT, FONT_BOLD, FONT_LABEL, FONT_SMALL, FONT_SUB,
+    FONT_TITLE,
+)
+from app.comun.tarifa_core import ajustar_geometria_pantalla, cargar_icono_ventana
+
+TITULO = "RINFO exprés"
+MODOS = (("oferta", "🏷️  Oferta puntual", "Un precio entre dos fechas; al acabar vuelve el precio anterior."),
+         ("corregir", "🛠️  Corregir un precio", "Pulsa en la línea de tiempo el periodo mal cargado."),
+         ("nuevo", "➡️  Precio nuevo desde una fecha", "El precio nuevo empieza ese día; el anterior se cierra."))
+C_ETIQ_OK, C_ETIQ_MAL = "#E3F4EA", "#FBE3E1"
+C_BARRA, C_BARRA_TXT = "#5B86B8", "#FFFFFF"
+C_NUEVO, C_REANUDA, C_PISTA = "#F0A500", "#A9C6E8", "#E6EBF2"
+ANCHO_SIGLA, ALTO_FILA = 96, 22
+MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+class VentanaRinfoExpres(tk.Toplevel):
+    def __init__(self, parent, buscar, generar, descargar=None, hoy=None, texto_inicial=""):
+        super().__init__(parent)
+        self.title(TITULO)
+        self.configure(bg=C_BG)
+        cargar_icono_ventana(self)
+        self._buscar, self._generar, self._descargar = buscar, generar, descargar
+        self._hoy = hoy or _dt.date.today()
+        self._datos = None              # lo que devuelve buscar()
+        self._modo = tk.StringVar(value="oferta")
+        self._var_ini, self._var_fin = tk.StringVar(), tk.StringVar()
+        self._var_tel = tk.StringVar()
+        self._mat_activo = tk.StringVar()
+        self._precio = {}               # material → StringVar (precio para todos los hoteles)
+        self._por_hotel = {}            # material → BooleanVar
+        self._precio_hotel = {}         # (material, centro) → StringVar
+        self._hotel_on = {}             # (material, centro) → BooleanVar
+        self._periodo_elegido = None
+        self._pendiente = None
+        self._construir()
+        if texto_inicial:
+            self._var_codigos.set(texto_inicial)
+        ajustar_geometria_pantalla(self, 980)
+        self.protocol("WM_DELETE_WINDOW", self.destroy)
+        self.after(50, lambda: self._ent_codigos.focus_set())
+
+    # ── Construcción ──────────────────────────────────────────────────────────────────────────────────────────
+    def _construir(self):
+        hdr = tk.Frame(self, bg=C_DARK, padx=16, pady=10)
+        hdr.pack(fill="x")
+        tk.Label(hdr, text="⚡  RINFO exprés", bg=C_DARK, fg=C_ACCENT, font=FONT_TITLE).pack(anchor="w")
+        tk.Label(hdr, text="Ofertas puntuales y correcciones de precio de uno o varios materiales, sin rehacer el "
+                           "RINFO entero.", bg=C_DARK, fg="#BDD5F0", font=FONT_SUB).pack(anchor="w")
+
+        # Paso 3 (se coloca antes que el cuerpo para que siempre se vea)
+        pie = tk.Frame(self, bg="#E9EEF5", padx=16, pady=10)
+        pie.pack(fill="x", side="bottom")
+        self._lbl_resumen = tk.Label(pie, text="", bg="#E9EEF5", fg=C_TEXT, font=FONT_LABEL, justify="left",
+                                     wraplength=700, anchor="w")
+        self._lbl_resumen.pack(side="left", fill="x", expand=True)
+        tk.Button(pie, text="Cancelar", font=FONT_LABEL, relief="flat", bg="#D8DEE8", padx=12,
+                  command=self.destroy).pack(side="right", padx=(8, 0))
+        self._btn_generar = tk.Button(pie, text="⚡  Generar RINFO exprés", font=FONT_BOLD, bg=C_SUCCESS, fg="white",
+                                      relief="flat", padx=14, pady=4, cursor="hand2", state="disabled",
+                                      command=self._pulsar_generar)
+        self._btn_generar.pack(side="right")
+
+        cuerpo = tk.Frame(self, bg=C_BG, padx=16, pady=10)
+        cuerpo.pack(fill="both", expand=True)
+
+        # Paso 1
+        self._titulo_paso(cuerpo, "1", "Materiales (códigos SAP del mismo proveedor)")
+        f1 = tk.Frame(cuerpo, bg=C_BG)
+        f1.pack(fill="x")
+        self._var_codigos = tk.StringVar()
+        self._ent_codigos = tk.Entry(f1, textvariable=self._var_codigos, font=("Segoe UI", 11))
+        self._ent_codigos.pack(side="left", fill="x", expand=True, ipady=3)
+        self._ent_codigos.bind("<Return>", lambda _e: self._lanzar_busqueda())
+        self._btn_buscar = tk.Button(f1, text="Buscar", font=FONT_BOLD, bg="#285FA8", fg="white", relief="flat",
+                                     padx=14, cursor="hand2", command=self._lanzar_busqueda)
+        self._btn_buscar.pack(side="left", padx=(8, 0))
+        tk.Label(cuerpo, text="Puedes pegar varios, separados por comas o en líneas distintas.", bg=C_BG,
+                 fg="#777", font=FONT_SMALL).pack(anchor="w")
+        self._frm_etiquetas = tk.Frame(cuerpo, bg=C_BG)
+        self._frm_etiquetas.pack(fill="x", pady=(6, 0))
+        self._lbl_purchasing = tk.Label(cuerpo, text="", bg=C_BG, fg="#285FA8", font=FONT_BOLD, justify="left",
+                                        wraplength=920, anchor="w")
+        self._lbl_purchasing.pack(fill="x")
+        self._frm_aviso = tk.Frame(cuerpo, bg=C_BG)
+        self._frm_aviso.pack(fill="x")
+
+        # Paso 2 (se enseña al encontrar los materiales)
+        self._frm_paso2 = tk.Frame(cuerpo, bg=C_BG)
+        self._construir_paso2(self._frm_paso2)
+
+    def _titulo_paso(self, padre, numero, texto):
+        f = tk.Frame(padre, bg=C_BG)
+        f.pack(fill="x", pady=(6, 4))
+        tk.Label(f, text=f" {numero} ", bg=C_ACCENT, fg=C_DARK, font=FONT_BOLD).pack(side="left")
+        tk.Label(f, text=f"  {texto}", bg=C_BG, fg=C_TEXT, font=FONT_BOLD).pack(side="left")
+
+    def _construir_paso2(self, padre):
+        self._titulo_paso(padre, "2", "Qué quieres hacer")
+        fm = tk.Frame(padre, bg=C_BG)
+        fm.pack(fill="x")
+        self._btn_modo = {}
+        for clave, texto, ayuda in MODOS:
+            b = tk.Radiobutton(fm, text=texto, variable=self._modo, value=clave, indicatoron=False,
+                               font=FONT_BOLD, padx=10, pady=6, bg="#DCE4EF", selectcolor=C_ACCENT,
+                               relief="flat", cursor="hand2", command=self._cambiar_modo)
+            b.pack(side="left", padx=(0, 6))
+            self._btn_modo[clave] = b
+        self._lbl_ayuda_modo = tk.Label(padre, text=MODOS[0][2], bg=C_BG, fg="#555", font=FONT_SMALL)
+        self._lbl_ayuda_modo.pack(anchor="w", pady=(2, 4))
+
+        ff = tk.Frame(padre, bg=C_BG)
+        ff.pack(fill="x")
+        tk.Label(ff, text="Desde", bg=C_BG, font=FONT_BOLD).pack(side="left")
+        self._ent_ini = tk.Entry(ff, textvariable=self._var_ini, width=11, font=("Segoe UI", 10), justify="center")
+        self._ent_ini.pack(side="left", padx=(4, 8))
+        tk.Label(ff, text="hasta", bg=C_BG, font=FONT_BOLD).pack(side="left")
+        self._ent_fin = tk.Entry(ff, textvariable=self._var_fin, width=11, font=("Segoe UI", 10), justify="center")
+        self._ent_fin.pack(side="left", padx=(4, 12))
+        for texto, fn in (("Hoy → fin de mes", self._atajo_mes), ("Mes que viene", self._atajo_mes_siguiente),
+                          ("Hasta fin de año", self._atajo_anio)):
+            tk.Button(ff, text=texto, font=FONT_SMALL, relief="flat", bg="#E2E8F0", padx=6, cursor="hand2",
+                      command=fn).pack(side="left", padx=(0, 4))
+        self._frm_tel = tk.Frame(ff, bg=C_BG)
+        tk.Label(self._frm_tel, text="   Teléfono del proveedor", bg=C_BG, font=FONT_BOLD).pack(side="left")
+        tk.Entry(self._frm_tel, textvariable=self._var_tel, width=12, font=("Segoe UI", 10)).pack(side="left",
+                                                                                                padx=4)
+        for v in (self._var_ini, self._var_fin):
+            v.trace_add("write", lambda *_a: self._programar_refresco())
+
+        self._frm_mats = tk.Frame(padre, bg=C_BG)
+        self._frm_mats.pack(fill="x", pady=(8, 2))
+        self._frm_material = tk.Frame(padre, bg=C_BG)
+        self._frm_material.pack(fill="x")
+
+        lin = tk.Frame(padre, bg="white", highlightbackground="#C8D2E0", highlightthickness=1)
+        lin.pack(fill="both", expand=True, pady=(8, 0))
+        self._cv = tk.Canvas(lin, bg="white", height=300, highlightthickness=0)
+        barra = tk.Scrollbar(lin, orient="vertical", command=self._cv.yview)
+        self._cv.configure(yscrollcommand=barra.set)
+        barra.pack(side="right", fill="y")
+        self._cv.pack(side="left", fill="both", expand=True)
+        self._cv.bind("<MouseWheel>", lambda e: self._cv.yview_scroll(int(-e.delta / 120), "units"))
+        self._cv.bind("<Configure>", lambda _e: self._programar_refresco())
+
+    # ── Paso 1: buscar ────────────────────────────────────────────────────────────────────────────────────────
+    def _lanzar_busqueda(self):
+        codigos = RX.parsear_codigos(self._var_codigos.get())
+        if not codigos:
+            self._lbl_purchasing.config(text="Escribe al menos un código SAP.", fg=C_ERROR)
+            return
+        self._btn_buscar.config(state="disabled", text="Buscando…")
+        self._lbl_purchasing.config(text="Buscando en los Purchasing de TARIFAS…", fg="#285FA8")
+        caja = {}
+        hilo = threading.Thread(target=lambda: caja.update(r=self._buscar_seguro(codigos)), daemon=True)
+        hilo.start()
+
+        def esperar():
+            if hilo.is_alive():
+                self.after(120, esperar)
+                return
+            self._btn_buscar.config(state="normal", text="Buscar")
+            self.mostrar(caja.get("r"))
+        self.after(120, esperar)
+
+    def _buscar_seguro(self, codigos):
+        try:
+            return self._buscar(codigos)
+        except Exception as e:  # noqa: BLE001
+            return {"error": str(e)}
+
+    def mostrar(self, datos):
+        """Pinta el resultado de buscar() (se puede llamar directamente, p. ej. desde las pruebas)."""
+        self._datos = datos or {}
+        for w in self._frm_etiquetas.winfo_children() + self._frm_aviso.winfo_children():
+            w.destroy()
+        if self._datos.get("error"):
+            self._lbl_purchasing.config(text=f"No se ha podido buscar: {self._datos['error']}", fg=C_ERROR)
+            return
+        for cod, info in self._datos.get("detalle", {}).items():
+            self._etiqueta(f"✔ {cod}  {info.get('texto', '')}", True)
+        for cod, otro in self._datos.get("otro_proveedor", {}).items():
+            self._etiqueta(f"✘ {cod}  es de otro proveedor ({otro}): no se puede mezclar", False)
+        for cod in self._datos.get("fuera", []):
+            self._etiqueta(f"✘ {cod}  no está en el Purchasing elegido: descarga uno más reciente", False)
+        for cod in self._datos.get("de_baja", []):
+            self._etiqueta(f"✘ {cod}  dado de baja en SAP en todos los hoteles: reactívalo antes en SAP", False)
+        for cod in self._datos.get("con_escalas", []):
+            self._etiqueta(f"✘ {cod}  tiene escalado de precio en SAP: hazlo con el RINFO completo", False)
+        sin = self._datos.get("sin_registro", [])
+        modo_cero = self._datos.get("modo") == "cero"
+        if not modo_cero:
+            for cod in sin:
+                self._etiqueta(f"✘ {cod}  sin Registro Info en ningún Purchasing", False)
+        pur = self._datos.get("purchasing")
+        if pur and not modo_cero:
+            fecha = pur[2].strftime("%d/%m/%Y %H:%M") if pur[2] else ""
+            self._lbl_purchasing.config(
+                text=f"Proveedor: {self._datos.get('nombre', '')}   ·   Purchasing: «{pur[1]}» ({fecha})", fg="#285FA8")
+            for linea in self._datos.get("avisos_purchasing", []):
+                tk.Label(self._frm_aviso, text="⚠  " + linea, bg="#FFF1D6", fg="#7A4B00", font=FONT_SMALL,
+                         justify="left", wraplength=920, anchor="w", padx=8, pady=3).pack(fill="x", pady=(2, 0))
+        elif not modo_cero:
+            self._lbl_purchasing.config(text="", fg="#285FA8")
+        if not self._datos.get("detalle") and sin and not modo_cero:
+            self._aviso_sin_purchasing()
+            self._frm_paso2.pack_forget()
+            self._btn_generar.config(state="disabled")
+            self._lbl_resumen.config(text="")
+            return
+        if modo_cero:
+            self._lbl_purchasing.config(
+                text=f"🆕 Registro Info nuevo, desde cero: {self._datos.get('nombre', '')}"
+                     + (f" [{self._datos.get('proveedor')}]" if self._datos.get("proveedor") else ""), fg="#1A7A40")
+            self._frm_tel.pack(side="left")
+            self._var_tel.set(self._datos.get("telefono", ""))
+        else:
+            self._frm_tel.pack_forget()
+        if self._datos.get("detalle"):
+            self._preparar_paso2()
+
+    def _etiqueta(self, texto, ok):
+        tk.Label(self._frm_etiquetas, text=texto, bg=C_ETIQ_OK if ok else C_ETIQ_MAL,
+                 fg="#1E5631" if ok else "#8B1E14", font=FONT_SMALL, padx=8, pady=2, anchor="w").pack(
+            fill="x", pady=1)
+
+    def _aviso_sin_purchasing(self):
+        """Lo mismo que al crear un RINFO sin Purchasing: descargarlo de SAP o crear el Registro Info desde cero."""
+        caja = tk.Frame(self._frm_aviso, bg="#8B5A00", padx=12, pady=8)
+        caja.pack(fill="x", pady=(6, 0))
+        tk.Label(caja, text="⚠  No se encontró Purchasing Info Records con estos materiales", bg="#8B5A00",
+                 fg="white", font=FONT_BOLD).pack(anchor="w")
+        nombre = self._datos.get("nombre", "")
+        tk.Label(caja, text=(f"Proveedor en el catálogo: {nombre}. " if nombre else "")
+                 + "Descárgalo de SAP y guárdalo en TARIFAS, o crea el Registro Info desde cero.",
+                 bg="#8B5A00", fg="#FFD99A", font=FONT_SMALL, wraplength=900, justify="left").pack(anchor="w")
+        fb = tk.Frame(caja, bg="#8B5A00")
+        fb.pack(fill="x", pady=(6, 0))
+        tk.Button(fb, text="📥  Descargar el Purchasing de SAP", font=FONT_BOLD, relief="flat", padx=10,
+                  cursor="hand2", command=lambda: self._descargar and self._descargar(nombre)).pack(side="left")
+        boton_cero = tk.Button(fb, text="🆕  Crear desde cero", font=FONT_BOLD, relief="flat", padx=10,
+                               bg="#1A7A40", fg="white", cursor="hand2", command=self._crear_desde_cero)
+        boton_cero.pack(side="left", padx=(8, 0))
+        if not self._datos.get("cero"):
+            boton_cero.config(state="disabled")
+            tk.Label(caja, text=self._datos.get("motivo_sin_cero", ""), bg="#8B5A00", fg="#FFD99A",
+                     font=FONT_SMALL, wraplength=900, justify="left").pack(anchor="w", pady=(4, 0))
+
+    def _crear_desde_cero(self):
+        datos = dict(self._datos.get("cero") or {})
+        datos["modo"] = "cero"
+        for w in self._frm_aviso.winfo_children():
+            w.destroy()
+        self.mostrar(datos)
+
+    # ── Paso 2 ────────────────────────────────────────────────────────────────────────────────────────────────
+    def _preparar_paso2(self):
+        det = self._datos["detalle"]
+        if not self._frm_paso2.winfo_ismapped():
+            self._frm_paso2.pack(fill="both", expand=True)
+            self._agrandar()
+        for w in self._frm_mats.winfo_children():
+            w.destroy()
+        for mat, info in det.items():
+            self._precio.setdefault(mat, tk.StringVar())
+            self._por_hotel.setdefault(mat, tk.BooleanVar(value=False))
+            for centro in self._centros_de(mat):
+                self._hotel_on.setdefault((mat, centro), tk.BooleanVar(value=self._datos.get("modo") != "cero"))
+                self._precio_hotel.setdefault((mat, centro), tk.StringVar())
+        if len(det) > 1:
+            tk.Label(self._frm_mats, text="Material:", bg=C_BG, font=FONT_BOLD).pack(side="left")
+            for mat in det:
+                tk.Radiobutton(self._frm_mats, text=mat, variable=self._mat_activo, value=mat, indicatoron=False,
+                               font=FONT_SMALL, padx=8, pady=3, bg="#DCE4EF", selectcolor="#BFD3EE",
+                               relief="flat", command=self._pintar_material).pack(side="left", padx=(4, 0))
+        self._mat_activo.set(next(iter(det)))
+        if not self._var_ini.get():
+            self._aplicar_fechas(*RX.fechas_por_modo(self._modo.get(), self._hoy, self._periodos_ref()))
+        self._pintar_material()
+
+    def _agrandar(self):
+        """Al aparecer el paso 2 la ventana se hace alta (la línea de tiempo necesita sitio), sin salirse de la
+        pantalla."""
+        self.update_idletasks()
+        alto = min(self.winfo_screenheight() - 80, 900)
+        ancho = max(self.winfo_width(), min(self.winfo_screenwidth() - 40, 1000))
+        x = max(0, min(self.winfo_x(), self.winfo_screenwidth() - ancho))
+        self.geometry(f"{ancho}x{alto}+{x}+{max(0, min(self.winfo_y(), 20))}")
+
+    def _centros_de(self, mat):
+        info = self._datos["detalle"][mat]
+        if self._datos.get("modo") == "cero":
+            return [c for _s, c, _n in CENTROS_TARIFA]
+        return list(info.get("centros") or [])
+
+    def _periodos_ref(self, mat=None):
+        mat = mat or self._mat_activo.get()
+        info = (self._datos or {}).get("detalle", {}).get(mat) or {}
+        periodos = info.get("periodos", {})
+        for centro in self._centros_de(mat) if mat else []:
+            if periodos.get(centro):
+                return periodos[centro]
+        return []
+
+    def _pintar_material(self):
+        mat = self._mat_activo.get()
+        info = self._datos["detalle"][mat]
+        for w in self._frm_material.winfo_children():
+            w.destroy()
+        actual = RX.precio_vigente(self._periodos_ref(mat), self._hoy)
+        ref = actual["precio"] if actual else info.get("precio_ref")
+        um = (actual or {}).get("um") or info.get("um") or ""
+        fila = tk.Frame(self._frm_material, bg=C_BG)
+        fila.pack(fill="x")
+        tk.Label(fila, text=f"{mat}  {info.get('texto', '')}", bg=C_BG, fg=C_TEXT, font=("Segoe UI", 10, "bold")
+                 ).pack(side="left")
+        tk.Label(fila, text=(f"   precio actual {RX.fmt_precio(ref)} €" + (f"/{um}" if um else "")) if ref else
+                 "   sin precio vigente", bg=C_BG, fg="#555", font=FONT_LABEL).pack(side="left")
+        fila2 = tk.Frame(self._frm_material, bg=C_BG)
+        fila2.pack(fill="x", pady=(4, 0))
+        tk.Label(fila2, text="Precio nuevo", bg=C_BG, font=FONT_BOLD).pack(side="left")
+        ent = tk.Entry(fila2, textvariable=self._precio[mat], width=10, font=("Segoe UI", 11), justify="right")
+        ent.pack(side="left", padx=(6, 2))
+        tk.Label(fila2, text="€", bg=C_BG, font=FONT_BOLD).pack(side="left")
+        self._lbl_cambio = tk.Label(fila2, text="", bg=C_BG, font=FONT_BOLD)
+        self._lbl_cambio.pack(side="left", padx=(8, 16))
+        if self._datos.get("modo") != "cero":   # desde cero, un precio por material (como en una tarifa)
+            tk.Checkbutton(fila2, text="Precio distinto en algún hotel", variable=self._por_hotel[mat], bg=C_BG,
+                           font=FONT_SMALL, command=self._pintar_material).pack(side="left")
+        hoteles = tk.Frame(self._frm_material, bg=C_BG)
+        hoteles.pack(fill="x", pady=(4, 0))
+        sigla = {c: s for s, c, _n in CENTROS_TARIFA}
+        for centro in self._centros_de(mat):
+            caja = tk.Frame(hoteles, bg=C_BG)
+            caja.pack(side="left", padx=(0, 6))
+            tk.Checkbutton(caja, text=sigla.get(centro, centro), variable=self._hotel_on[(mat, centro)], bg=C_BG,
+                           font=FONT_BOLD, command=self._programar_refresco).pack(side="left")
+            if self._por_hotel[mat].get():
+                tk.Entry(caja, textvariable=self._precio_hotel[(mat, centro)], width=6, font=FONT_SMALL,
+                         justify="right").pack(side="left")
+        for var in [self._precio[mat]] + [self._precio_hotel[(mat, c)] for c in self._centros_de(mat)]:
+            if not getattr(var, "_vigilada", False):
+                var.trace_add("write", lambda *_a: self._programar_refresco())
+                var._vigilada = True
+        ent.focus_set()
+        self._programar_refresco()
+
+    def _precios_material(self, mat):
+        """{centro: precio | None} de los hoteles marcados."""
+        base = RX.leer_precio(self._precio[mat].get())
+        salida = {}
+        for centro in self._centros_de(mat):
+            if not self._hotel_on[(mat, centro)].get():
+                continue
+            propio = RX.leer_precio(self._precio_hotel[(mat, centro)].get()) if self._por_hotel[mat].get() else None
+            salida[centro] = propio if propio is not None else base
+        return salida
+
+    # Atajos de fechas y modos
+    def _aplicar_fechas(self, ini, fin):
+        self._var_ini.set(RX.fmt_fecha(ini))
+        self._var_fin.set(RX.fmt_fecha(fin))
+
+    def _atajo_mes(self):
+        self._aplicar_fechas(self._hoy, RX.fin_de_mes(self._hoy))
+
+    def _atajo_mes_siguiente(self):
+        ini = RX.fin_de_mes(self._hoy) + RX.DIA
+        self._aplicar_fechas(ini, RX.fin_de_mes(ini))
+
+    def _atajo_anio(self):
+        self._aplicar_fechas(RX.leer_fecha(self._var_ini.get()) or self._hoy, _dt.date(self._hoy.year, 12, 31))
+
+    def _cambiar_modo(self):
+        modo = self._modo.get()
+        self._lbl_ayuda_modo.config(text=next(a for c, _t, a in MODOS if c == modo))
+        self._periodo_elegido = None
+        if self._datos and self._datos.get("detalle"):
+            self._aplicar_fechas(*RX.fechas_por_modo(modo, self._hoy, self._periodos_ref()))
+
+    # ── Línea de tiempo ───────────────────────────────────────────────────────────────────────────────────────
+    def _programar_refresco(self):
+        if self._pendiente is None:
+            self._pendiente = self.after(60, self._refrescar)
+
+    def _refrescar(self):
+        self._pendiente = None
+        if not self._datos or not self._datos.get("detalle"):
+            return
+        mat = self._mat_activo.get()
+        ini, fin = RX.leer_fecha(self._var_ini.get()), RX.leer_fecha(self._var_fin.get())
+        precios = self._precios_material(mat)
+        info = self._datos["detalle"][mat]
+        actual = RX.precio_vigente(self._periodos_ref(mat), self._hoy)
+        ref = actual["precio"] if actual else info.get("precio_ref")
+        base = RX.leer_precio(self._precio[mat].get())
+        c = RX.cambio(ref, base)
+        if hasattr(self, "_lbl_cambio") and self._lbl_cambio.winfo_exists():
+            self._lbl_cambio.config(
+                text="" if c is None else (f"{'▲' if c > 0 else '▼'} {abs(c) * 100:.0f} %"),
+                fg=C_ERROR if RX.es_cambio_grande(ref, base) else ("#1E5631" if c is not None and c < 0 else "#7A4B00"))
+        self._dibujar(mat, ini, fin, precios)
+        self._actualizar_resumen()
+
+    def _dibujar(self, mat, ini, fin, precios):
+        cv = self._cv
+        cv.delete("all")
+        ancho = max(cv.winfo_width(), 600)
+        periodos = self._datos["detalle"][mat].get("periodos", {})
+        centros = [c for c in self._centros_de(mat) if self._hotel_on[(mat, c)].get()] or self._centros_de(mat)
+        desde, hasta = RX.rango_linea_tiempo(ini, fin, self._hoy)
+        dias = max((hasta - desde).days, 1)
+        x0, x1 = ANCHO_SIGLA + 6, ancho - 10
+
+        # Los hoteles con los mismos periodos y el mismo precio nuevo van en una sola fila
+        grupos = RX.agrupar_hoteles(periodos, {c: precios.get(c) for c in centros}, centros)
+
+        def x(d):
+            d = min(max(d, desde), hasta)
+            return x0 + (x1 - x0) * (d - desde).days / dias
+
+        y = 6
+        for m in RX.meses_entre(desde, hasta):
+            cv.create_line(x(m), y + 14, x(m), 1000, fill="#EEF1F5")
+            cv.create_text(x(m) + 3, y + 6, text=f"{MESES[m.month - 1]} {m.year % 100:02d}", anchor="w",
+                           fill="#667", font=FONT_SMALL)
+        if desde <= self._hoy <= hasta:
+            cv.create_line(x(self._hoy), y + 14, x(self._hoy), 1000, fill=C_ERROR, dash=(2, 3))
+            cv.create_text(x(self._hoy) + 3, y + 18, text="hoy", anchor="w", fill=C_ERROR, font=FONT_SMALL)
+        y += 22
+        previa = RX.vista_previa(periodos, {c: precios.get(c) for c in centros if c in precios}, ini, fin)
+
+        def bloque(titulo, filas_fn):
+            nonlocal y
+            cv.create_text(6, y + 6, text=titulo, anchor="w", font=FONT_BOLD, fill=C_TEXT)
+            y += 16
+            for grupo in grupos:
+                centro = grupo[0]
+                cv.create_text(6, y + ALTO_FILA / 2, text=RX.etiqueta_hoteles(grupo), anchor="w", font=FONT_BOLD,
+                               fill="#334")
+                cv.create_rectangle(x0, y + 3, x1, y + ALTO_FILA - 3, fill=C_PISTA, outline="")
+                filas_fn(centro, y)
+                y += ALTO_FILA
+            y += 8
+
+        def ahora(centro, yy):
+            for p in periodos.get(centro, []):
+                a, b = p["inicio"] or RX.SIN_INICIO, p["fin"] or RX.SIN_FIN
+                if b < desde or a > hasta:
+                    continue
+                tag = f"p{centro}_{p['id']}"
+                cv.create_rectangle(x(a), yy + 3, x(b) + 1, yy + ALTO_FILA - 3, fill=C_BARRA, outline="white",
+                                    tags=(tag, "periodo"))
+                if x(b) - x(a) > 46:
+                    cv.create_text((x(a) + x(b)) / 2, yy + ALTO_FILA / 2, text=f"{RX.fmt_precio(p['precio'])} €",
+                                   fill=C_BARRA_TXT, font=FONT_SMALL, tags=(tag, "periodo"))
+                cv.tag_bind(tag, "<Button-1>", lambda _e, per=p: self._elegir_periodo(per))
+            if ini and fin and fin >= ini:
+                cv.create_rectangle(x(ini), yy + 1, x(fin) + 1, yy + ALTO_FILA - 1, outline=C_NUEVO, width=2,
+                                    dash=(4, 2))
+
+        def quedara(centro, yy):
+            tramos = previa.get(centro)
+            lista = tramos["resultado"] if tramos else [
+                (p["inicio"] or RX.SIN_INICIO, p["fin"] or RX.SIN_FIN, p["precio"], "igual")
+                for p in periodos.get(centro, [])]
+            for a, b, precio, tipo in lista:
+                if b < desde or a > hasta:
+                    continue
+                color = {"nuevo": C_NUEVO, "reanuda": C_REANUDA}.get(tipo, C_BARRA)
+                cv.create_rectangle(x(a), yy + 3, x(b) + 1, yy + ALTO_FILA - 3, fill=color, outline="white")
+                if x(b) - x(a) > 46:
+                    texto = f"{RX.fmt_precio(precio)} €" + (" (vuelve)" if tipo == "reanuda" and
+                                                            x(b) - x(a) > 90 else "")
+                    cv.create_text((x(a) + x(b)) / 2, yy + ALTO_FILA / 2, text=texto,
+                                   fill=C_DARK if tipo != "igual" and tipo != "recortado" else C_BARRA_TXT,
+                                   font=FONT_SMALL)
+
+        bloque("Ahora en SAP" + ("   (pulsa el periodo a corregir)" if self._modo.get() == "corregir" else ""),
+               ahora)
+        bloque("Quedará en SAP", quedara)
+        ley = [(C_BARRA, "precio que ya hay"), (C_NUEVO, "precio nuevo"), (C_REANUDA, "vuelve el precio anterior")]
+        xx = 6
+        for color, texto in ley:
+            cv.create_rectangle(xx, y, xx + 12, y + 10, fill=color, outline="")
+            cv.create_text(xx + 16, y + 5, text=texto, anchor="w", font=FONT_SMALL, fill="#445")
+            xx += 30 + 7 * len(texto)
+        cv.config(scrollregion=(0, 0, ancho, y + 20))
+
+    def _elegir_periodo(self, periodo):
+        if self._modo.get() != "corregir":
+            return
+        self._periodo_elegido = periodo
+        self._aplicar_fechas(*RX.fechas_por_modo("corregir", self._hoy, None, periodo))
+
+    # ── Paso 3 ────────────────────────────────────────────────────────────────────────────────────────────────
+    def peticion(self):
+        """Lo que se va a generar: {"modo", "materiales": {mat: {"inicio", "fin", "precios"}}, "telefono", ...}
+        y (errores, avisos)."""
+        ini, fin = RX.leer_fecha(self._var_ini.get()), RX.leer_fecha(self._var_fin.get())
+        materiales, todos = {}, {}
+        for mat in (self._datos or {}).get("detalle", {}):
+            precios = self._precios_material(mat)
+            for c, p in precios.items():
+                todos[(mat, c)] = p
+            if precios:
+                materiales[mat] = {"inicio": ini, "fin": fin, "precios": precios}
+        errores, avisos = RX.validar(ini, fin, todos, self._hoy)
+        for mat in materiales:
+            info = self._datos["detalle"][mat]
+            ref = (RX.precio_vigente(self._periodos_ref(mat), self._hoy) or {}).get("precio") or info.get(
+                "precio_ref")
+            if RX.es_cambio_grande(ref, RX.leer_precio(self._precio[mat].get())):
+                avisos.append(f"{mat}: el precio cambia más de un 30 % sobre el actual. Revisa que esté bien escrito.")
+        return {"modo": self._datos.get("modo", "existente"), "materiales": materiales,
+                "telefono": self._var_tel.get().strip(), "datos": self._datos}, errores, avisos
+
+    def _actualizar_resumen(self):
+        pet, errores, avisos = self.peticion()
+        if errores:
+            self._lbl_resumen.config(text="✘  " + "  ".join(errores), fg=C_ERROR)
+            self._btn_generar.config(state="disabled")
+            return
+        plan = {}
+        for mat, cfg in pet["materiales"].items():
+            periodos = self._datos["detalle"][mat].get("periodos", {})
+            for centro, tr in RX.vista_previa(periodos, cfg["precios"], cfg["inicio"], cfg["fin"]).items():
+                plan[(mat, centro)] = tr
+        r = RX.resumen_cambios(plan)
+        texto = (f"Se generará un RINFO con {r['materiales']} material(es) y {r['hoteles']} hotel(es): "
+                 f"{r['nuevas']} periodo(s) nuevo(s)")
+        if r["cambiadas"] or r["quitadas"]:
+            texto += f", {r['cambiadas']} recortado(s) y {r['quitadas']} sustituido(s)"
+        texto += "."
+        if avisos:
+            texto += "\n⚠  " + "\n⚠  ".join(avisos)
+        self._lbl_resumen.config(text=texto, fg="#8A5A00" if avisos else C_TEXT)
+        self._btn_generar.config(state="normal")
+
+    def _pulsar_generar(self):
+        pet, errores, _avisos = self.peticion()
+        if errores:
+            self._actualizar_resumen()
+            return
+        self.destroy()
+        self._generar(pet)
