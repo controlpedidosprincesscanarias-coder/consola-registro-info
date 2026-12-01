@@ -561,7 +561,7 @@ class CreadorRINFO:
         Col B  ( 2)  Tipo registro                = "0"
         Col C  ( 3)  Desc. categoría registro     = "Normal"
         Col D  ( 4)  Organización de compras      = "IC00"
-        Col E  ( 5)  Desc. org. compras           = "OC ISLAS CANARIAS"
+        Col E  ( 5)  Desc. org. compras           = "OC ISLAS CANANARIAS"
         Col F  ( 6)  Centro                       ← CENTROS_SAP_CANARIAS (código, por bloque)
         Col G  ( 7)  Nombre de centro             ← CENTROS_SAP_CANARIAS (nombre, por bloque)
         Col H  ( 8)  Grupo de compras             ← LISTADO col M
@@ -712,7 +712,7 @@ class CreadorRINFO:
             ws_h2.cell(row=idx, column=2,  value="0")                   # B  Tipo registro
             ws_h2.cell(row=idx, column=3,  value="Normal")              # C  Desc. categoría
             ws_h2.cell(row=idx, column=4,  value="IC00")                # D  Org. compras
-            ws_h2.cell(row=idx, column=5,  value="OC ISLAS CANARIAS") # E  Desc. org. compras
+            ws_h2.cell(row=idx, column=5,  value="OC ISLAS CANANARIAS") # E  Desc. org. compras
             ws_h2.cell(row=idx, column=6,  value=cod_centro)            # F  Centro
             ws_h2.cell(row=idx, column=7,  value=nom_centro)            # G  Nombre de centro
 
