@@ -1786,6 +1786,21 @@ Petición de Víctor, con una captura de la ventana tras generar LIBRERIA Y PAPE
 
 ---
 
+## 101. Acción 7: RINFO exprés (1 dic 2026, próxima compilación: v10.4.06) — PR en GitHub
+
+Petición de Víctor: «un nuevo punto: crear RINFO pero de solo uno o varios materiales de un mismo proveedor; se solicita un código SAP, la app busca la información en los Purchasing existentes y pregunta las fechas y el precio a aplicar en el periodo. Serviría para cargar ofertas puntuales y/o corregir precios mal cargados en un RINFO previo sin cargar todo el RINFO. ¿Cómo lo diseñarías? Algo curioso, visual y práctico». Propuesta aceptada con: 1A botón 7, 2A al acabar la oferta vuelve el precio anterior, 3A un precio para todos con opción por hotel, 4 solo código SAP, 5 sin Purchasing, el aviso de la creación del RINFO con descargarlo o crearlo desde cero.
+
+- **Lógica** (`app/comun/rinfo_expres.py`, sin tkinter): `calcular_tramos` decide qué pasa con cada periodo de SAP (igual, recortado, retrasado, sustituido o reanudado tras la oferta) y da también «cómo quedará»; los tres modos son el mismo cálculo con fechas distintas.
+- **Archivo** (`app/rinfo/generador_expres.py`): copia del Purchasing con solo esos materiales; H4 vacía y los materiales con escalado fuera (sus escalas cuelgan de la K de la H3); Z = X en lo que cambia; K 1..N; estructura de SAP como el RINFO de siempre. Con el Purchasing real de AHUMADOS (fuera del repositorio): 1 material, 2 hoteles, en menos de un segundo; oferta de diciembre, julio-noviembre cerrado y el precio de siempre de vuelta de enero a marzo.
+- **Ventana** (`app/ui/ventana_rinfo_expres.py`): etiquetas por código, aviso de Purchasing posterior, modos, fechas con atajos, precio con % de cambio (rojo si pasa del 30 %), hoteles, línea de tiempo «Ahora en SAP» / «Quedará en SAP» (hoteles iguales en una fila; en «Corregir» se pulsa la barra), resumen y «Generar». Se agranda al aparecer el paso 2.
+- **Sin Purchasing**: datos del catálogo y de Proveedores.xlsx, TARIFA mínima temporal y `CreadorRINFO` (probado de punta a punta con datos inventados).
+- **Errata corregida (commit propio):** el RINFO escribía «OC ISLAS CANANARIAS» en la descripción de la organización de compras; SAP la llama «OC ISLAS CANARIAS».
+- **Pruebas:** `tests/test_rinfo_expres.py` (26). Total: 422.
+- **Manual:** apartado «Acción 7 — RINFO exprés» con captura, tabla de acciones y ventana principal; v 10.4.06.
+- **No probado:** en Windows; **importar en SAP un exprés de un solo material** antes de usarlo de verdad (que SAP acepte un archivo con solo algunos materiales y deje los periodos como en «Quedará en SAP»).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

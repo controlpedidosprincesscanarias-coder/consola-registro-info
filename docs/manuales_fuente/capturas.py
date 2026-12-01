@@ -108,7 +108,7 @@ import tarifa_app  # noqa: E402
 # El inicio de sesión de Catálogo Asignaciones (sin red) se fotografía aparte (c_login); aquí se entra sin él.
 tarifa_app.App._iniciar_sesion_consola = lambda self: (self.deiconify(), self._tras_iniciar_sesion())
 # La versión que se enseña es la del .exe que llevará este manual (en el código fuente, APP_VERSION es la antigua).
-tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.00")
+tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.06")
 _crear_catalogo_demo()
 
 
@@ -345,6 +345,9 @@ def pasos(app):
         ("c_plantilla_rinfo", lambda: __import__("app.ui.ventana_plantilla_rinfo", fromlist=["x"]).VentanaPlantillaRinfo(
             app, TARIFAS, lambda r: None), lambda v: (v._lbl_zona_sub.config(text="(uno o varios a la vez)"),   # el texto de Windows (en Linux no hay arrastre)
                          [(v._zona, 1, "l"), (boton(v, "Examinar"), 2, "t")])[1]),
+        ("c_rinfo_expres", lambda: _rinfo_expres_demo(app), lambda v: [
+            (v._ent_codigos, 1, "b"), (v._btn_modo["oferta"].master, 2, "r"), (v._frm_material, 3, "r"),
+            (v._cv, 4, "l"), (v._btn_generar, 5, "t")]),
         ("c_rinfo_sin_tarifa", lambda: cri._ventana_sin_tarifa(app, [
             {"codigo": "10509001", "desc": "ROTULADOR PERMANENTE NEGRO", "fecha": "31/12/2026", "fila_h1": 12},
             {"codigo": "10509002", "desc": "SOBRE BLANCO 110X220 CAJA 500", "fecha": "31/12/2026", "fila_h1": 13}]), lambda v: [(de_clase(v, "Treeview"), 1, "ir"), (boton(v, "MANTENER"), 2, "t"), (boton(v, "DAR BAJA"), 3, "t")]),
@@ -386,6 +389,31 @@ DIF_DEMO = {
                  "proveedor": "PAPELERIA EJEMPLO SL"}]}
 SIMS_DEMO = {"accion4": {"irregulares": [{"codigo_dali": 10003, "tipo": "codigo_proveedor_distinto",
                                           "detalle": "El código de proveedor guardado es «P-500» y la tarifa trae «P-501»: no se toca."}]}}
+
+
+def _rinfo_expres_demo(app):
+    """(1 dic 2026) RINFO exprés con una oferta de diciembre (datos inventados, sin archivos)."""
+    import datetime as _dt
+    from app.comun.datos_tarifa import CENTROS_TARIFA
+    from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+    d = _dt.date
+    centros = [c for _s, c, _n in CENTROS_TARIFA]
+    periodos = {c: [{"id": i * 2 + 2, "inicio": d(2026, 4, 1), "fin": d(2027, 3, 31), "precio": 2.10, "por": 1,
+                     "um": "PI"}] for i, c in enumerate(centros)}
+    periodos["0910"] = [{"id": 40, "inicio": d(2026, 4, 1), "fin": d(2027, 3, 31), "precio": 2.25, "por": 1, "um": "PI"}]
+    datos = {"purchasing": ("", "Purchasing Info Records.xlsx", _dt.datetime(2026, 12, 1, 9, 12)),
+             "proveedor": "1009999", "nombre": "SUMINISTROS DEMO SL",
+             "detalle": {"10509011": {"texto": "BAYETA MICROFIBRA AZUL 40X40", "um": "PI", "centros": centros,
+                                      "periodos": periodos}},
+             "otro_proveedor": {"10509099": "PAPELERIA EJEMPLO SL"}, "sin_registro": [], "fuera": [],
+             "con_escalas": [], "de_baja": [], "avisos_purchasing": []}
+    v = VentanaRinfoExpres(app, lambda c: datos, lambda p: None, hoy=d(2026, 12, 1),
+                           texto_inicial="10509011, 10509099")
+    v.mostrar(datos)
+    v._precio["10509011"].set("1,85")
+    v.update()
+    v._refrescar()
+    return v
 
 
 def _purchasing_con_aviso(app, cri, tarifa):
@@ -499,7 +527,7 @@ def marcas_principal(v):
         (B(v, "Crear estructura PROYECTO"), 3, "ir"),
         (B(v, "Localizar").master.master if B(v, "Localizar") else None, 4, "tr"),
         (prog, 5, "r"),
-        (caja_de(v, [B(v, "Organizar artículos DALI").master, B(v, "Generar plantilla Tarifa").master]), 6, "tr"),
+        (caja_de(v, [B(v, "Organizar artículos DALI").master, B(v, "RINFO exprés").master]), 6, "tr"),
         (B(v, "Consultar el manual").master, 7, "tr"),
         (v.consola, 8, "ir"),
         (caja_de(v, [B(v, "guardar log"), B(v, "limpiar")]), 9, "b"),

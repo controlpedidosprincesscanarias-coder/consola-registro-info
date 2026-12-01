@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.00";
+const V = process.env.VERSION || "v 10.4.06";
 const L = require("./lib.js");
 const { p, vineta, pasos, h1, h2, imagen, leyenda, recuadro, tabla, flujo, portada, indice, generar } = L;
 const fecha = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
@@ -16,7 +16,7 @@ s.push(...indice([
   ["4. Preparar el proyecto", "Carpetas TARIFAS y RECURSOS y qué archivos van en cada una"],
   ["5. El catálogo DALI / SAP (Acciones 1, 2 y 5)", "ARTICULOS_DALI, catálogo completo, códigos SAP pendientes y listados de SAP"],
   ["6. Generar la TARIFA (Acciones 3 y 4)", "De la tarifa del proveedor a la TARIFA final; códigos SAP faltantes y duplicados"],
-  ["7. Crear el Registro Info (RINFO)", "Con un Purchasing Info Records existente o desde cero, y cargarlo en SAP; la plantilla de revisión de precios (Acción 6)"],
+  ["7. Crear el Registro Info (RINFO)", "Con un Purchasing Info Records existente o desde cero, y cargarlo en SAP; la plantilla de revisión de precios (Acción 6) y el RINFO exprés (Acción 7)"],
   ["8. Cambios en Catálogo Asignaciones", "Qué se envía a la web y cómo revisarlo antes"],
   ["9. Consultar el manual y actualizaciones", "La ayuda dentro de la app y las versiones nuevas"],
   ["10. Consulta rápida y problemas frecuentes", "Tablas de referencia"],
@@ -36,6 +36,7 @@ s.push(...tabla(["Acción", "Para qué sirve", "Cuándo usarla"], [
   ["4. Archivos [INCOMPLETOS]", "Abre en Excel una tarifa incompleta para corregirla a mano", "Si una tarifa queda [INCOMPLETO] (sin ninguna, sale sombreada)"],
   ["5. Asignar SAP pendientes", "Lista todos los artículos DALI activos sin código SAP para escribir sus códigos", "Cuando haya artículos sin código SAP"],
   ["6. Generar plantilla Tarifa desde RINFO", "Del RINFO o Purchasing de SAP saca la tarifa que se envía al proveedor para que rellene los precios nuevos", "En cada revisión de precios con un proveedor"],
+  ["7. RINFO exprés", "Un RINFO con solo uno o varios materiales: una oferta puntual o un precio mal cargado", "Para cambiar el precio de unos pocos materiales sin rehacer el RINFO entero"],
   ["Crear / Actualizar Registro Info", "Genera el RINFO de una TARIFA final (acceso rápido)", "Con la TARIFA ya completa"],
 ], [3000, 4300, 2338]));
 
@@ -69,7 +70,7 @@ s.push(...leyenda([[1, "**Carpeta del proyecto**: la ruta y el botón 📁 para 
   [3, "**Crear estructura PROYECTO**: crea las carpetas si empiezas de cero (capítulo 4)."],
   [4, "**Estado de TARIFA.xls**: si hay una tarifa de proveedor esperando en TARIFAS. **Buscar** la localiza."],
   [5, "**Progreso** de la acción en curso."],
-  [6, "**Acciones 1 a 6** (capítulos 5 y 6). La **4** sale sombreada mientras no haya tarifas [INCOMPLETO] en TARIFAS."],
+  [6, "**Acciones 1 a 7** (capítulos 5, 6 y 7). La **4** sale sombreada mientras no haya tarifas [INCOMPLETO] en TARIFAS."],
   [7, "**Consultar el manual**: escribe tu duda y pulsa Intro (capítulo 9)."],
   [8, "**Consola**: cada paso con su hora. Colores: SISTEMA (dorado), INFO (azul), OK (verde), WARN (amarillo, revisar) y ERROR (rojo)."],
   [9, "**guardar log** guarda la consola en un .txt; **limpiar** la vacía."],
@@ -257,6 +258,19 @@ s.push(...leyenda([[1, "**Periodo**: vacío y en amarillo, para que el proveedor
   [4, "**PRECIO** que tiene SAP hoy."], [5, "**REGISTRO INFO** de SAP de cada material (vacío si el material aún no lo tiene, por ejemplo en un RINFO todavía sin importar)."],
   [6, "**PRECIO NUEVO** y **FECHA INICIO**, en amarillo, para el proveedor. Los artículos que no cambian se dejan en blanco."]]));
 s.push(...recuadro("consejo", "Cuando el proveedor la devuelva", ["Guárdala en **TARIFAS** y úsala tal cual en **Crear / Actualizar Registro Info SAP**: la consola toma el **PRECIO NUEVO** donde esté relleno (y el precio de siempre donde no), lo dice en la consola, y propone en la ventana de fechas la **FECHA INICIO** que haya puesto el proveedor (hasta el final del periodo que indique o, si no, hasta el 31 de diciembre)."]));
+
+s.push(h2("Acción 7 — RINFO exprés (ofertas y correcciones de precio)"));
+s.push(p("Para cambiar el precio de **uno o varios materiales** de un proveedor sin rehacer el RINFO entero: cargar una **oferta puntual** o **corregir un precio** mal cargado en un RINFO anterior. Pulsa **7 · RINFO exprés**, escribe o pega los **códigos SAP** y pulsa **Buscar**:"));
+s.push(...imagen("c_rinfo_expres", 16, "RINFO exprés: una oferta de diciembre (datos de ejemplo)."));
+s.push(...leyenda([[1, "**Códigos SAP**, separados por comas o en líneas distintas. Cada uno sale debajo: ✔ en verde si se puede usar; ✘ en rojo si es de **otro proveedor**, no tiene **Registro Info**, está **dado de baja** en SAP o tiene **escalado de precio** (esos, con el RINFO completo)."],
+  [2, "**Qué quieres hacer**: **Oferta puntual** (de hoy a fin de mes; al acabar **vuelve el precio anterior**), **Corregir un precio** (pulsa en la línea de tiempo la barra del periodo mal cargado y se ponen sus fechas) o **Precio nuevo desde una fecha** (hasta el fin del periodo que hay ahora). Las fechas se pueden cambiar a mano o con los atajos."],
+  [3, "**Precio nuevo** para todos los hoteles marcados, con la diferencia sobre el precio actual (en rojo si pasa del 30 %, por si está mal escrito). Con **Precio distinto en algún hotel** se pone otro en el hotel que haga falta; desmarca los hoteles que no quieras cambiar."],
+  [4, "**Línea de tiempo**: arriba, **Ahora en SAP**; abajo, **Quedará en SAP**, que cambia al momento. Naranja, el precio nuevo; azul claro, el precio anterior que vuelve. Los hoteles con lo mismo van en una sola fila."],
+  [5, "**Generar RINFO exprés**: crea en TARIFAS «RINFO EXPRES <PROVEEDOR> [fecha].xlsx» con **solo esos materiales**."]]));
+s.push(...["El archivo sale de una **copia** del Purchasing más reciente de TARIFAS que tenga esos materiales (el Purchasing no se toca). Lleva solo esos materiales, con todas las fechas escritas: el periodo que se pisa se cierra la víspera, la oferta va entera y, después, el precio anterior **hasta su fecha de fin**.",
+  "En la consola queda, para cada material y hotel, cómo queda en SAP. Si hay un RINFO de ese proveedor guardado después que el Purchasing, sale el mismo aviso naranja que al crear un RINFO.",
+  "Si **no hay Purchasing** con esos materiales, sale el aviso de siempre con **Descargar el Purchasing de SAP** o **Crear desde cero**. Desde cero, los datos salen del catálogo y del Purchasing original de RECURSOS, como un Registro Info nuevo: eliges las fechas, el precio, los hoteles y el teléfono en la misma ventana."].map(t => vineta(t)));
+s.push(...recuadro("importante", "La primera vez", ["Antes de usarlo de verdad, importa en SAP un RINFO exprés de **un solo material** y comprueba en SAP que el precio queda como enseñaba «Quedará en SAP»."]));
 
 // ── 8 ──────────────────────────────────────────────────────────────────────
 s.push(h1("8. Cambios en Catálogo Asignaciones"));
