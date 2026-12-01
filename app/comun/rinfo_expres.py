@@ -506,3 +506,52 @@ def etiqueta_hoteles(centros):
     if len(siglas) <= 3:
         return " ".join(siglas)
     return f"{siglas[0]}…{siglas[-1]} ({len(siglas)})"
+
+
+def candidatos_proveedor(filas_proveedores, nombre, similitud, umbral=90, maximo=8):
+    """Los proveedores de Proveedores.xlsx que más se parecen a `nombre` (el del catálogo), para elegir en la ventana:
+    {"lista": [(parecido, nombre_sap, codigo_sap)] de más a menos parecido, "elegido": 0 | None}. Se propone el
+    primero solo si es el ÚNICO que llega al umbral (como el RINFO de siempre); si hay varios o ninguno, se elige a
+    mano. `filas_proveedores`: [(nombre_sap, codigo_sap)]; `similitud(a, b)` → 0..100."""
+    vistos, lista = set(), []
+    for nombre_sap, codigo in filas_proveedores or ():
+        nombre_sap = str(nombre_sap or "").strip()
+        if not nombre_sap or nombre_sap in vistos:
+            continue
+        vistos.add(nombre_sap)
+        lista.append((similitud(nombre or "", nombre_sap), nombre_sap, str(codigo or "").strip()))
+    lista.sort(key=lambda t: -t[0])
+    lista = lista[:maximo]
+    buenos = [t for t in lista if t[0] >= umbral]
+    return {"lista": lista, "elegido": 0 if len(buenos) == 1 else None}
+
+
+def ultima_tarifa_de(carpeta_tarifas, nombre_proveedor):
+    """La TARIFA final más reciente del proveedor en TARIFAS (por su «Proveedor:», C2), o None. Sin RINFO ni
+    temporales de Excel."""
+    import openpyxl
+    nombre = " ".join(str(nombre_proveedor or "").upper().split())
+    if not nombre:
+        return None
+    candidatos = []
+    try:
+        entradas = list(os.scandir(carpeta_tarifas))
+    except OSError:
+        return None
+    for e in entradas:
+        n = e.name
+        if (not e.is_file() or n.startswith("~$") or n.upper().startswith("RINFO ")
+                or not re.search(r"\[\d{2}-\d{2}-\d{4}\]\.xlsx$", n, re.IGNORECASE)):
+            continue
+        try:
+            wb = openpyxl.load_workbook(e.path, read_only=True, data_only=True)
+            try:
+                ws = wb["TARIFA"] if "TARIFA" in wb.sheetnames else wb.active
+                c2 = next(ws.iter_rows(min_row=2, max_row=2, min_col=3, max_col=3, values_only=True), (None,))[0]
+            finally:
+                wb.close()
+        except Exception:  # noqa: BLE001
+            continue
+        if " ".join(str(c2 or "").upper().split()) == nombre:
+            candidatos.append((e.stat().st_mtime, e.path))
+    return max(candidatos)[1] if candidatos else None

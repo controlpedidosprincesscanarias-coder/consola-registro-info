@@ -148,6 +148,16 @@ class VentanaRinfoExpres(tk.Toplevel):
                           ("Hasta fin de año", self._atajo_anio)):
             tk.Button(ff, text=texto, font=FONT_SMALL, relief="flat", bg="#E2E8F0", padx=6, cursor="hand2",
                       command=fn).pack(side="left", padx=(0, 4))
+        # (1 dic 2026) Desde cero: el proveedor SAP, a la vista y a elegir si no está claro
+        self._frm_prov = tk.Frame(padre, bg=C_BG)
+        tk.Label(self._frm_prov, text="Proveedor SAP", bg=C_BG, font=FONT_BOLD).pack(side="left")
+        self._var_prov = tk.StringVar()
+        from tkinter import ttk
+        self._cmb_prov = ttk.Combobox(self._frm_prov, textvariable=self._var_prov, state="readonly", width=60)
+        self._cmb_prov.pack(side="left", padx=(6, 8))
+        self._lbl_prov = tk.Label(self._frm_prov, text="", bg=C_BG, font=FONT_SMALL)
+        self._lbl_prov.pack(side="left")
+        self._var_prov.trace_add("write", lambda *_a: (self._marcar_proveedor_elegido(), self._programar_refresco()))
         self._frm_tel = tk.Frame(ff, bg=C_BG)
         tk.Label(self._frm_tel, text="   Teléfono del proveedor", bg=C_BG, font=FONT_BOLD).pack(side="left")
         tk.Entry(self._frm_tel, textvariable=self._var_tel, width=12, font=("Segoe UI", 10)).pack(side="left",
@@ -214,6 +224,9 @@ class VentanaRinfoExpres(tk.Toplevel):
         self._datos = datos or {}
         for w in self._frm_etiquetas.winfo_children() + self._frm_aviso.winfo_children():
             w.destroy()
+        # Un marco que se queda sin nada dentro conserva su alto en Tk: se le pide 1 px para que no deje un hueco
+        self._frm_etiquetas.configure(height=1)
+        self._frm_aviso.configure(height=1)
         if self._datos.get("error"):
             self._lbl_purchasing.config(text=f"No se ha podido buscar: {self._datos['error']}", fg=C_ERROR)
             return
@@ -250,14 +263,40 @@ class VentanaRinfoExpres(tk.Toplevel):
             return
         if modo_cero:
             self._lbl_purchasing.config(
-                text=f"🆕 Registro Info nuevo, desde cero: {self._datos.get('nombre', '')}"
-                     + (f" [{self._datos.get('proveedor')}]" if self._datos.get("proveedor") else ""), fg="#1A7A40")
+                text="🆕 Registro Info nuevo, desde cero · proveedor en el catálogo: "
+                     f"{self._datos.get('proveedor_dali') or self._datos.get('nombre', '')}", fg="#1A7A40")
             self._frm_tel.pack(side="left")
             self._var_tel.set(self._datos.get("telefono", ""))
+            self._preparar_proveedor()
         else:
             self._frm_tel.pack_forget()
+            self._frm_prov.pack_forget()
         if self._datos.get("detalle"):
             self._preparar_paso2()
+
+    def _preparar_proveedor(self):
+        lista = self._datos.get("candidatos_proveedor") or []
+        self._opciones_prov = {f"{n}  [{c or 'sin código'}]   ({p} %)": (n, c) for p, n, c in lista}
+        self._cmb_prov.configure(values=list(self._opciones_prov))
+        elegido = self._datos.get("proveedor_elegido")
+        self._var_prov.set(list(self._opciones_prov)[elegido] if elegido is not None and lista else "")
+        if not lista:
+            self._lbl_prov.config(text="No está en Proveedores.xlsx (RECURSOS)", fg=C_ERROR)
+        elif elegido is None:
+            self._lbl_prov.config(text="Hay varios parecidos: elige el bueno", fg=C_ERROR)
+        else:
+            self._lbl_prov.config(text="✔ encontrado en Proveedores.xlsx", fg="#1E5631")
+        if self._datos.get("telefono_de"):
+            self._lbl_purchasing.config(text=self._lbl_purchasing.cget("text")
+                                        + f"   ·   teléfono de «{self._datos['telefono_de']}»")
+        self._frm_prov.pack(fill="x", pady=(4, 0), before=self._frm_mats)
+
+    def _marcar_proveedor_elegido(self):
+        if self.proveedor_elegido() and self._lbl_prov.cget("fg") == C_ERROR and getattr(self, "_opciones_prov", None):
+            self._lbl_prov.config(text="✔ elegido", fg="#1E5631")
+
+    def proveedor_elegido(self):
+        return getattr(self, "_opciones_prov", {}).get(self._var_prov.get())
 
     def _etiqueta(self, texto, ok):
         tk.Label(self._frm_etiquetas, text=texto, bg=C_ETIQ_OK if ok else C_ETIQ_MAL,
@@ -305,7 +344,8 @@ class VentanaRinfoExpres(tk.Toplevel):
             self._precio.setdefault(mat, tk.StringVar())
             self._por_hotel.setdefault(mat, tk.BooleanVar(value=False))
             for centro in self._centros_de(mat):
-                self._hotel_on.setdefault((mat, centro), tk.BooleanVar(value=self._datos.get("modo") != "cero"))
+                # (1 dic 2026, decisión de Víctor) también desde cero, los 10 hoteles marcados (se pueden desmarcar)
+                self._hotel_on.setdefault((mat, centro), tk.BooleanVar(value=True))
                 self._precio_hotel.setdefault((mat, centro), tk.StringVar())
         if len(det) > 1:
             tk.Label(self._frm_mats, text="Material:", bg=C_BG, font=FONT_BOLD).pack(side="left")
@@ -546,6 +586,11 @@ class VentanaRinfoExpres(tk.Toplevel):
             if precios:
                 materiales[mat] = {"inicio": ini, "fin": fin, "precios": precios}
         errores, avisos = RX.validar(ini, fin, todos, self._hoy)
+        prov = None
+        if (self._datos or {}).get("modo") == "cero":
+            prov = self.proveedor_elegido()
+            if not prov:
+                errores.append("Elige el proveedor SAP.")
         for mat in materiales:
             info = self._datos["detalle"][mat]
             ref = (RX.precio_vigente(self._periodos_ref(mat), self._hoy) or {}).get("precio") or info.get(
@@ -553,7 +598,7 @@ class VentanaRinfoExpres(tk.Toplevel):
             if RX.es_cambio_grande(ref, RX.leer_precio(self._precio[mat].get())):
                 avisos.append(f"{mat}: el precio cambia más de un 30 % sobre el actual. Revisa que esté bien escrito.")
         return {"modo": self._datos.get("modo", "existente"), "materiales": materiales,
-                "telefono": self._var_tel.get().strip(), "datos": self._datos}, errores, avisos
+                "telefono": self._var_tel.get().strip(), "datos": self._datos, "proveedor_sap": prov}, errores, avisos
 
     def _actualizar_resumen(self):
         pet, errores, avisos = self.peticion()
