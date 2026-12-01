@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.06";
+const V = process.env.VERSION || "v 10.4.10";
 const L = require("./lib.js");
 const { p, vineta, pasos, h1, h2, imagen, leyenda, recuadro, tabla, flujo, portada, indice, generar } = L;
 const fecha = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
@@ -72,11 +72,12 @@ s.push(...leyenda([[1, "**Carpeta del proyecto**: la ruta y el botón 📁 para 
   [5, "**Progreso** de la acción en curso."],
   [6, "**Acciones 1 a 7** (capítulos 5, 6 y 7). La **4** sale sombreada mientras no haya tarifas [INCOMPLETO] en TARIFAS."],
   [7, "**Consultar el manual**: escribe tu duda y pulsa Intro (capítulo 9)."],
-  [8, "**Consola**: cada paso con su hora. Colores: SISTEMA (dorado), INFO (azul), OK (verde), WARN (amarillo, revisar) y ERROR (rojo)."],
+  [8, "**Consola**: cada paso con su hora. Colores: SISTEMA (dorado), INFO (azul), OK (verde), WARN (amarillo, revisar) y ERROR (rojo). Con el **clic derecho** sobre un código se copia ese código; sobre el texto, la línea."],
   [9, "**guardar log** guarda la consola en un .txt; **limpiar** la vacía."],
   [10, "**Accesos rápidos**: portal de **SAP S/4HANA**, **Crear / Actualizar Registro Info SAP** (capítulo 7) y **Manual de usuario** (abre este PDF)."],
   [11, "**Versión** instalada. Púlsala para ver las **novedades** de esa versión."],
   [12, "**Catálogo Asignaciones**: ● en verde, conectado; en rojo, «sin conexión desde las HH:MM» (capítulo 8, «Si no se puede acceder a Catálogo Asignaciones»)."]]));
+s.push(...recuadro("consejo", "Copiar y pegar con el botón derecho", ["En toda la consola, como en Catálogo Asignaciones: con el **clic derecho** sobre un código, una descripción o cualquier celda con contenido, se **copia**; sobre un campo **vacío** donde se puede escribir (por ejemplo, el código SAP de la Acción 5 o los códigos del RINFO exprés), se **pega** lo copiado. Junto al ratón sale «✔ Copiado» o «✔ Pegado». Las contraseñas nunca se copian."]));
 s.push(...recuadro("consejo", "Lee la consola", ["Las líneas **WARN** (amarillas) no son errores, pero piden que revises algo: códigos SAP que faltan, duplicados, proveedores distintos… Si algo «se queda parado», mira la última línea de la consola antes de volver a pulsar."]));
 
 // ── 4 ──────────────────────────────────────────────────────────────────────
@@ -137,12 +138,12 @@ s.push(h2("Acción 5 — Asignar SAP pendientes"));
 s.push(p("Abre la tabla de **todos los artículos DALI activos que no tienen código SAP**, igual que la de «Códigos SAP faltantes» de la Acción 3: escribes el código SAP de cada uno en su fila, en el orden que quieras."));
 s.push(...imagen("c_asignar_sap", 17, "Asignar SAP pendientes (datos de ejemplo)."));
 s.push(...leyenda([[1, "**Buscar** (código, descripción, proveedor o familia, sin importar mayúsculas ni acentos) y filtros por **Proveedor** y **Familia**. **Quitar filtros** vuelve a la lista completa. Lo que hayas escrito no se pierde al filtrar."],
-  [2, "**Código DALI**, **descripción**, **formato**, proveedor y familia de cada artículo. Se pueden **seleccionar y copiar** para pegarlos en SAP al crear el material: Ctrl+C copia la celda, y con el **clic derecho** copias el código, la descripción, el formato, el proveedor o la fila entera."],
+  [2, "**Código DALI**, **descripción**, **formato**, proveedor y familia de cada artículo. Se pueden **seleccionar y copiar** para pegarlos en SAP al crear el material: con el **clic derecho** (o Ctrl+C) copias la celda pulsada; con **Mayús + clic derecho**, el menú para copiar la fila entera."],
   [3, "**CÓDIGO SAP (introducir)**: escribe el código y pulsa **Intro** (o la flecha abajo) para pasar a la fila siguiente. Deja en blanco los que no quieras asignar ahora."],
   [4, "Lo que dice **Productos.xlsx** del código: en **verde** si está (con su descripción y unidad), en **naranja** si no está o si lo has escrito en dos artículos, y en **rojo** si no es un código válido."],
   [5, "**Guardar en el catálogo** lo escrito. Las filas guardadas desaparecen y puedes seguir con las demás."]]));
 s.push(...pasos(["Pulsa **5 · Asignar SAP pendientes**.",
-  "Si el material aún no existe en SAP, copia su descripción y su formato (clic derecho → Copiar) para pegarlos en SAP al crearlo.",
+  "Si el material aún no existe en SAP, copia su descripción y su formato (clic derecho sobre la celda) para pegarlos en SAP al crearlo.",
   "Busca o filtra los artículos y escribe sus códigos SAP en la columna **CÓDIGO SAP (introducir)**.",
   "Pulsa **Guardar en el catálogo**. Si un código ya lo tiene otro artículo, te pregunta cuál es el correcto (la misma ventana que en el capítulo 6).",
   "La consola completa sola los datos SAP de los que están en Productos.xlsx (como la Acción 2) y envía los cambios a Catálogo Asignaciones (capítulo 8). Si alguno **no está en Productos.xlsx**, te guía para descargar los listados de SAP (apartado siguiente)."]));
