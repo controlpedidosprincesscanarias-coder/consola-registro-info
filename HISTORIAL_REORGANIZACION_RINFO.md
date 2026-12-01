@@ -1812,6 +1812,20 @@ Víctor, con una captura de la v10.4.08 (código 10104161, «sin Registro Info e
 
 ---
 
+## 103. Copiar y pegar con el botón derecho en toda la Consola (1 dic 2026, próxima compilación: v10.4.10) — PR en GitHub
+
+Petición de Víctor: «en la Consola se deberán copiar los códigos y el texto de los materiales simplemente pulsando el botón derecho del ratón, como ya ocurre en Catálogo Asignaciones; si es una celda vacía, entonces a la inversa». (En Catálogo Asignaciones, v1.20.82, el clic derecho sobre un código o un artículo lo copia.)
+
+- **Antes:** el botón derecho solo hacía algo en la Acción 5 (un menú para copiar).
+- **Ahora, en todas las ventanas:** en un campo o celda con contenido, copia lo seleccionado o todo; en un campo vacío donde se puede escribir, pega la primera línea del portapapeles; en la consola de mensajes, el código pulsado (4 cifras o más) o la línea sin la hora ni el nivel; en las listas, la celda pulsada. Aviso «✔ Copiado / Pegado» junto al ratón. Las contraseñas no se copian.
+- **Acción 5:** el clic derecho copia la celda (y pega en el código SAP vacío); el menú con «Copiar la fila entera» sigue con Mayús + clic derecho.
+- **Cómo:** enlaces por clase de widget (`app/ui/clic_derecho.py`, activado en `App.__init__`), con la regla en `app/comun/clic_derecho.py`.
+- **Pruebas:** `tests/test_clic_derecho.py` (8: la regla y el clic de verdad en un campo lleno, uno vacío, uno de solo lectura, una contraseña, la consola y una lista). Total: 430.
+- **Manual:** recuadro «Copiar y pegar con el botón derecho», la consola y la Acción 5; v 10.4.10.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
