@@ -844,7 +844,7 @@ class GeneradorDesdeExistente:
 
                 # Columnas específicas de esta fila (dependen del material/centro).
                 ws_h2.cell(row=fila_h2, column=1,  value=reg_info)               # A  Registro info
-                ws_h2.cell(row=fila_h2, column=5,  value="OC ISLAS CANANARIAS")  # E  Desc. org. compras
+                ws_h2.cell(row=fila_h2, column=5,  value="OC ISLAS CANARIAS")  # E  Desc. org. compras
                 ws_h2.cell(row=fila_h2, column=6,  value=cod_centro)             # F  Centro
                 ws_h2.cell(row=fila_h2, column=7,  value=nom_centro)             # G  Nombre centro
                 ws_h2.cell(row=fila_h2, column=8,  value=grp_comp   or None)    # H  Grupo compras
@@ -4135,7 +4135,7 @@ class GeneradorDesdeExistente:
 
                 # Columnas específicas de esta fila (dependen del material/centro).
                 ws_h2.cell(row=fila_h2, column=1,  value=reg_info)
-                ws_h2.cell(row=fila_h2, column=5,  value="OC ISLAS CANANARIAS")
+                ws_h2.cell(row=fila_h2, column=5,  value="OC ISLAS CANARIAS")
                 ws_h2.cell(row=fila_h2, column=6,  value=centro_pir)
                 ws_h2.cell(row=fila_h2, column=7,  value=nom_centro)
                 ws_h2.cell(row=fila_h2, column=8,  value=grp_comp   or None)

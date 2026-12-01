@@ -1,0 +1,333 @@
+# -*- coding: utf-8 -*-
+"""Pruebas del «RINFO exprés» (Acción 7, petición de Víctor, 1 dic 2026): el cálculo de los tramos, la búsqueda de
+los códigos en los Purchasing y el archivo que se genera (solo los materiales elegidos, con las fechas explícitas).
+
+Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas,
+son de Víctor Alejandro Martín Andrade (VAMA).
+"""
+import datetime as dt
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import openpyxl  # noqa: E402
+
+from app.comun import rinfo_expres as RX  # noqa: E402
+from tests.test_plantilla_rinfo import crear_purchasing, h1, h3  # noqa: E402
+
+try:
+    from app.rinfo import generador_expres as GX
+    HAY_TK = True
+except ImportError:          # app.rinfo importa tkinter
+    HAY_TK = False
+
+D = dt.date
+HOY = D(2026, 12, 1)
+
+
+def h2(reg, mat, centro, borrado=None):
+    return {1: reg, 6: centro, 10: mat, 40: borrado}
+
+
+def p(id_, ini, fin, precio):
+    return {"id": id_, "inicio": ini, "fin": fin, "precio": precio}
+
+
+class Tramos(unittest.TestCase):
+    """Las fechas siempre explícitas: lo que pasa con cada periodo que ya hay en SAP."""
+
+    def test_oferta_en_medio_reanuda_el_precio_anterior(self):
+        # Decisión 2 de Víctor: al acabar la oferta vuelve el precio anterior hasta su fin
+        t = RX.calcular_tramos([p(5, D(2026, 1, 1), D(2027, 3, 31), 2.35)], D(2026, 12, 1), D(2026, 12, 31), 1.95)
+        self.assertEqual(t["cambiar"], [(5, None, D(2026, 11, 30))])
+        self.assertEqual(t["quitar"], [])
+        self.assertEqual([(n["inicio"], n["fin"], n["precio"], n["tipo"]) for n in t["nuevas"]],
+                         [(D(2026, 12, 1), D(2026, 12, 31), 1.95, "nuevo"),
+                          (D(2027, 1, 1), D(2027, 3, 31), 2.35, "reanuda")])
+        self.assertEqual([(a, b, pr, ti) for a, b, pr, ti in t["resultado"]],
+                         [(D(2026, 1, 1), D(2026, 11, 30), 2.35, "recortado"),
+                          (D(2026, 12, 1), D(2026, 12, 31), 1.95, "nuevo"),
+                          (D(2027, 1, 1), D(2027, 3, 31), 2.35, "reanuda")])
+        self.assertEqual(RX.huecos(t["resultado"], D(2026, 1, 1), D(2027, 3, 31)), [])
+
+    def test_corregir_un_periodo_lo_sustituye(self):
+        t = RX.calcular_tramos([p(3, D(2026, 7, 1), D(2026, 12, 31), 9.0), p(4, D(2027, 1, 1), D(2027, 6, 30), 2.0)],
+                               D(2026, 7, 1), D(2026, 12, 31), 1.9)
+        self.assertEqual(t["quitar"], [3])
+        self.assertEqual(t["cambiar"], [])
+        self.assertEqual(len(t["nuevas"]), 1)
+        self.assertEqual(t["nuevas"][0]["modelo"], 3)
+        self.assertIn((D(2027, 1, 1), D(2027, 6, 30), 2.0, "igual"), t["resultado"])
+
+    def test_periodo_que_empieza_dentro_se_retrasa(self):
+        t = RX.calcular_tramos([p(7, D(2026, 12, 15), D(2027, 3, 31), 2.5)], D(2026, 12, 1), D(2026, 12, 31), 2.0)
+        self.assertEqual(t["cambiar"], [(7, D(2027, 1, 1), None)])
+
+    def test_periodo_que_acaba_dentro_se_cierra(self):
+        t = RX.calcular_tramos([p(7, D(2026, 1, 1), D(2026, 12, 10), 2.5)], D(2026, 12, 1), D(2026, 12, 31), 2.0)
+        self.assertEqual(t["cambiar"], [(7, None, D(2026, 11, 30))])
+        self.assertEqual([n["tipo"] for n in t["nuevas"]], ["nuevo"])
+
+    def test_sin_periodos_solo_el_nuevo(self):
+        t = RX.calcular_tramos([], D(2026, 12, 1), D(2026, 12, 31), 2.0)
+        self.assertEqual([n["tipo"] for n in t["nuevas"]], ["nuevo"])
+        self.assertIsNone(t["nuevas"][0]["modelo"])
+
+    def test_varios_periodos_a_la_vez(self):
+        periodos = [p(2, D(2026, 1, 1), D(2026, 11, 30), 1.0), p(3, D(2026, 12, 1), D(2026, 12, 10), 1.1),
+                    p(4, D(2026, 12, 11), D(2027, 2, 28), 1.2)]
+        t = RX.calcular_tramos(periodos, D(2026, 12, 5), D(2027, 1, 15), 0.9)
+        self.assertEqual(t["cambiar"], [(3, None, D(2026, 12, 4)), (4, D(2027, 1, 16), None)])
+        self.assertEqual(t["quitar"], [])
+        self.assertEqual(RX.huecos(t["resultado"], D(2026, 1, 1), D(2027, 2, 28)), [])
+
+
+class FechasYPrecios(unittest.TestCase):
+    def test_codigos_pegados(self):
+        self.assertEqual(RX.parsear_codigos("10101985, 10100358\n10101985;  abc 10200111"),
+                         ["10101985", "10100358", "10200111"])
+
+    def test_leer_fecha_y_precio(self):
+        for texto in ("01/12/2026", "1.12.2026", "01-12-2026", "01122026"):
+            self.assertEqual(RX.leer_fecha(texto), D(2026, 12, 1))
+        self.assertIsNone(RX.leer_fecha("31/02/2026"))
+        self.assertEqual(RX.leer_precio("1,95 €"), 1.95)
+        self.assertIsNone(RX.leer_precio("0"))
+        self.assertEqual(RX.fmt_precio(1.95), "1,95")
+        self.assertEqual(RX.fmt_precio(0.12345), "0,1235")
+
+    def test_fechas_por_modo(self):
+        periodos = [p(2, D(2026, 1, 1), D(2027, 3, 31), 2.35)]
+        self.assertEqual(RX.fechas_por_modo("oferta", HOY), (HOY, D(2026, 12, 31)))
+        self.assertEqual(RX.fechas_por_modo("nuevo", HOY, periodos), (HOY, D(2027, 3, 31)))
+        self.assertEqual(RX.fechas_por_modo("corregir", HOY, periodos), (D(2026, 1, 1), D(2027, 3, 31)))
+        self.assertEqual(RX.fechas_por_modo("corregir", HOY, periodos, periodos[0]), (D(2026, 1, 1), D(2027, 3, 31)))
+
+    def test_cambio_grande_en_rojo(self):
+        self.assertTrue(RX.es_cambio_grande(2.35, 1.5))
+        self.assertFalse(RX.es_cambio_grande(2.35, 1.95))
+
+    def test_validar(self):
+        err, av = RX.validar(D(2026, 12, 31), D(2026, 12, 1), {("1", "0110"): 1.0}, HOY)
+        self.assertTrue(err)
+        err, av = RX.validar(HOY, D(2026, 12, 31), {("1", "0110"): None}, HOY)
+        self.assertTrue(err)
+        err, av = RX.validar(D(2026, 7, 1), D(2026, 12, 31), {("1", "0110"): 1.0}, HOY)
+        self.assertEqual(err, [])
+        self.assertTrue(av)                                 # empieza hace más de un mes (caso LA GAVIOTA)
+
+    def test_nombre_del_archivo(self):
+        existentes = {os.path.join("T", "RINFO EXPRES LA DEMO SL [01-12-2026].xlsx")}
+        self.assertEqual(RX.nombre_archivo("T", "LA DEMO SL", HOY, existe=existentes.__contains__),
+                         "RINFO EXPRES LA DEMO SL [01-12-2026] (2).xlsx")
+
+
+class VistaPrevia(unittest.TestCase):
+    def test_un_tramo_por_hotel_con_precio(self):
+        periodos = {"0110": [p(2, D(2026, 1, 1), D(2027, 3, 31), 2.35)]}
+        v = RX.vista_previa(periodos, {"0910": 2.0, "0110": 1.95, "0210": None}, D(2026, 12, 1), D(2026, 12, 31))
+        self.assertEqual(list(v), ["0110", "0910"])                 # en el orden de los hoteles; sin precio, fuera
+        self.assertEqual(len(v["0110"]["nuevas"]), 2)
+        self.assertEqual(RX.vista_previa(periodos, {"0110": 1.0}, D(2026, 12, 31), D(2026, 12, 1)), {})
+
+    def test_hoteles_iguales_en_una_fila(self):
+        per = {"0110": [p(2, D(2026, 1, 1), D(2026, 12, 31), 2.0)], "0120": [p(3, D(2026, 1, 1), D(2026, 12, 31), 2.0)],
+               "0210": [p(4, D(2026, 1, 1), D(2026, 12, 31), 2.5)]}
+        grupos = RX.agrupar_hoteles(per, {"0110": 1.9, "0120": 1.9, "0210": 1.9}, ["0210", "0120", "0110"])
+        self.assertEqual(grupos, [["0110", "0120"], ["0210"]])
+        self.assertEqual(RX.etiqueta_hoteles(["0110", "0120"]), "GY IT")
+        self.assertEqual(RX.etiqueta_hoteles([c for _s, c, _n in RX.CENTROS_TARIFA]), "GY…FV (10)")
+
+    def test_rango_y_meses(self):
+        desde, hasta = RX.rango_linea_tiempo(D(2026, 12, 1), D(2026, 12, 31), HOY)
+        self.assertEqual((desde, hasta), (D(2026, 10, 1), D(2027, 3, 31)))
+        self.assertEqual(len(RX.meses_entre(desde, hasta)), 6)
+
+
+class Localizar(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _p(self, nombre, filas):
+        ruta = os.path.join(self.tmp, nombre)
+        crear_purchasing(ruta, h1=filas)
+        return ruta
+
+    def test_el_mas_reciente_con_todos_y_mismo_proveedor(self):
+        self._p("Purchasing Info Records.xlsx", [h1("53001", "10101985"), h1("53002", "10100358")])
+        time.sleep(0.05)
+        self._p("Purchasing Info Records (1).xlsx", [h1("53001", "10101985"), h1("53002", "10100358"),
+                                                    h1("54000", "10200111", prov="1000999", nombre="OTRO SL")])
+        r = RX.localizar(self.tmp, ["10101985", "10100358", "10200111", "99999999"])
+        self.assertEqual(r["purchasing"][1], "Purchasing Info Records (1).xlsx")
+        self.assertEqual(list(r["encontrados"]), ["10101985", "10100358"])
+        self.assertEqual(r["otro_proveedor"], {"10200111": "OTRO SL"})
+        self.assertEqual(r["sin_registro"], ["99999999"])
+        self.assertEqual(r["nombre"], "SUMINISTROS DEMO SL")
+
+    def test_sin_purchasing(self):
+        r = RX.localizar(self.tmp, ["10101985"])
+        self.assertIsNone(r["purchasing"])
+        self.assertEqual(r["sin_registro"], ["10101985"])
+
+    def test_detalle(self):
+        ruta = os.path.join(self.tmp, "Purchasing Info Records.xlsx")
+        crear_purchasing(ruta, h1=[h1("53001", "10101985", tel="928000000")],
+                         h2=[h2("53001", "10101985", "0110"), h2("53001", "10101985", "0910"),
+                             h2("53001", "10101985", "0610", borrado="X")],
+                         h3=[h3("53001", "10101985", "0110", 23.5, por=10),
+                             h3("53001", "10101985", "0910", 2.4, borrado="X")],
+                         h4=[{6: "10101985"}])
+        d = RX.leer_detalle(ruta, ["10101985"])["10101985"]
+        self.assertEqual(d["centros"], ["0110", "0910"])
+        self.assertAlmostEqual(d["periodos"]["0110"][0]["precio"], 2.35)
+        self.assertNotIn("0910", d["periodos"])
+        self.assertTrue(d["escalas"])
+        self.assertEqual(d["telefono"], "928000000")
+
+
+class DesdeCero(unittest.TestCase):
+    """Sin Purchasing: los datos salen del catálogo y una TARIFA mínima va al RINFO de siempre (decisión 5)."""
+
+    def test_datos_del_catalogo(self):
+        filas = [(10001, {"clave": 10001, "cod_sap": 10509011, "desc_sap": "BAYETA AZUL", "unidad_sap": "PI",
+                          "precio": "2,10", "cod_prov": "B-11", "proveedor": "SUMINISTROS DEMO SL", "activo": "NO"}),
+                 (10002, {"clave": 10002, "cod_sap": 10509011, "desc_sap": "BAYETA AZUL 40", "unidad_sap": "PI",
+                          "precio": 2.15, "cod_prov": "B-12", "proveedor": "SUMINISTROS DEMO SL", "activo": "SI"})]
+        enc, faltan = RX.datos_desde_catalogo(filas, ["10509011", "10509012"])
+        self.assertEqual(faltan, ["10509012"])
+        self.assertEqual(enc["10509011"]["dali"], "10002")              # el activo manda
+        self.assertEqual(enc["10509011"]["precio_ref"], 2.15)
+
+    def test_tarifa_minima_la_lee_el_rinfo_de_siempre(self):
+        from app.comun import datos_tarifa as DT
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "EXPRES SUMINISTROS DEMO SL [01-12-2026].xlsx")
+            RX.escribir_mini_tarifa(ruta, "SUMINISTROS DEMO SL", [("10509011", "10002", "B-12", "BAYETA", "PI", 1.85)],
+                                    D(2026, 12, 1), D(2026, 12, 31))
+            wb = openpyxl.load_workbook(ruta)
+            ws = wb["TARIFA"]
+            self.assertEqual(DT.precios_tarifa(ws)[0], {"10509011": 1.85})
+            self.assertEqual(ws["C2"].value, "SUMINISTROS DEMO SL")
+            self.assertEqual(DT.periodo_propuesto(ruta), "01/12/2026 - 31/12/2026")
+
+
+@unittest.skipUnless(HAY_TK, "app.rinfo necesita tkinter")
+class Generar(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.pur = os.path.join(self.tmp, "Purchasing Info Records.xlsx")
+        crear_purchasing(
+            self.pur,
+            h1=[h1("53001", "10101985", texto="PALOMITAS DEMO"), h1("53002", "10100358"), h1("53003", "10200000")],
+            h2=[h2("53001", "10101985", "0110"), h2("53001", "10101985", "0910"), h2("53002", "10100358", "0110"),
+                h2("53003", "10200000", "0110")],
+            h3=[h3("53001", "10101985", "0110", 2.35, "01.01.2026", "31.03.2027"),
+                h3("53001", "10101985", "0910", 23.5, "01.01.2026", "31.03.2027", por=10),
+                h3("53002", "10100358", "0110", 1.10),
+                h3("53003", "10200000", "0110", 5.0)],
+            h4=[{6: "10200000"}])
+        self.dest = os.path.join(self.tmp, "RINFO EXPRES DEMO [01-12-2026].xlsx")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _filas(self, hoja):
+        wb = openpyxl.load_workbook(self.dest, read_only=True)
+        try:
+            return [f for f in wb[hoja].iter_rows(min_row=2, values_only=True) if f and any(f)]
+        finally:
+            wb.close()
+
+    def test_oferta_de_un_material(self):
+        r = GX.generar(self.pur, self.dest, {"10101985": {
+            "inicio": D(2026, 12, 1), "fin": D(2026, 12, 31), "precios": {"0110": 1.95, "0910": 2.0}}})
+        self.assertEqual(r["avisos"], [])
+        self.assertEqual(r["resumen"], {"materiales": 1, "hoteles": 2, "nuevas": 4, "cambiadas": 2, "quitadas": 0})
+        # Solo el material elegido, en las tres hojas; la de escalas, vacía
+        self.assertEqual({str(f[4]) for f in self._filas(RX.HOJA_1)}, {"10101985"})
+        self.assertEqual({str(f[9]) for f in self._filas(RX.HOJA_2)}, {"10101985"})
+        self.assertEqual(self._filas(RX.HOJA_4), [])
+        h3f = self._filas(RX.HOJA_3)
+        tramos = sorted((f[4], f[8], f[9], f[14], f[25]) for f in h3f)
+        self.assertEqual(tramos, [
+            ("0110", "01.01.2026", "30.11.2026", 2.35, "X"),
+            ("0110", "01.01.2027", "31.03.2027", 2.35, "X"),
+            ("0110", "01.12.2026", "31.12.2026", 1.95, "X"),
+            ("0910", "01.01.2026", "30.11.2026", 23.5, "X"),
+            ("0910", "01.01.2027", "31.03.2027", 23.5, "X"),      # por 10 unidades: importe × 10
+            ("0910", "01.12.2026", "31.12.2026", 20.0, "X")])
+        self.assertEqual([f[10] for f in h3f], [str(i) for i in range(1, 7)])   # K 1..N
+        # El Purchasing no se toca
+        self.assertEqual(len(list(openpyxl.load_workbook(self.pur)[RX.HOJA_3].iter_rows(min_row=2))), 4)
+
+    def test_corregir_sustituye_y_quita_el_viejo(self):
+        GX.generar(self.pur, self.dest, {"10100358": {
+            "inicio": D(2026, 1, 1), "fin": D(2026, 12, 31), "precios": {"0110": 1.25}}})
+        h3f = self._filas(RX.HOJA_3)
+        self.assertEqual([(f[8], f[9], f[14], f[25]) for f in h3f], [("01.01.2026", "31.12.2026", 1.25, "X")])
+
+    def test_marcas_nueva_heredadas_se_limpian(self):
+        wb = openpyxl.load_workbook(self.pur)
+        wb[RX.HOJA_1].cell(row=2, column=37).value = "X"
+        wb.save(self.pur)
+        GX.generar(self.pur, self.dest, {"10101985": {
+            "inicio": D(2026, 12, 1), "fin": D(2026, 12, 31), "precios": {"0110": 1.95}}})
+        self.assertIsNone(self._filas(RX.HOJA_1)[0][36])
+        # El hotel que no se cambia se queda tal cual y sin marca
+        self.assertIn(("0910", "01.01.2026", "31.03.2027", None),
+                      [(f[4], f[8], f[9], f[25]) for f in self._filas(RX.HOJA_3)])
+
+
+@unittest.skipUnless(HAY_TK, "app.rinfo necesita tkinter")
+class Accion7(unittest.TestCase):
+    """La búsqueda de la Acción 7 de punta a punta (sin ventana)."""
+
+    def test_buscar_clasifica_los_materiales(self):
+        from app.principal.accion_rinfo_expres import AccionRinfoExpres
+        with tempfile.TemporaryDirectory() as d:
+            tarifas = os.path.join(d, "TARIFAS")
+            os.makedirs(tarifas)
+            crear_purchasing(os.path.join(tarifas, "Purchasing Info Records.xlsx"),
+                             h1=[h1("53001", "10101985"), h1("53002", "10100358"), h1("53003", "10200000")],
+                             h2=[h2("53001", "10101985", "0110"), h2("53002", "10100358", "0110", borrado="X"),
+                                 h2("53003", "10200000", "0110")],
+                             h3=[h3("53001", "10101985", "0110", 2.35), h3("53003", "10200000", "0110", 5.0)],
+                             h4=[{6: "10200000"}])
+            app = object.__new__(AccionRinfoExpres)
+            app._rx_carpeta = d
+            r = app._rx_buscar(["10101985", "10100358", "10200000"])
+        self.assertEqual(list(r["detalle"]), ["10101985"])
+        self.assertEqual(r["de_baja"], ["10100358"])           # sin ningún hotel activo
+        self.assertEqual(r["con_escalas"], ["10200000"])       # con escalado: con el RINFO completo
+
+    def test_sin_purchasing_ofrece_desde_cero_o_dice_por_que_no(self):
+        from app.principal.accion_rinfo_expres import AccionRinfoExpres
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "TARIFAS"))
+            app = object.__new__(AccionRinfoExpres)
+            app._rx_carpeta = d
+            r = app._rx_buscar(["10509011"])
+        self.assertIsNone(r["cero"])
+        self.assertIn("catálogo", r["motivo_sin_cero"])
+
+
+class Errata(unittest.TestCase):
+    def test_organizacion_de_compras_como_la_llama_sap(self):
+        # (1 dic 2026) El RINFO escribía «OC ISLAS CANANARIAS»; SAP la llama «OC ISLAS CANARIAS»
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for nombre in ("creador_rinfo.py", "generador_existente.py"):
+            with open(os.path.join(raiz, "app", "rinfo", nombre), encoding="utf-8") as f:
+                self.assertNotIn("CANANARIAS", f.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

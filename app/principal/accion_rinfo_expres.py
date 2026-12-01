@@ -1,0 +1,195 @@
+# -*- coding: utf-8 -*-
+"""
+accion_rinfo_expres.py — Acción 7, «RINFO exprés» (petición de Víctor, 1 dic 2026): un RINFO con solo uno o varios
+materiales de un proveedor, para cargar una oferta puntual o corregir un precio mal cargado.
+
+Une la ventana (app/ui/ventana_rinfo_expres.py), la lógica (app/comun/rinfo_expres.py) y el archivo
+(app/rinfo/generador_expres.py). Si no hay Purchasing con esos materiales, se avisa como al crear un RINFO y se
+ofrece descargarlo de SAP o crearlo desde cero (decisión 5): «desde cero» prepara una TARIFA mínima con los datos del
+catálogo y pasa por el RINFO de siempre (CreadorRINFO), con las fechas, los hoteles y el teléfono de la ventana.
+
+Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de
+Víctor Alejandro Martín Andrade (VAMA).
+"""
+import datetime as _dt
+import os
+import tempfile
+import threading
+from tkinter import messagebox
+
+from app.comun import rinfo_expres as RX
+from app.comun.datos_tarifa import CENTROS_TARIFA
+from app.comun.tarifa_core import FOLDER_RECURSOS, FOLDER_TARIFAS
+
+
+class AccionRinfoExpres:
+
+    def _rinfo_expres(self):
+        """Botón 7."""
+        carpeta = self._carpeta_proyecto.get().strip()
+        if not carpeta or not os.path.isdir(os.path.join(carpeta, FOLDER_TARIFAS)):
+            messagebox.showwarning("Sin proyecto", "Seleccione primero la carpeta del Proyecto (con TARIFAS).")
+            return
+        from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+        self._rx_carpeta = carpeta          # la búsqueda va en un hilo: sin leer variables de Tk desde él
+        self.log_consola("Acción 7 — RINFO exprés: escribe los códigos SAP en la ventana.", "INFO")
+        VentanaRinfoExpres(self, buscar=self._rx_buscar, generar=self._rx_generar, descargar=self._rx_descargar)
+
+    # ── Buscar (en un hilo, lo llama la ventana) ──────────────────────────────────────────────────────────────
+    def _rx_buscar(self, codigos):
+        carpeta = self._rx_carpeta
+        tarifas = os.path.join(carpeta, FOLDER_TARIFAS)
+        loc = RX.localizar(tarifas, codigos)
+        datos = {"purchasing": loc["purchasing"], "proveedor": loc["proveedor"], "nombre": loc["nombre"],
+                 "otro_proveedor": loc["otro_proveedor"], "sin_registro": loc["sin_registro"],
+                 "fuera": loc["fuera"], "detalle": {}, "con_escalas": [], "de_baja": [], "avisos_purchasing": []}
+        if loc["purchasing"]:
+            det = RX.leer_detalle(loc["purchasing"][0], list(loc["encontrados"]))
+            datos["con_escalas"] = [m for m, d in det.items() if d["escalas"]]
+            datos["de_baja"] = [m for m, d in det.items() if not d["escalas"] and not d["centros"]]
+            datos["detalle"] = {m: d for m, d in det.items() if not d["escalas"] and d["centros"]}
+            datos["avisos_purchasing"] = self._rx_avisos_purchasing(tarifas, loc)
+        if not datos["detalle"] and loc["sin_registro"]:
+            datos.update(self._rx_datos_desde_cero(carpeta, loc["sin_registro"]))
+        return datos
+
+    def _rx_avisos_purchasing(self, tarifas, loc):
+        from app.comun import comprobar_purchasing as CP
+        try:
+            posteriores = CP.rinfo_posteriores(tarifas, loc["purchasing"][0], loc["proveedor"], loc["nombre"])
+        except Exception:  # noqa: BLE001
+            return []
+        if not posteriores:
+            return []
+        nombre, fecha = posteriores[0]
+        return [f"Hay un RINFO de este proveedor guardado después que el Purchasing: «{nombre}», "
+                f"{fecha:%d/%m/%Y %H:%M}. Si ya lo importaste en SAP, este Purchasing no lo refleja: descárgalo de "
+                "nuevo antes de seguir (si no, SAP puede contestar «Ya existe el registro Info de compras…»)."]
+
+    def _rx_datos_desde_cero(self, carpeta, codigos):
+        """Para el aviso «sin Purchasing»: el proveedor (del catálogo y de Proveedores.xlsx) y lo que hace falta para
+        «Crear desde cero», o el motivo por el que no se puede."""
+        from app.comun import catalogo_local
+        from app.rinfo.comun_rinfo import ARCHIVO_PROV, ARCHIVO_TEMPLATE, _buscar_proveedor_en_xlsx
+        salida = {"cero": None, "motivo_sin_cero": ""}
+        ruta_cat = catalogo_local.ruta_catalogo(carpeta)
+        try:
+            encontrados, faltan = RX.datos_desde_catalogo(catalogo_local.leer_catalogo(ruta_cat), codigos)
+        except Exception as e:  # noqa: BLE001
+            salida["motivo_sin_cero"] = f"No se ha podido leer el catálogo ({e})."
+            return salida
+        if faltan:
+            salida["motivo_sin_cero"] = (f"Para crearlo desde cero, los códigos tienen que estar en el catálogo: "
+                                         f"{', '.join(faltan)} no está(n).")
+            return salida
+        proveedores = {i["proveedor"] for i in encontrados.values() if i["proveedor"]}
+        if len(proveedores) != 1:
+            salida["motivo_sin_cero"] = ("Para crearlo desde cero, todos los materiales tienen que ser del mismo "
+                                         "proveedor en el catálogo" + (f" (hay {len(proveedores)})." if proveedores
+                                                                        else " (no tienen proveedor)."))
+            return salida
+        prov_dali = proveedores.pop()
+        salida["nombre"] = prov_dali
+        recursos = os.path.join(carpeta, FOLDER_RECURSOS)
+        if not os.path.isfile(os.path.join(recursos, ARCHIVO_TEMPLATE)):
+            salida["motivo_sin_cero"] = (f"Para crearlo desde cero hace falta «{ARCHIVO_TEMPLATE}» en RECURSOS (el "
+                                         "Purchasing original de SAP, como en «Crear / Actualizar Registro Info SAP»).")
+            return salida
+        nombre_sap, codigo_sap = prov_dali, ""
+        ruta_prov = os.path.join(recursos, ARCHIVO_PROV)
+        if os.path.isfile(ruta_prov):
+            candidatos = _buscar_proveedor_en_xlsx(prov_dali, ruta_prov)
+            if candidatos:
+                _s, nombre_sap, codigo_sap = candidatos[0]
+        detalle = {cod: {"texto": i["texto"], "um": i["um"], "precio_ref": i["precio_ref"], "centros": [],
+                         "periodos": {}, "dali": i["dali"], "cod_prov": i["cod_prov"]}
+                   for cod, i in encontrados.items()}
+        salida["cero"] = {"detalle": detalle, "nombre": nombre_sap, "proveedor": codigo_sap,
+                          "proveedor_dali": prov_dali, "telefono": ""}
+        return salida
+
+    def _rx_descargar(self, nombre_proveedor):
+        from app.rinfo.ventanas_rinfo import VentanaInstruccionesSAP
+        self.log_consola("RINFO exprés: cómo descargar el Purchasing de SAP.", "INFO")
+        VentanaInstruccionesSAP(self, nombre_proveedor or "")
+
+    # ── Generar ───────────────────────────────────────────────────────────────────────────────────────────────
+    def _rx_generar(self, peticion):
+        if peticion["modo"] == "cero":
+            self._rx_generar_desde_cero(peticion)
+            return
+        self._barra.indeterminate("Generando el RINFO exprés...")
+        threading.Thread(target=lambda: self._rx_generar_existente(peticion), daemon=True,
+                         name="RinfoExpres").start()
+
+    def _rx_generar_existente(self, peticion):
+        from app.rinfo import generador_expres as GX
+        datos = peticion["datos"]
+        tarifas = os.path.join(self._rx_carpeta, FOLDER_TARIFAS)
+        ruta_pur, nombre_pur, _f = datos["purchasing"]
+        nombre = RX.nombre_archivo(tarifas, datos.get("nombre") or datos.get("proveedor"), _dt.date.today())
+        destino = os.path.join(tarifas, nombre)
+        self.consola.separador("RINFO EXPRÉS")
+        self.log_consola(f"Purchasing: {nombre_pur} · proveedor {datos.get('nombre', '')} "
+                         f"[{datos.get('proveedor', '')}]", "INFO")
+        try:
+            r = GX.generar(ruta_pur, destino, peticion["materiales"],
+                           log=lambda m, n="INFO": self.log_consola(m, n))
+        except Exception as e:  # noqa: BLE001
+            self.log_consola(f"No se ha podido generar el RINFO exprés: {e}", "ERROR")
+            self.after(0, lambda: self._barra.reset("Error en el RINFO exprés"))
+            self.after(0, lambda err=str(e): messagebox.showerror("RINFO exprés", f"No se ha podido generar:\n\n{err}"))
+            return
+        sigla = {c: s for s, c, _n in CENTROS_TARIFA}
+        for (mat, centro), tramos in sorted(r["plan"].items()):
+            partes = [f"{RX.fmt_fecha(a)}–{RX.fmt_fecha(b) if b < RX.SIN_FIN else '…'} {RX.fmt_precio(p)} €"
+                      + {"nuevo": " (nuevo)", "reanuda": " (vuelve)", "recortado": " (recortado)"}.get(t, "")
+                      for a, b, p, t in tramos["resultado"] if t != "igual"]
+            self.log_consola(f"  {mat} {sigla.get(centro, centro)}: " + " · ".join(partes), "OK")
+        for aviso in r["avisos"]:
+            self.log_consola(f"  ⚠ {aviso}", "WARN")
+        s = r["resumen"]
+        self.log_consola(f"✔ Generado: {nombre} — {s['materiales']} material(es), {s['hoteles']} hotel(es), "
+                         f"{s['nuevas']} periodo(s) nuevo(s), {s['cambiadas']} recortado(s), "
+                         f"{s['quitadas']} sustituido(s). Revísalo e impórtalo en SAP.", "OK")
+        self.consola.separador("FIN RINFO EXPRÉS")
+        self.after(0, lambda: self._barra.completado("RINFO exprés generado"))
+
+    def _rx_generar_desde_cero(self, peticion):
+        """Sin Purchasing: una TARIFA mínima con los datos del catálogo y el RINFO de siempre (CreadorRINFO)."""
+        import tkinter as tk
+        from app.rinfo.creador_rinfo import CreadorRINFO
+        datos = peticion["datos"]
+        tarifas = os.path.join(self._rx_carpeta, FOLDER_TARIFAS)
+        mats = peticion["materiales"]
+        primero = next(iter(mats.values()))
+        ini, fin = primero["inicio"], primero["fin"]
+        centros = []
+        for cfg in mats.values():
+            for c in cfg["precios"]:
+                if c not in centros:
+                    centros.append(c)
+        centros.sort(key=lambda c: RX.ORDEN_CENTRO.get(c, 99))
+        nombres = {c: n for _s, c, n in CENTROS_TARIFA}
+        filas = []
+        for mat, cfg in mats.items():
+            d = datos["detalle"][mat]
+            precio = next(iter(cfg["precios"].values()))
+            filas.append((mat, d.get("dali"), d.get("cod_prov"), d.get("texto"), d.get("um"), precio))
+        nombre_prov = datos.get("proveedor_dali") or datos.get("nombre")
+        limpio = RX.nombre_archivo("", nombre_prov, _dt.date.today(), existe=lambda _r: False)[len("RINFO "):]
+        ruta_mini = os.path.join(tempfile.mkdtemp(prefix="rinfo_expres_"), limpio)
+        RX.escribir_mini_tarifa(ruta_mini, nombre_prov, filas, ini, fin)
+        self.consola.separador("RINFO EXPRÉS (desde cero)")
+        self.log_consola(f"Registro Info nuevo para {len(filas)} material(es) de {datos.get('nombre')} "
+                         f"[{datos.get('proveedor') or 'sin código SAP'}], del {RX.fmt_fecha(ini)} al "
+                         f"{RX.fmt_fecha(fin)}, hoteles {', '.join(c for c in centros)}.", "INFO")
+        if not datos.get("proveedor"):
+            self.log_consola("  ⚠ El proveedor no está en Proveedores.xlsx: el RINFO sale sin su código SAP "
+                             "(revísalo antes de importarlo).", "WARN")
+        oculta = tk.Toplevel(self)      # CreadorRINFO cierra su ventana al acabar: una oculta, no la principal
+        oculta.withdraw()
+        CreadorRINFO(oculta, ruta_mini, os.path.basename(ruta_mini), datos.get("nombre"), datos.get("proveedor"),
+                     tarifas, app_root=self, telefono_proveedor=peticion.get("telefono") or None,
+                     fecha_inicio=ini.strftime("%d.%m.%Y"), fecha_fin=fin.strftime("%d.%m.%Y"),
+                     centros_activos=[(c, nombres.get(c, c)) for c in centros])

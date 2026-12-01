@@ -1,0 +1,508 @@
+# -*- coding: utf-8 -*-
+"""
+rinfo_expres.py — «RINFO exprés» (Acción 7): un RINFO con solo uno o varios materiales de un proveedor, para cargar
+una oferta puntual o corregir un precio mal cargado sin rehacer el RINFO entero (sin tkinter).
+
+Petición de Víctor (1 dic 2026): «crear RINFO pero de solo uno o varios materiales de un mismo proveedor: se solicita
+un código SAP, la app busca la información necesaria en los Purchasing existentes y luego pregunta las fechas y el
+precio a aplicar en el periodo. Serviría para cargar ofertas puntuales y/o corregir precios mal cargados en un RINFO
+previo sin tener que cargar todo el RINFO con todos los materiales innecesariamente». Decisiones (1 dic 2026):
+  1. es el botón 7;
+  2. al terminar una oferta vuelve el precio anterior hasta su fin (el periodo que quedaba se reanuda);
+  3. un precio para todos los hoteles, con la opción de poner otro en alguno;
+  4. solo por código SAP;
+  5. si no hay Purchasing, se avisa como al crear un RINFO y se ofrece descargarlo o crearlo desde cero.
+
+Las fechas se escriben siempre explícitas (lección de LA GAVIOTA, 23 nov 2026): para cada material y hotel, con el
+periodo nuevo [inicio, fin] y su precio, `calcular_tramos` dice qué pasa con cada periodo que ya hay en SAP:
+  - no toca el periodo nuevo                          → se queda igual;
+  - cabe entero dentro                                → se quita (lo sustituye el nuevo);
+  - empieza antes y acaba dentro                      → se cierra la víspera del inicio;
+  - empieza antes y acaba después (oferta en medio)   → se cierra la víspera y se REANUDA tras el fin, con su precio,
+                                                        hasta su fin original;
+  - empieza dentro y acaba después                    → empieza el día siguiente al fin.
+Así, «Oferta», «Corregir un precio» y «Precio nuevo desde una fecha» son el mismo cálculo con distintas fechas.
+
+Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de
+Víctor Alejandro Martín Andrade (VAMA).
+"""
+import datetime as _dt
+import os
+import re
+from collections import OrderedDict
+
+from app.comun.datos_tarifa import CENTROS_TARIFA
+from app.comun.sap_helpers import normalizar_codigo_sap, parsear_fecha_celda
+
+HOJA_1 = "Info general p.reg.info"
+HOJA_2 = "Datos org.compr.p.reg.info"
+HOJA_3 = "Det.precios p.registros info"
+HOJA_4 = "Escalas p.cond.precio PIR"
+
+DIA = _dt.timedelta(days=1)
+SIN_INICIO = _dt.date(1900, 1, 1)
+SIN_FIN = _dt.date(9999, 12, 31)
+CAMBIO_GRANDE = 0.30                     # más de un 30 % de diferencia con el precio actual: en rojo
+ORDEN_CENTRO = {c: i for i, (_s, c, _n) in enumerate(CENTROS_TARIFA)}
+SIGLA = {c: s for s, c, _n in CENTROS_TARIFA}
+
+
+# ── Lectura ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _txt(v):
+    if v is None:
+        return ""
+    return str(normalizar_codigo_sap(v)).strip()
+
+
+def _num(v):
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    t = str(v).strip().replace("€", "").replace(" ", "")
+    if not t:
+        return None
+    if "," in t and "." in t:
+        t = t.replace(".", "").replace(",", ".")
+    else:
+        t = t.replace(",", ".")
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def _marcado(v):
+    return _txt(v).upper() == "X"
+
+
+def _celda(fila, col_1):
+    return fila[col_1 - 1] if fila is not None and len(fila) >= col_1 else None
+
+
+def parsear_codigos(texto):
+    """Los códigos SAP escritos o pegados (separados por comas, espacios, punto y coma o líneas), sin repetir y en
+    el orden en que se escribieron. Lo que no son cifras se ignora."""
+    vistos, salida = set(), []
+    for trozo in re.split(r"[\s,;]+", texto or ""):
+        cod = re.sub(r"\D", "", trozo)
+        if cod and cod not in vistos:
+            vistos.add(cod)
+            salida.append(cod)
+    return salida
+
+
+def es_purchasing(nombre):
+    n = nombre.lower()
+    return n.startswith("purchasing info records") and n.endswith(".xlsx") and not nombre.startswith("~$")
+
+
+def purchasings_de(carpeta):
+    """[(ruta, nombre, fecha de modificación)] de los Purchasing de la carpeta, del más reciente al más antiguo."""
+    salida = []
+    try:
+        for e in os.scandir(carpeta):
+            if e.is_file() and es_purchasing(e.name):
+                try:
+                    salida.append((e.path, e.name, _dt.datetime.fromtimestamp(e.stat().st_mtime)))
+                except OSError:
+                    continue
+    except OSError:
+        return []
+    return sorted(salida, key=lambda x: x[2], reverse=True)
+
+
+def materiales_de_purchasing(ruta):
+    """{material: {"proveedor", "nombre", "registro", "texto"}} de la hoja 1 (sin los marcados para borrar)."""
+    import openpyxl
+    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        if HOJA_1 not in wb.sheetnames:
+            return {}
+        salida = {}
+        for f in wb[HOJA_1].iter_rows(min_row=2, values_only=True):
+            mat = _txt(_celda(f, 5))
+            if not mat or _marcado(_celda(f, 36)) or mat in salida:
+                continue
+            salida[mat] = {"proveedor": _txt(_celda(f, 3)), "nombre": _txt(_celda(f, 4)),
+                           "registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6))}
+        return salida
+    finally:
+        wb.close()
+
+
+def localizar(carpeta_tarifas, codigos, leer=materiales_de_purchasing):
+    """Busca los códigos en los Purchasing de TARIFAS. Todos tienen que ser del mismo proveedor y estar en el mismo
+    Purchasing (el más reciente que los tenga todos). Devuelve
+    {"purchasing": (ruta, nombre, fecha) | None, "proveedor": cod, "nombre": nombre, "encontrados": {cod: info},
+     "otro_proveedor": {cod: nombre del otro}, "sin_registro": [cod], "fuera": [cod]}."""
+    archivos = purchasings_de(carpeta_tarifas)
+    contenido = []
+    for ruta, nombre, fecha in archivos:
+        try:
+            contenido.append(((ruta, nombre, fecha), leer(ruta)))
+        except Exception:  # noqa: BLE001 — un archivo que no se puede leer no cuenta
+            continue
+    res = {"purchasing": None, "proveedor": "", "nombre": "", "encontrados": OrderedDict(),
+           "otro_proveedor": OrderedDict(), "sin_registro": [], "fuera": []}
+    # Dónde está cada código (el Purchasing más reciente que lo tenga)
+    donde = {}
+    for cod in codigos:
+        for arch, mats in contenido:
+            if cod in mats:
+                donde[cod] = (arch, mats[cod])
+                break
+        else:
+            res["sin_registro"].append(cod)
+    if not donde:
+        return res
+    # El proveedor lo marca el primer código que se encuentra
+    primero = next(c for c in codigos if c in donde)
+    prov = donde[primero][1]["proveedor"] or donde[primero][1]["nombre"]
+    res["proveedor"], res["nombre"] = donde[primero][1]["proveedor"], donde[primero][1]["nombre"]
+    mios = []
+    for cod in codigos:
+        if cod not in donde:
+            continue
+        info = donde[cod][1]
+        if (info["proveedor"] or info["nombre"]) != prov:
+            res["otro_proveedor"][cod] = info["nombre"] or info["proveedor"]
+        else:
+            mios.append(cod)
+    # El Purchasing más reciente con todos los del proveedor; si ninguno los tiene todos, el del primero
+    elegido = None
+    for arch, mats in contenido:
+        if all(c in mats for c in mios):
+            elegido = (arch, mats)
+            break
+    if elegido is None:
+        elegido = next((arch, mats) for arch, mats in contenido if arch == donde[primero][0])
+    res["purchasing"] = elegido[0]
+    for cod in mios:
+        if cod in elegido[1]:
+            res["encontrados"][cod] = elegido[1][cod]
+        else:
+            res["fuera"].append(cod)
+    return res
+
+
+def leer_detalle(ruta, materiales):
+    """Lo que hace falta para la ventana, de los materiales pedidos:
+    {material: {"texto", "um", "registro", "proveedor", "nombre", "telefono", "centros": [centros en orden SAP],
+                "periodos": {centro: [{"id", "inicio", "fin", "precio", "por", "um"}]}, "escalas": bool}}.
+    `id` es la fila de la hoja 3. Lo marcado para borrar (registro, centro o línea de precio) no sale."""
+    import openpyxl
+    quiero = set(materiales)
+    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        h1 = list(wb[HOJA_1].iter_rows(min_row=2, values_only=True)) if HOJA_1 in wb.sheetnames else []
+        h2 = list(wb[HOJA_2].iter_rows(min_row=2, values_only=True)) if HOJA_2 in wb.sheetnames else []
+        h3 = list(wb[HOJA_3].iter_rows(min_row=2, values_only=True)) if HOJA_3 in wb.sheetnames else []
+        h4 = list(wb[HOJA_4].iter_rows(min_row=2, values_only=True)) if HOJA_4 in wb.sheetnames else []
+    finally:
+        wb.close()
+    det = OrderedDict()
+    for f in h1:
+        mat = _txt(_celda(f, 5))
+        if mat not in quiero or mat in det or _marcado(_celda(f, 36)):
+            continue
+        det[mat] = {"texto": _txt(_celda(f, 6)), "um": _txt(_celda(f, 14)), "registro": _txt(_celda(f, 1)),
+                    "proveedor": _txt(_celda(f, 3)), "nombre": _txt(_celda(f, 4)), "telefono": _txt(_celda(f, 30)),
+                    "centros": [], "periodos": {}, "escalas": False}
+    for f in h2:
+        mat, centro = _txt(_celda(f, 10)), _txt(_celda(f, 6))
+        if mat in det and centro and not _marcado(_celda(f, 40)) and centro not in det[mat]["centros"]:
+            det[mat]["centros"].append(centro)
+    for i, f in enumerate(h3, start=2):
+        mat, centro = _txt(_celda(f, 6)), _txt(_celda(f, 5))
+        if mat not in det or not centro or _marcado(_celda(f, 25)):
+            continue
+        importe = _num(_celda(f, 15))
+        if importe is None:
+            continue
+        por = _num(_celda(f, 17)) or 1.0
+        det[mat]["periodos"].setdefault(centro, []).append({
+            "id": i, "inicio": parsear_fecha_celda(_celda(f, 9)), "fin": parsear_fecha_celda(_celda(f, 10)),
+            "precio": importe / por if por > 0 else importe, "por": por, "um": _txt(_celda(f, 18))})
+    for f in h4:
+        mat = _txt(_celda(f, 6))
+        if mat in det and not _marcado(_celda(f, 28)):
+            det[mat]["escalas"] = True
+    for d in det.values():
+        d["centros"].sort(key=lambda c: ORDEN_CENTRO.get(c, 99))
+        for lista in d["periodos"].values():
+            lista.sort(key=lambda p: (p["inicio"] or SIN_INICIO, p["fin"] or SIN_FIN))
+    return det
+
+
+# ── Fechas y precios ──────────────────────────────────────────────────────────────────────────────────────────────
+
+_RE_FECHA = re.compile(r"^\s*(\d{1,2})[-./, ]?(\d{1,2})[-./, ]?(\d{4})\s*$")
+
+
+def leer_fecha(texto):
+    """«01/12/2026», «1.12.2026», «01-12-2026» o «01122026» → date; None si no es una fecha."""
+    m = _RE_FECHA.match(str(texto or ""))
+    if not m:
+        return None
+    try:
+        return _dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    except ValueError:
+        return None
+
+
+def leer_precio(texto):
+    """«1,95», «1.95», «1,95 €» → 1.95; None si no es un número mayor que 0."""
+    n = _num(texto)
+    return n if n is not None and n > 0 else None
+
+
+def fmt_fecha(d):
+    return d.strftime("%d/%m/%Y") if d else ""
+
+
+def fmt_precio(p):
+    """1.95 → «1,95»; 0.12345 → «0,1235» (dos decimales como mínimo, cuatro como máximo)."""
+    if p is None:
+        return ""
+    t = f"{p:.4f}".rstrip("0")
+    if len(t.split(".")[1]) < 2:
+        t = f"{p:.2f}"
+    return t.replace(".", ",")
+
+
+def fin_de_mes(d):
+    siguiente = (d.replace(day=28) + _dt.timedelta(days=4)).replace(day=1)
+    return siguiente - DIA
+
+
+def precio_vigente(periodos, dia):
+    """El periodo vigente ese día (el que empezó más tarde) o None."""
+    vigentes = [p for p in periodos or ()
+                if (p["inicio"] or SIN_INICIO) <= dia <= (p["fin"] or SIN_FIN)]
+    return max(vigentes, key=lambda p: p["inicio"] or SIN_INICIO) if vigentes else None
+
+
+def cambio(actual, nuevo):
+    """Diferencia del precio nuevo sobre el actual (0,10 = +10 %), o None."""
+    if not actual or nuevo is None:
+        return None
+    return (nuevo - actual) / actual
+
+
+def es_cambio_grande(actual, nuevo):
+    c = cambio(actual, nuevo)
+    return c is not None and abs(c) > CAMBIO_GRANDE
+
+
+def fechas_por_modo(modo, hoy, periodos=None, periodo_elegido=None):
+    """Las fechas que se proponen al elegir el modo:
+      «oferta»  → de hoy a fin de mes;
+      «corregir» → las del periodo pulsado en la línea de tiempo (o el vigente hoy);
+      «nuevo»   → desde hoy hasta el fin del periodo vigente hoy (o el 31/12 de este año)."""
+    if modo == "oferta":
+        return hoy, fin_de_mes(hoy)
+    vigente = precio_vigente(periodos or [], hoy)
+    if modo == "corregir":
+        p = periodo_elegido or vigente
+        if p:
+            return p["inicio"] or hoy, p["fin"] or _dt.date(hoy.year, 12, 31)
+        return hoy, _dt.date(hoy.year, 12, 31)
+    fin = vigente["fin"] if vigente and vigente["fin"] and vigente["fin"] >= hoy else _dt.date(hoy.year, 12, 31)
+    return hoy, fin
+
+
+def validar(inicio, fin, precios, hoy):
+    """(errores, avisos) antes de generar. `precios`: {(material, centro): precio}."""
+    errores, avisos = [], []
+    if inicio is None or fin is None:
+        errores.append("Faltan las fechas (o no son fechas válidas: dd/mm/aaaa).")
+    elif fin < inicio:
+        errores.append("La fecha de fin es anterior a la de inicio.")
+    if not precios:
+        errores.append("No hay ningún hotel marcado con precio.")
+    elif any(p is None for p in precios.values()):
+        errores.append("Falta el precio (o no es un número mayor que 0) en algún material u hotel.")
+    if inicio and inicio < hoy - _dt.timedelta(days=30):
+        avisos.append(f"El periodo empieza el {fmt_fecha(inicio)}, hace más de un mes: se cambian precios ya "
+                      "pasados en SAP.")
+    return errores, avisos
+
+
+# ── El cálculo de los tramos ──────────────────────────────────────────────────────────────────────────────────────
+
+def calcular_tramos(periodos, inicio, fin, precio):
+    """Qué pasa con los periodos de un material en un hotel al poner `precio` del `inicio` al `fin`.
+
+    `periodos`: [{"id", "inicio", "fin", "precio"}] (sin los marcados para borrar). Devuelve
+    {"quitar": [id], "cambiar": [(id, nuevo_inicio | None, nuevo_fin | None)],
+     "nuevas": [{"inicio", "fin", "precio", "modelo": id | None, "tipo": "nuevo" | "reanuda"}],
+     "resultado": [(inicio, fin, precio, tipo)]}  ← cómo quedará en SAP, en orden; tipo «igual», «recortado»,
+                                                     «nuevo» o «reanuda»."""
+    quitar, cambiar, nuevas, resultado = [], [], [], []
+    modelo = None
+    for p in periodos or ():
+        a, b = p["inicio"] or SIN_INICIO, p["fin"] or SIN_FIN
+        modelo = modelo or p["id"]
+        if b < inicio or a > fin:                       # no se tocan
+            resultado.append((a, b, p["precio"], "igual"))
+            continue
+        modelo = p["id"]
+        if a >= inicio and b <= fin:                    # dentro: lo sustituye el nuevo
+            quitar.append(p["id"])
+            continue
+        if a < inicio:                                  # empieza antes: se cierra la víspera
+            cambiar.append((p["id"], None, inicio - DIA))
+            resultado.append((a, inicio - DIA, p["precio"], "recortado"))
+            if b > fin:                                 # …y acababa después: se reanuda tras el fin
+                nuevas.append({"inicio": fin + DIA, "fin": b, "precio": p["precio"], "modelo": p["id"],
+                               "tipo": "reanuda"})
+                resultado.append((fin + DIA, b, p["precio"], "reanuda"))
+            continue
+        cambiar.append((p["id"], fin + DIA, None))      # empieza dentro y acaba después
+        resultado.append((fin + DIA, b, p["precio"], "recortado"))
+    nuevas.insert(0, {"inicio": inicio, "fin": fin, "precio": precio, "modelo": modelo, "tipo": "nuevo"})
+    resultado.append((inicio, fin, precio, "nuevo"))
+    resultado.sort(key=lambda t: t[0])
+    return {"quitar": quitar, "cambiar": cambiar, "nuevas": nuevas, "resultado": resultado}
+
+
+def huecos(resultado, desde, hasta):
+    """[(inicio, fin)] sin precio entre `desde` y `hasta` en el resultado (para avisar)."""
+    salida, cursor = [], desde
+    for a, b, _p, _t in sorted(resultado, key=lambda t: t[0]):
+        if b < cursor:
+            continue
+        if a > cursor:
+            salida.append((cursor, min(a - DIA, hasta)))
+        cursor = max(cursor, b + DIA)
+        if cursor > hasta:
+            break
+    if cursor <= hasta:
+        salida.append((cursor, hasta))
+    return [h for h in salida if h[0] <= h[1]]
+
+
+def resumen_cambios(plan):
+    """Cuenta filas: {"materiales", "hoteles", "nuevas", "cambiadas", "quitadas"}. `plan`: {(mat, centro): tramos}."""
+    return {"materiales": len({m for m, _c in plan}), "hoteles": len({c for _m, c in plan}),
+            "nuevas": sum(len(t["nuevas"]) for t in plan.values()),
+            "cambiadas": sum(len(t["cambiar"]) for t in plan.values()),
+            "quitadas": sum(len(t["quitar"]) for t in plan.values())}
+
+
+def nombre_archivo(carpeta, nombre_proveedor, hoy, existe=os.path.exists):
+    """«RINFO EXPRES <PROVEEDOR> [dd-mm-aaaa].xlsx» en la carpeta; «(2)», «(3)»… si ya existe."""
+    limpio = re.sub(r'[\\/:*?"<>|]+', " ", str(nombre_proveedor or "PROVEEDOR")).strip()
+    limpio = re.sub(r"\s+", " ", limpio)
+    base = f"RINFO EXPRES {limpio} [{hoy.strftime('%d-%m-%Y')}]"
+    nombre, n = f"{base}.xlsx", 2
+    while existe(os.path.join(carpeta, nombre)):
+        nombre, n = f"{base} ({n}).xlsx", n + 1
+    return nombre
+
+
+# ── La ventana: vista previa y línea de tiempo ────────────────────────────────────────────────────────────────────
+
+def vista_previa(periodos_por_centro, precios, inicio, fin):
+    """{centro: tramos} de un material: para cada hotel con precio, cómo quedará. `precios`: {centro: precio}."""
+    salida = OrderedDict()
+    if inicio is None or fin is None or fin < inicio:
+        return salida
+    for centro in sorted(precios, key=lambda c: ORDEN_CENTRO.get(c, 99)):
+        precio = precios[centro]
+        if precio is None:
+            continue
+        salida[centro] = calcular_tramos(periodos_por_centro.get(centro, []), inicio, fin, precio)
+    return salida
+
+
+def rango_linea_tiempo(inicio, fin, hoy):
+    """(desde, hasta) que enseña la línea de tiempo: del primer día del mes, dos meses antes del inicio (o de hoy),
+    a fin de mes, tres meses después del fin."""
+    base_ini = min(d for d in (inicio, hoy) if d)
+    base_fin = max(d for d in (fin, hoy) if d)
+    m = base_ini.month - 2
+    desde = _dt.date(base_ini.year + (m - 1) // 12, (m - 1) % 12 + 1, 1)
+    m = base_fin.month + 3
+    hasta = fin_de_mes(_dt.date(base_fin.year + (m - 1) // 12, (m - 1) % 12 + 1, 1))
+    return desde, hasta
+
+
+def meses_entre(desde, hasta):
+    """[date del día 1 de cada mes] entre las dos fechas (para las marcas de la línea de tiempo)."""
+    salida, d = [], _dt.date(desde.year, desde.month, 1)
+    while d <= hasta:
+        salida.append(d)
+        d = (d.replace(day=28) + _dt.timedelta(days=4)).replace(day=1)
+    return salida
+
+
+# ── «Crear desde cero» (sin Purchasing): datos del catálogo y una tarifa mínima para el RINFO de siempre ──────────
+
+def datos_desde_catalogo(filas_catalogo, codigos):
+    """Lo que el catálogo sabe de cada código SAP: {cod: {"texto", "um", "precio_ref", "dali", "cod_prov",
+    "proveedor"}} (el primer artículo DALI activo con ese SAP) y [códigos que no están]. `filas_catalogo`:
+    catalogo_local.leer_catalogo."""
+    por_sap = {}
+    for _clave, d in filas_catalogo or ():
+        sap = _txt(d.get("cod_sap"))
+        if not sap:
+            continue
+        activo = str(d.get("activo") or "").strip().upper() not in ("NO", "N", "FALSE", "0", "INACTIVO")
+        if sap in por_sap and (por_sap[sap]["_activo"] or not activo):
+            continue
+        por_sap[sap] = {"texto": _txt(d.get("desc_sap")) or _txt(d.get("descripcion")),
+                        "um": _txt(d.get("unidad_sap")), "precio_ref": _num(d.get("precio")),
+                        "dali": _txt(d.get("clave")), "cod_prov": _txt(d.get("cod_prov")),
+                        "proveedor": _txt(d.get("proveedor")), "_activo": activo}
+    encontrados = OrderedDict()
+    faltan = []
+    for cod in codigos:
+        if cod in por_sap:
+            info = dict(por_sap[cod])
+            info.pop("_activo", None)
+            encontrados[cod] = info
+        else:
+            faltan.append(cod)
+    return encontrados, faltan
+
+
+def escribir_mini_tarifa(ruta, nombre_proveedor, materiales, inicio, fin):
+    """Una TARIFA mínima (hoja «TARIFA», tabla desde la fila 7) con los materiales del RINFO exprés desde cero, para
+    pasársela al RINFO de siempre (CreadorRINFO). `materiales`: [(sap, dali, cod_prov, texto, um, precio)]."""
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "TARIFA"
+    ws["B2"], ws["C2"] = "Proveedor:", nombre_proveedor
+    ws["B3"], ws["C3"] = "Periodo:", f"{fmt_fecha(inicio)} - {fmt_fecha(fin)}"
+    for col, titulo in enumerate(("CODIGO SAP", "CODIGO DALI", "CODIGO PROVEEDOR", "DESCRIPCION", "FORMATO",
+                                  "PRECIO", "DESCUENTO", "REGISTRO INFO"), start=1):
+        ws.cell(row=7, column=col, value=titulo)
+    for i, (sap, dali, cod_prov, texto, um, precio) in enumerate(materiales, start=8):
+        for col, v in enumerate((int(sap) if str(sap).isdigit() else sap, dali, cod_prov, texto, um, precio),
+                                start=1):
+            ws.cell(row=i, column=col, value=v)
+    wb.save(ruta)
+    return ruta
+
+
+def agrupar_hoteles(periodos_por_centro, precios, centros):
+    """[[centros]] en el orden de los hoteles: juntos los que tienen los mismos periodos y el mismo precio nuevo
+    (para que la línea de tiempo no repita diez filas iguales)."""
+    grupos = OrderedDict()
+    for centro in sorted(centros, key=lambda c: ORDEN_CENTRO.get(c, 99)):
+        firma = (tuple((p["inicio"], p["fin"], round(p["precio"], 4)) for p in periodos_por_centro.get(centro, [])),
+                 None if precios.get(centro) is None else round(precios[centro], 4))
+        grupos.setdefault(firma, []).append(centro)
+    return list(grupos.values())
+
+
+def etiqueta_hoteles(centros):
+    """«GY», «GY IT LP» o «GY…FV (10)»."""
+    siglas = [SIGLA.get(c, c) for c in centros]
+    if len(siglas) <= 3:
+        return " ".join(siglas)
+    return f"{siglas[0]}…{siglas[-1]} ({len(siglas)})"

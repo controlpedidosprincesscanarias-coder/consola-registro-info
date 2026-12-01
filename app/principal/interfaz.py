@@ -262,6 +262,12 @@ class InterfazApp:
         self._boton_accion(
             frm_acc, "6", "Generar plantilla Tarifa desde RINFO", "📄",
             self._generar_plantilla_desde_rinfo, strip_color="#5A4A7A"
+        ).pack(fill="x", pady=(0, 2))
+
+        # (1 dic 2026, petición de Víctor) RINFO exprés: ofertas y correcciones de uno o varios materiales
+        self._boton_accion(
+            frm_acc, "7", "RINFO exprés (ofertas y correcciones de precio)", "⚡",
+            self._rinfo_expres, strip_color="#B8860B"
         ).pack(fill="x", pady=(0, 0))
 
     # ── CONSOLA + ACCESOS RÁPIDOS ─────────────────────────────────────────
