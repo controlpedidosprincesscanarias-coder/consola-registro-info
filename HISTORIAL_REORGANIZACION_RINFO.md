@@ -1826,6 +1826,20 @@ Petición de Víctor: «en la Consola se deberán copiar los códigos y el texto
 
 ---
 
+## 104. RINFO exprés desde cero: proveedor, teléfono y hoteles (1 dic 2026, próxima compilación: v10.4.10) — PR en GitHub
+
+Víctor: «cuando se crea desde cero, como solo he indicado los códigos de material SAP, imagino que la aplicación recaba toda la información necesaria de todos los archivos, pregunta por los periodos, el teléfono, el proveedor, el precio a aplicar y el resto de datos si los puede recabar correctamente». Revisado: el proveedor no se preguntaba (cogía el primero parecido de Proveedores.xlsx, o ninguno sin avisar), el teléfono salía vacío y los hoteles sin marcar. Decisión de Víctor: «sí, con los 10 marcados pero con posibilidad de desmarcado».
+
+- **Proveedor SAP** a la vista en la ventana, con una lista de los más parecidos de Proveedores.xlsx al «Proveedor Asignado» del catálogo: si solo uno llega al 90 % (como en el RINFO de siempre) se propone; si hay varios o ninguno, se elige y sin elegir no se genera.
+- **Teléfono** de la última TARIFA del proveedor en TARIFAS (se dice de cuál), editable.
+- **Hoteles**: los 10 marcados, se pueden desmarcar.
+- Lo demás, como ya hacía: del catálogo (código DALI, descripción y unidad SAP, código de proveedor del material, precio actual de referencia) y del RINFO de siempre con el Purchasing original de RECURSOS (grupo, IGIC, grupo de compras…); periodo y precio, en la ventana.
+- Arreglado de paso: tras «Crear desde cero» quedaba un hueco vacío donde estaba el aviso (un marco de Tk sin hijos conserva su alto).
+- **Pruebas:** proveedor (uno claro, varios, ninguno), última TARIFA, búsqueda «desde cero» de punta a punta y la ventana (10 hoteles, desmarcar, elegir proveedor, teléfono). Probado también el RINFO generado con el proveedor elegido (H1 C/D y teléfono). Total: 433.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
