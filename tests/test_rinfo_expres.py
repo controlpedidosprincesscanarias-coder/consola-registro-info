@@ -320,14 +320,5 @@ class Accion7(unittest.TestCase):
         self.assertIn("catálogo", r["motivo_sin_cero"])
 
 
-class Errata(unittest.TestCase):
-    def test_organizacion_de_compras_como_la_llama_sap(self):
-        # (1 dic 2026) El RINFO escribía «OC ISLAS CANANARIAS»; SAP la llama «OC ISLAS CANARIAS»
-        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for nombre in ("creador_rinfo.py", "generador_existente.py"):
-            with open(os.path.join(raiz, "app", "rinfo", nombre), encoding="utf-8") as f:
-                self.assertNotIn("CANANARIAS", f.read())
-
-
 if __name__ == "__main__":
     unittest.main()

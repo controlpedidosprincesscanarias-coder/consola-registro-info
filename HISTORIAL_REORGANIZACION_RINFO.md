@@ -1794,8 +1794,8 @@ Petición de Víctor: «un nuevo punto: crear RINFO pero de solo uno o varios ma
 - **Archivo** (`app/rinfo/generador_expres.py`): copia del Purchasing con solo esos materiales; H4 vacía y los materiales con escalado fuera (sus escalas cuelgan de la K de la H3); Z = X en lo que cambia; K 1..N; estructura de SAP como el RINFO de siempre. Con el Purchasing real de AHUMADOS (fuera del repositorio): 1 material, 2 hoteles, en menos de un segundo; oferta de diciembre, julio-noviembre cerrado y el precio de siempre de vuelta de enero a marzo.
 - **Ventana** (`app/ui/ventana_rinfo_expres.py`): etiquetas por código, aviso de Purchasing posterior, modos, fechas con atajos, precio con % de cambio (rojo si pasa del 30 %), hoteles, línea de tiempo «Ahora en SAP» / «Quedará en SAP» (hoteles iguales en una fila; en «Corregir» se pulsa la barra), resumen y «Generar». Se agranda al aparecer el paso 2.
 - **Sin Purchasing**: datos del catálogo y de Proveedores.xlsx, TARIFA mínima temporal y `CreadorRINFO` (probado de punta a punta con datos inventados).
-- **Errata corregida (commit propio):** el RINFO escribía «OC ISLAS CANANARIAS» en la descripción de la organización de compras; SAP la llama «OC ISLAS CANARIAS».
-- **Pruebas:** `tests/test_rinfo_expres.py` (26). Total: 422.
+- «OC ISLAS CANANARIAS» (descripción de la organización de compras en la hoja 2) **se queda así**: se cambió por error a «OC ISLAS CANARIAS» y se devolvió el mismo día (Víctor: «esto estaba correcto así como estaba»). No volver a «corregirlo».
+- **Pruebas:** `tests/test_rinfo_expres.py` (25). Total: 421.
 - **Manual:** apartado «Acción 7 — RINFO exprés» con captura, tabla de acciones y ventana principal; v 10.4.06.
 - **No probado:** en Windows; **importar en SAP un exprés de un solo material** antes de usarlo de verdad (que SAP acepte un archivo con solo algunos materiales y deje los periodos como en «Quedará en SAP»).
 
