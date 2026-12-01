@@ -1775,6 +1775,17 @@ Petición de Víctor, con una captura (barra verde «TARIFA.xls localizada corre
 
 ---
 
+## 100. Sin la ventana «Completado con advertencias» (1 dic 2026, próxima compilación: v10.4.06) — PR en GitHub
+
+Petición de Víctor, con una captura de la ventana tras generar LIBRERIA Y PAPELERIA ANDROMEDA SL [INCOMPLETO] (6 SAP y 6 DALI duplicados, 1 artículo sin descripción): «pienso que este aviso ya no es necesario, las nuevas versiones tienen info y ventanas mucho más informativas».
+
+- `_ejecutar_transformacion` (TARIFA nueva) y la reinscripción de un [INCOMPLETO] ya no abren la ventana: el resumen va a la consola (lo que hay que revisar, en amarillo), con una línea de dónde están los duplicados (ROJO) y los artículos sin descripción (AMARILLO). La ventana tenía además pasos antiguos (la dirección de SAP, «Acción 3 (Procesar y generar TARIFA)») que ya cuenta la guía de los listados de SAP.
+- Siguen las ventanas que piden decidir algo: SAP faltantes, SAP duplicados, Purchasing…
+- Pruebas: `tests/test_sin_aviso_completado.py`. Total: 396.
+- Manual: «Sin ventanas que solo informan» la nombra; regenerado.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

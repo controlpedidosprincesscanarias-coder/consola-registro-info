@@ -702,54 +702,18 @@ class AccionesTarifa:
                     f"   {_ruta_corta}"
                 )
 
-                if _dup_sap or _dup_dali:
-                    _msg_ok += "\n\n─────────────────────────────────────────────"
-                    _msg_ok += "\n⚠  Se detectaron referencias duplicadas:"
-                    if _dup_sap:
-                        _msg_ok += f"\n   •  SAP:   {len(_dup_sap)} código(s) único(s) duplicados"
-                    if _dup_dali:
-                        _msg_ok += f"\n   •  DALI:  {len(_dup_dali)} código(s) único(s) duplicados"
-                    _msg_ok += (
-                        "\n\nLas celdas afectadas están resaltadas en ROJO en el archivo.\n"
-                        "Mientras existan duplicados, el Registro Info no se podrá\n"
-                        "tramitar correctamente.\n\n"
-                        "Puede revisar y corregir el archivo cuando quiera con la\n"
-                        "Acción 4  (Actualizar manualmente archivos [INCOMPLETOS]).\n\n"
-                        "Una vez eliminadas todas las duplicidades, renombre el\n"
-                        "archivo suprimiendo  [INCOMPLETO]  del nombre para que\n"
-                        "quede preparada como  TARIFA PREPARADA PARA CREAR O MODIFICAR REGISTRO INFO SAP."
-                    )
-
-                if _sin_desc_und_prev:
-                    _n_sdu   = len(_sin_desc_und_prev)
-                    _lst_sdu = (", ".join(str(d) for d in _sin_desc_und_prev[:10])
-                                + (" ..." if _n_sdu > 10 else ""))
-                    _msg_ok += (
-                        "\n\n─────────────────────────────────────────────"
-                        f"\n⚠  {_n_sdu} artículo(s) sin descripción ni unidad SAP:\n"
-                        f"   Códigos DALI afectados:  {_lst_sdu}\n"
-                        "   (celdas marcadas en AMARILLO en el archivo)\n\n"
-                        "El listado de Productos SAP en RECURSOS está incompleto\n"
-                        "o desactualizado. Para resolverlo:\n\n"
-                        "  📥  1. Descargue el listado actualizado desde SAP:\n"
-                        "          https://my405727.s4hana.cloud.sap/ui#Shell-home\n"
-                        "          Guárdelo en la carpeta  RECURSOS/\n\n"
-                        "  ⚙️   2. Ejecute  Acción 2  (Actualizar listado materiales SAP)\n"
-                        "          para incorporar los nuevos datos al catálogo.\n\n"
-                        "  🔄  3. Ejecute de nuevo  Acción 3  (Procesar y generar TARIFA)\n"
-                        "          para que las descripciones queden completas.\n\n"
-                        "El archivo permanecerá como [INCOMPLETO] hasta que se\n"
-                        "resuelva esta incidencia."
-                    )
-
-                # (20 nov 2026, petición de Víctor) Si todo ha ido bien no sale «Procesado correctamente»: el
-                # resumen va a la consola. Con advertencias (duplicados, sin descripción…) sigue el aviso.
+                # (1 dic 2026, petición de Víctor: «pienso que este aviso ya no es necesario, las nuevas versiones
+                # tienen info y ventanas mucho más informativas») Ya no sale la ventana «Completado con
+                # advertencias»: los duplicados y los artículos sin descripción ya están en la consola (y el
+                # [INCOMPLETO], con qué hacer), la ventana de SAP faltantes se abre sola y la Acción 4 se enciende.
+                for _linea in _msg_ok.split("\n"):
+                    if _linea.strip():
+                        self.log_consola(f"  {_linea.strip()}", "OK")
                 if _hay_warn:
-                    self.after(0, lambda m=_msg_ok: messagebox.showwarning("Completado con advertencias ⚠", m))
-                else:
-                    for _linea in _msg_ok.split("\n"):
-                        if _linea.strip():
-                            self.log_consola(f"  {_linea.strip()}", "OK")
+                    self.log_consola(
+                        "  ⚠  En el archivo, los duplicados van en ROJO y los artículos sin descripción ni unidad SAP "
+                        "en AMARILLO. Se corrige con la Acción 4 (o la ventana de SAP faltantes) y volviendo a pasar "
+                        "la Acción 3.", "WARN")
 
                 # ── SAP faltantes → preguntar al usuario ─────
                 if _falt_sap:
@@ -1511,7 +1475,6 @@ class AccionesTarifa:
         else:
             # Sin faltantes SAP — comprobar duplicados, desc vacías y renombrar si procede
             _hay_inc = bool(_dup_sap or _dup_dali or _sap_sin_desc)
-            _titulo  = "Completado con advertencias ⚠" if _hay_inc else "Reinscripción completada ✔"
             _msg_fin = (
                 f"✔  {_actualizados} código(s) SAP aplicados.\n"
                 f"✔  Descripciones SAP actualizadas desde el catálogo.\n"
@@ -1589,12 +1552,11 @@ class AccionesTarifa:
                 _barra_finalizada["v"] = True
             # (19 nov 2026, petición de Víctor) Si todo ha ido bien no sale ventana: el resumen va al log y lo que
             # cambia en la web sale en «Cambios para Catálogo Asignaciones». Solo se avisa si hay algo que revisar.
-            if _hay_inc or "⚠" in _msg_fin:
-                self.after(0, lambda t=_titulo, m=_msg_fin: messagebox.showwarning(t, m))
-            else:
-                for _linea in _msg_fin.split("\n"):
-                    if _linea.strip():
-                        self.log_consola(f"  {_linea.strip()}", "OK")
+            # (1 dic 2026, petición de Víctor) Tampoco con advertencias: todo a la consola, lo que hay que revisar
+            # en amarillo (WARN).
+            for _linea in _msg_fin.split("\n"):
+                if _linea.strip():
+                    self.log_consola(f"  {_linea.strip()}", "WARN" if "⚠" in _linea else "OK")
 
             # ── Avisar sobre SAP con código pero sin desc/unidad ─
             if _sap_sin_desc:
