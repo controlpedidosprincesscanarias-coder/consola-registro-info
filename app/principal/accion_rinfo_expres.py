@@ -70,7 +70,7 @@ class AccionRinfoExpres:
         """Para el aviso «sin Purchasing»: el proveedor (del catálogo y de Proveedores.xlsx) y lo que hace falta para
         «Crear desde cero», o el motivo por el que no se puede."""
         from app.comun import catalogo_local
-        from app.rinfo.comun_rinfo import ARCHIVO_PROV, ARCHIVO_TEMPLATE, _buscar_proveedor_en_xlsx
+        from app.rinfo.comun_rinfo import ARCHIVO_PROV, ARCHIVO_TEMPLATE, UMBRAL_SIMILITUD, _similitud
         salida = {"cero": None, "motivo_sin_cero": ""}
         ruta_cat = catalogo_local.ruta_catalogo(carpeta)
         try:
@@ -95,17 +95,39 @@ class AccionRinfoExpres:
             salida["motivo_sin_cero"] = (f"Para crearlo desde cero hace falta «{ARCHIVO_TEMPLATE}» en RECURSOS (el "
                                          "Purchasing original de SAP, como en «Crear / Actualizar Registro Info SAP»).")
             return salida
-        nombre_sap, codigo_sap = prov_dali, ""
+        # (1 dic 2026, petición de Víctor) El proveedor SAP se ve y se elige en la ventana (si hay varios parecidos o
+        # ninguno, a mano) y el teléfono sale de su última TARIFA en TARIFAS.
         ruta_prov = os.path.join(recursos, ARCHIVO_PROV)
+        filas_prov = []
         if os.path.isfile(ruta_prov):
-            candidatos = _buscar_proveedor_en_xlsx(prov_dali, ruta_prov)
-            if candidatos:
-                _s, nombre_sap, codigo_sap = candidatos[0]
+            import openpyxl
+            try:
+                wb = openpyxl.load_workbook(ruta_prov, read_only=True, data_only=True)
+                try:
+                    filas_prov = [(f[0], f[1] if len(f) > 1 else "") for f in wb.active.iter_rows(values_only=True)
+                                  if f and f[0]]
+                finally:
+                    wb.close()
+            except Exception:  # noqa: BLE001
+                filas_prov = []
+        cand = RX.candidatos_proveedor(filas_prov, prov_dali, _similitud, UMBRAL_SIMILITUD)
+        elegido = cand["lista"][cand["elegido"]] if cand["elegido"] is not None else None
+        nombre_sap, codigo_sap = (elegido[1], elegido[2]) if elegido else (prov_dali, "")
+        telefono = ""
+        ultima = RX.ultima_tarifa_de(os.path.join(carpeta, FOLDER_TARIFAS), prov_dali)
+        if ultima:
+            from app.comun import datos_tarifa as DT
+            try:
+                telefono = DT.leer_datos_tarifa(ultima).get("telefono") or ""
+            except Exception:  # noqa: BLE001
+                telefono = ""
         detalle = {cod: {"texto": i["texto"], "um": i["um"], "precio_ref": i["precio_ref"], "centros": [],
                          "periodos": {}, "dali": i["dali"], "cod_prov": i["cod_prov"]}
                    for cod, i in encontrados.items()}
         salida["cero"] = {"detalle": detalle, "nombre": nombre_sap, "proveedor": codigo_sap,
-                          "proveedor_dali": prov_dali, "telefono": ""}
+                          "proveedor_dali": prov_dali, "telefono": telefono,
+                          "telefono_de": os.path.basename(ultima) if telefono else "",
+                          "candidatos_proveedor": cand["lista"], "proveedor_elegido": cand["elegido"]}
         return salida
 
     def _rx_descargar(self, nombre_proveedor):
@@ -176,6 +198,9 @@ class AccionRinfoExpres:
             d = datos["detalle"][mat]
             precio = next(iter(cfg["precios"].values()))
             filas.append((mat, d.get("dali"), d.get("cod_prov"), d.get("texto"), d.get("um"), precio))
+        if peticion.get("proveedor_sap"):          # el elegido en la ventana
+            datos = dict(datos)
+            datos["nombre"], datos["proveedor"] = peticion["proveedor_sap"]
         nombre_prov = datos.get("proveedor_dali") or datos.get("nombre")
         limpio = RX.nombre_archivo("", nombre_prov, _dt.date.today(), existe=lambda _r: False)[len("RINFO "):]
         ruta_mini = os.path.join(tempfile.mkdtemp(prefix="rinfo_expres_"), limpio)

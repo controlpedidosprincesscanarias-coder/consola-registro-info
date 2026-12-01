@@ -207,6 +207,31 @@ class DesdeCero(unittest.TestCase):
         self.assertEqual(enc["10509011"]["dali"], "10002")              # el activo manda
         self.assertEqual(enc["10509011"]["precio_ref"], 2.15)
 
+    def test_candidatos_de_proveedor(self):
+        def sim(a, b):
+            return 100 if a == b else (92 if b.startswith(a.split()[0]) else 10)
+        filas = [("OTRO SL", "1"), ("SUMINISTROS DEMO SL", "2"), ("SUMINISTROS DEMO SL", "2"), ("SUMINISTROS X", "3")]
+        c = RX.candidatos_proveedor(filas, "SUMINISTROS DEMO SL", sim)
+        self.assertEqual([n for _p, n, _c in c["lista"]], ["SUMINISTROS DEMO SL", "SUMINISTROS X", "OTRO SL"])
+        self.assertIsNone(c["elegido"])                              # dos llegan al 90 %: se elige a mano
+        c = RX.candidatos_proveedor([("SUMINISTROS DEMO SL", "2"), ("OTRO SL", "1")], "SUMINISTROS DEMO SL", sim)
+        self.assertEqual(c["elegido"], 0)
+        self.assertIsNone(RX.candidatos_proveedor([("OTRO SL", "1")], "SUMINISTROS DEMO SL", sim)["elegido"])
+
+    def test_ultima_tarifa_del_proveedor(self):
+        with tempfile.TemporaryDirectory() as d:
+            for nombre, prov in (("SUMINISTROS DEMO SL [01-10-2026].xlsx", "SUMINISTROS DEMO SL"),
+                                 ("RINFO SUMINISTROS DEMO SL [02-10-2026].xlsx", "SUMINISTROS DEMO SL"),
+                                 ("OTRO SL [03-10-2026].xlsx", "OTRO SL")):
+                wb = openpyxl.Workbook()
+                wb.active.title = "TARIFA"
+                wb.active["C2"] = prov
+                wb.save(os.path.join(d, nombre))
+                time.sleep(0.02)
+            self.assertEqual(os.path.basename(RX.ultima_tarifa_de(d, "suministros  demo sl")),
+                             "SUMINISTROS DEMO SL [01-10-2026].xlsx")
+            self.assertIsNone(RX.ultima_tarifa_de(d, "NADIE SL"))
+
     def test_tarifa_minima_la_lee_el_rinfo_de_siempre(self):
         from app.comun import datos_tarifa as DT
         with tempfile.TemporaryDirectory() as d:
@@ -309,6 +334,34 @@ class Accion7(unittest.TestCase):
         self.assertEqual(r["de_baja"], ["10100358"])           # sin ningún hotel activo
         self.assertEqual(r["con_escalas"], ["10200000"])       # con escalado: con el RINFO completo
 
+    def test_desde_cero_proveedor_telefono_y_datos_del_catalogo(self):
+        from app.principal.accion_rinfo_expres import AccionRinfoExpres
+        from tests.test_catalogo_local import crear_catalogo
+        with tempfile.TemporaryDirectory() as d:
+            tarifas, recursos = os.path.join(d, "TARIFAS"), os.path.join(d, "RECURSOS")
+            os.makedirs(tarifas)
+            crear_catalogo(os.path.join(recursos, "catalogo-dali-completo.xlsx"), [
+                {"clave": 10002, "cod_sap": 10104161, "desc_sap": "BAYETA AZUL", "unidad_sap": "PI", "precio": 2.15,
+                 "cod_prov": "B-12", "proveedor": "SUMINISTROS DEMO SL", "activo": "SI"}])
+            crear_purchasing(os.path.join(recursos, "Purchasing Info Records.xlsx"))     # la plantilla de SAP
+            wb = openpyxl.Workbook()
+            wb.active.append(["SUMINISTROS DEMO SL", "1009999"])
+            wb.active.append(["OTRO PROVEEDOR SA", "1001111"])
+            wb.save(os.path.join(recursos, "Proveedores.xlsx"))
+            wb = openpyxl.Workbook()
+            wb.active.title = "TARIFA"
+            wb.active["C2"], wb.active["B4"], wb.active["C4"] = "SUMINISTROS DEMO SL", "Teléfono:", "928123456"
+            wb.save(os.path.join(tarifas, "SUMINISTROS DEMO SL [01-10-2026].xlsx"))
+            app = object.__new__(AccionRinfoExpres)
+            app._rx_carpeta = d
+            r = app._rx_buscar(["10104161"])
+        cero = r["cero"]
+        self.assertEqual(r["motivo_sin_cero"], "")
+        self.assertEqual(cero["detalle"]["10104161"]["texto"], "BAYETA AZUL")
+        self.assertEqual(cero["detalle"]["10104161"]["dali"], "10002")
+        self.assertEqual(cero["candidatos_proveedor"][cero["proveedor_elegido"]][1:], ("SUMINISTROS DEMO SL", "1009999"))
+        self.assertEqual(cero["telefono"], "928123456")
+
     def test_sin_purchasing_ofrece_desde_cero_o_dice_por_que_no(self):
         from app.principal.accion_rinfo_expres import AccionRinfoExpres
         with tempfile.TemporaryDirectory() as d:
@@ -344,7 +397,11 @@ class VentanaSinPurchasing(unittest.TestCase):
                      "cero": {"detalle": {"10104161": {"texto": "BAYETA DEMO", "um": "PI", "precio_ref": 2.1,
                                                        "centros": [], "periodos": {}, "dali": "10002",
                                                        "cod_prov": "B-1"}},
-                              "nombre": "SUMINISTROS DEMO SL", "proveedor": "1009999", "telefono": ""}}
+                              "nombre": "SUMINISTROS DEMO SL", "proveedor": "1009999", "telefono": "928000000",
+                              "proveedor_dali": "SUMINISTROS DEMO SL",
+                              "candidatos_proveedor": [(100, "SUMINISTROS DEMO SL", "1009999"),
+                                                       (91, "SUMINISTROS DEMO CANARIAS SL", "1008888")],
+                              "proveedor_elegido": None}}
             v = VentanaRinfoExpres(root, lambda c: datos, lambda p: None, hoy=HOY, texto_inicial="10104161")
             v.update()
             v.mostrar(datos)
@@ -363,12 +420,19 @@ class VentanaSinPurchasing(unittest.TestCase):
             v.update()
             self.assertTrue(v._frm_paso2.winfo_ismapped())
             v._precio["10104161"].set("1,85")
-            for c in ("0110", "0910"):
-                v._hotel_on[("10104161", c)].set(True)
+            # Decisión de Víctor: los 10 hoteles salen marcados, y se pueden desmarcar
+            self.assertTrue(all(v._hotel_on[("10104161", c)].get() for c in RX.ORDEN_CENTRO))
+            for c in RX.ORDEN_CENTRO:
+                v._hotel_on[("10104161", c)].set(c in ("0110", "0910"))
+            self.assertEqual(v._var_tel.get(), "928000000")          # el de su última TARIFA
+            _pet, errores, _avisos = v.peticion()
+            self.assertIn("Elige el proveedor SAP.", errores)        # dos parecidos: hay que elegir
+            v._var_prov.set(list(v._opciones_prov)[1])
             v._refrescar()
             pet, errores, _avisos = v.peticion()
             self.assertEqual(errores, [])
             self.assertEqual(pet["modo"], "cero")
+            self.assertEqual(pet["proveedor_sap"], ("SUMINISTROS DEMO CANARIAS SL", "1008888"))
             self.assertEqual(pet["materiales"]["10104161"]["precios"], {"0110": 1.85, "0910": 1.85})
         finally:
             root.destroy()
