@@ -59,6 +59,9 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
         self.resizable(True, True)
         self.minsize(820, 640)
         poner_icono_aplicacion(self)    # también el de la barra de tareas (antes salía la pluma de Tk)
+        # (1 dic 2026, petición de Víctor) Botón derecho: copia la celda o, si está vacía, pega (toda la Consola)
+        from app.ui import clic_derecho
+        clic_derecho.activar(self)
         # (v10.2.50) La ventana principal no se enseña hasta iniciar sesión (ver _iniciar_sesion_consola).
         self.withdraw()
         self._credenciales_sesion = None

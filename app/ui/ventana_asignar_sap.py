@@ -192,7 +192,9 @@ class VentanaAsignarSap(tk.Toplevel):
         e.insert(0, texto)
         e.configure(state="readonly")
         e.grid(row=fila, column=col, padx=1, pady=1, sticky="nsew", ipady=1)
-        e.bind("<Button-3>", lambda ev, d=dali: self._abrir_menu(ev, d))
+        # (1 dic 2026, petición de Víctor) El clic derecho copia la celda (app/ui/clic_derecho.py, para toda la
+        # Consola); el menú con «Copiar la fila entera» sigue con Mayús + clic derecho.
+        e.bind("<Shift-Button-3>", lambda ev, d=dali: self._abrir_menu(ev, d))
         e.bind("<Control-c>", lambda _e, w=e: self._copiar_celda(w))
         e.bind("<Control-C>", lambda _e, w=e: self._copiar_celda(w))
         return e
@@ -218,7 +220,7 @@ class VentanaAsignarSap(tk.Toplevel):
             ent.grid(row=i, column=5, padx=1, pady=1, sticky="nsew", ipady=1)
             for tecla, paso in (("<Return>", 1), ("<KP_Enter>", 1), ("<Down>", 1), ("<Up>", -1)):
                 ent.bind(tecla, lambda _e, d=dali, s=paso: self._siguiente_fila(d, s))
-            ent.bind("<Button-3>", lambda ev, d=dali: self._abrir_menu(ev, d))
+            ent.bind("<Shift-Button-3>", lambda ev, d=dali: self._abrir_menu(ev, d))   # clic derecho: pega / copia
             lbl = tk.Label(self._rejilla, text="", font=FONT_SMALL, bg=fondo, anchor="w")
             lbl.grid(row=i, column=6, padx=1, pady=1, sticky="nsew")
             self._celdas_sap[dali], self._estados[dali] = ent, lbl
