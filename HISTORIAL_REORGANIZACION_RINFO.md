@@ -1801,6 +1801,17 @@ Petición de Víctor: «un nuevo punto: crear RINFO pero de solo uno o varios ma
 
 ---
 
+## 102. RINFO exprés: el aviso «sin Purchasing» no se veía (1 dic 2026, próxima compilación: v10.4.10) — PR en GitHub
+
+Víctor, con una captura de la v10.4.08 (código 10104161, «sin Registro Info en ningún Purchasing»): «no me deja avanzar cuando no encuentra Purchasing; la idea es que si no existe Purchasing se cree nuevo desde cero el RINFO del o de los materiales indicados usando los mismos archivos y base de datos que ya se utiliza en la aplicación para esta acción».
+
+- Causa: el aviso con «Descargar el Purchasing de SAP» y «Crear desde cero» sí se creaba, pero la ventana conservaba el alto del principio y el aviso quedaba escondido debajo del pie (el botón ni se llegaba a dibujar).
+- Arreglo: `mostrar()` termina con `_ajustar_alto()`, que agranda la ventana a lo que necesita (sin pasar del alto de la pantalla). «Crear desde cero» usa lo de siempre: el catálogo, Proveedores.xlsx y el Purchasing original de RECURSOS, con `CreadorRINFO`.
+- Prueba: `VentanaSinPurchasing` (el botón se ve, no queda bajo el pie y lleva al paso 2 con la petición «desde cero»); comprobado que falla sin el arreglo. Total: 422.
+- No probado: en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

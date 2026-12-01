@@ -320,5 +320,59 @@ class Accion7(unittest.TestCase):
         self.assertIn("catálogo", r["motivo_sin_cero"])
 
 
+def _hay_pantalla():
+    try:
+        import tkinter as tk
+        r = tk.Tk()
+        r.destroy()
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@unittest.skipUnless(HAY_TK and _hay_pantalla(), "necesita tkinter y pantalla")
+class VentanaSinPurchasing(unittest.TestCase):
+    """(1 dic 2026, caso real con la v10.4.08) Sin Purchasing, el aviso con «Crear desde cero» tiene que verse."""
+
+    def test_el_boton_crear_desde_cero_se_ve_y_lleva_al_paso_2(self):
+        import tkinter as tk
+        from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            datos = {"sin_registro": ["10104161"], "nombre": "SUMINISTROS DEMO SL", "detalle": {},
+                     "cero": {"detalle": {"10104161": {"texto": "BAYETA DEMO", "um": "PI", "precio_ref": 2.1,
+                                                       "centros": [], "periodos": {}, "dali": "10002",
+                                                       "cod_prov": "B-1"}},
+                              "nombre": "SUMINISTROS DEMO SL", "proveedor": "1009999", "telefono": ""}}
+            v = VentanaRinfoExpres(root, lambda c: datos, lambda p: None, hoy=HOY, texto_inicial="10104161")
+            v.update()
+            v.mostrar(datos)
+            v.update()
+
+            def hijos(w):
+                for h in w.winfo_children():
+                    yield h
+                    yield from hijos(h)
+            boton = next(h for h in hijos(v) if isinstance(h, tk.Button) and "Crear desde cero" in h.cget("text"))
+            self.assertEqual(str(boton.cget("state")), "normal")
+            self.assertTrue(boton.winfo_ismapped(), "el botón «Crear desde cero» no se ve")
+            abajo = boton.winfo_rooty() + boton.winfo_height()
+            self.assertLessEqual(abajo, v._btn_generar.winfo_rooty(), "el botón queda escondido debajo del pie")
+            boton.invoke()
+            v.update()
+            self.assertTrue(v._frm_paso2.winfo_ismapped())
+            v._precio["10104161"].set("1,85")
+            for c in ("0110", "0910"):
+                v._hotel_on[("10104161", c)].set(True)
+            v._refrescar()
+            pet, errores, _avisos = v.peticion()
+            self.assertEqual(errores, [])
+            self.assertEqual(pet["modo"], "cero")
+            self.assertEqual(pet["materiales"]["10104161"]["precios"], {"0110": 1.85, "0910": 1.85})
+        finally:
+            root.destroy()
+
+
 if __name__ == "__main__":
     unittest.main()

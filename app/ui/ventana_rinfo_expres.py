@@ -198,6 +198,19 @@ class VentanaRinfoExpres(tk.Toplevel):
 
     def mostrar(self, datos):
         """Pinta el resultado de buscar() (se puede llamar directamente, p. ej. desde las pruebas)."""
+        self._mostrar(datos)
+        self._ajustar_alto()
+
+    def _ajustar_alto(self):
+        """(1 dic 2026, caso real v10.4.08) La ventana crece si lo de dentro no cabe: el aviso «sin Purchasing» con
+        «Crear desde cero» quedaba escondido debajo del pie y no dejaba avanzar."""
+        self.update_idletasks()
+        necesita = self.winfo_reqheight()
+        if necesita > self.winfo_height():
+            alto = min(necesita + 10, self.winfo_screenheight() - 80)
+            self.geometry(f"{self.winfo_width()}x{alto}+{self.winfo_x()}+{max(0, min(self.winfo_y(), 20))}")
+
+    def _mostrar(self, datos):
         self._datos = datos or {}
         for w in self._frm_etiquetas.winfo_children() + self._frm_aviso.winfo_children():
             w.destroy()
