@@ -1931,6 +1931,19 @@ Víctor, con tres capturas (el icono «Borrar registro info de compras», su pri
 
 ---
 
+## 112. Varias Consolas a la vez: marca de catálogo en uso, y número de tarifas [INCOMPLETO] en el botón 4 (2 dic 2026, próxima compilación: v10.4.20) — PR en GitHub
+
+Víctor: «cuando somos dos usuarios que estamos trabajando a la vez, cada uno con su aplicación en la misma versión, ¿deberíamos trabajar todos con la misma carpeta del proyecto?». Respuesta: sí, y se propuso una marca para que dos Consolas no escriban a la vez el catálogo. Víctor: «sí, prepáralo; también necesito junto a la Acción 4 que se indique el número de tarifas pendientes de revisar, por ejemplo con el número dentro de un círculo rojo».
+
+- `app/comun/bloqueo_catalogo.py` (sin tkinter): `BloqueoCatalogo` sustituye al `threading.Lock` de `App._catalogo_lock` y se usa igual (`acquire`/`release`/`with`, también `blocking=False`), así que vale para todos los que ya escribían el catálogo. Además deja `RECURSOS/consola_catalogo_en_uso.json` (usuario de la sesión, equipo, desde, latido, token), creado con O_CREAT|O_EXCL; mientras se tiene, un hilo renueva el latido cada minuto; otra Consola espera (avisa una vez en la consola en WARN y mira cada 3 s) y, si la marca lleva `CADUCA_MIN` = 15 min sin latido, la toma con un WARN. Solo se borra la marca propia. Sin carpeta de proyecto o sin permiso para escribirla, solo el bloqueo local (la marca nunca impide trabajar).
+- `App._carpeta_proyecto_txt` (copia de la carpeta para leerla desde los hilos, sin tocar Tk) y `App._usuario_nombre` (al iniciar o renovar la sesión).
+- Botón 4: `incompletos.contar` y `interfaz._poner_contador_incompletos`: el número en un recuadro rojo a la derecha (oculto si no hay; pulsarlo abre la acción). Se refresca con el botón (al cambiar de proyecto, al terminar una TARIFA y cada 10 s).
+- Manual: recuadro «Varias personas a la vez» (capítulo 2) y el número rojo del botón 4.
+- **Pruebas:** `tests/test_bloqueo_catalogo.py` (marca y su borrado, otro PC espera y sigue, marca abandonada, no borrar la de otro, sin carpeta, contador y número del botón). Total: 468.
+- **No probado:** en Windows con dos PCs y la carpeta en G: (la hora del latido es la de cada PC: si dos PCs tuvieran la hora muy desajustada, más de 15 min, una marca viva podría parecer abandonada).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

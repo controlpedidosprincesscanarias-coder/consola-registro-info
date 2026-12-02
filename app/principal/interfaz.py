@@ -254,6 +254,12 @@ class InterfazApp:
             self._crear_registro_sap, strip_color="#7B4FA6", state="disabled"
         )
         self._btn_incompletos.pack(fill="x", pady=(0, 2))
+        # (2 dic 2026, petición de Víctor) Cuántas tarifas quedan por revisar, en rojo a la derecha del botón 4
+        self._lbl_n_incompletos = tk.Label(self._btn_incompletos, text="", bg="#D32F2F", fg="white",
+                                           font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
+        self._lbl_n_incompletos.bind(
+            "<Button-1>", lambda e: (self._con_sesion(self._btn_incompletos._cmd)
+                                     if getattr(self._btn_incompletos, "_enabled", False) else None))
 
         # (v10.2.50) Asignar SAP pendientes: todos los DALI activos sin SAP (accion_asignar_sap.py)
         self._boton_accion(
@@ -813,12 +819,30 @@ class InterfazApp:
         if btn is None:
             return
         carpeta = self._carpeta_proyecto.get().strip() if hasattr(self, "_carpeta_proyecto") else ""
-        activo = bool(carpeta) and incompletos.hay(os.path.join(carpeta, FOLDER_TARIFAS))
+        n = incompletos.contar(os.path.join(carpeta, FOLDER_TARIFAS)) if carpeta else 0
+        activo = n > 0
+        self._poner_contador_incompletos(n)
         if activo != getattr(btn, "_enabled", None):
             try:
                 self._set_boton_estado(btn, activo, self._crear_registro_sap if activo else None)
             except tk.TclError:
                 pass
+
+    def _poner_contador_incompletos(self, n):
+        """(2 dic 2026, petición de Víctor) El número de tarifas [INCOMPLETO] en un recuadro rojo junto al botón 4
+        (oculto si no hay ninguna)."""
+        lbl = getattr(self, "_lbl_n_incompletos", None)
+        if lbl is None:
+            return
+        try:
+            if n > 0:
+                lbl.config(text=str(n) if n < 100 else "99+")
+                if not lbl.winfo_manager():
+                    lbl.pack(side="right", padx=(0, 8), before=self._btn_incompletos._label_w)
+            elif lbl.winfo_manager():
+                lbl.pack_forget()
+        except tk.TclError:
+            pass
 
     def _refrescar_btn_accion2(self):
         """(2 dic 2026, petición y decisión de Víctor) La Acción 2 queda sombreada hasta que Productos.xlsx y Listas de

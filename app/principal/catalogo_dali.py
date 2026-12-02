@@ -188,6 +188,7 @@ class CatalogoDali:
         self.deiconify()
         self.lift()
         self._tras_iniciar_sesion()
+        self._usuario_nombre = usuario.get('nombre') or email   # (2 dic 2026) para la marca de catálogo en uso
         self.log_consola(f"Sesión iniciada en Catálogo Asignaciones: {usuario.get('nombre') or email}.", "OK")
 
     def _sesion_vigente_o_pedir(self):
@@ -224,6 +225,7 @@ class CatalogoDali:
         if guardar_credenciales_dali(self.config_data, email, password):
             anotar_sesion_de_hoy(self.config_data, email)
         guardar_config(self.config_data)
+        self._usuario_nombre = usuario.get('nombre') or email
         self.log_consola(f"Sesión renovada en Catálogo Asignaciones: {usuario.get('nombre') or email}.", "OK")
         return True
 
