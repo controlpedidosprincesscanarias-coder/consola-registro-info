@@ -53,12 +53,16 @@ def estado_boton(boton, activo, color):
 
 
 class VentanaRinfoExpres(tk.Toplevel):
-    def __init__(self, parent, buscar, generar, descargar=None, hoy=None, texto_inicial=""):
+    def __init__(self, parent, buscar, generar, descargar=None, hoy=None, texto_inicial="", telefono=None):
         super().__init__(parent)
         self.title(TITULO)
         self.configure(bg=C_BG)
         cargar_icono_ventana(self)
         self._buscar, self._generar, self._descargar = buscar, generar, descargar
+        # (2 dic 2026, petición de Víctor) telefono(nombre_sap, codigo_sap) → (teléfono, de dónde sale): se llama en un
+        # hilo cada vez que cambia el proveedor elegido desde cero
+        self._buscar_telefono = telefono
+        self._tel_pedido = None
         self._hoy = hoy or _dt.date.today()
         self._datos = None              # lo que devuelve buscar()
         self._modo = tk.StringVar(value="oferta")
@@ -176,11 +180,14 @@ class VentanaRinfoExpres(tk.Toplevel):
         self._var_cod_prov.trace_add("write", lambda *_a: self._proveedor_por_codigo())
         self._lbl_prov = tk.Label(self._frm_prov, text="", bg=C_BG, font=FONT_SMALL)
         self._lbl_prov.pack(side="left")
-        self._var_prov.trace_add("write", lambda *_a: (self._marcar_proveedor_elegido(), self._programar_refresco()))
+        self._var_prov.trace_add("write", lambda *_a: (self._marcar_proveedor_elegido(), self._telefono_del_elegido(),
+                                                       self._programar_refresco()))
         self._frm_tel = tk.Frame(ff, bg=C_BG)
         tk.Label(self._frm_tel, text="   Teléfono del proveedor", bg=C_BG, font=FONT_BOLD).pack(side="left")
         tk.Entry(self._frm_tel, textvariable=self._var_tel, width=12, font=("Segoe UI", 10)).pack(side="left",
                                                                                                 padx=4)
+        self._lbl_tel = tk.Label(self._frm_tel, text="", bg=C_BG, fg="#555", font=FONT_SMALL)
+        self._lbl_tel.pack(side="left")
         for v in (self._var_ini, self._var_fin):
             v.trace_add("write", lambda *_a: self._programar_refresco())
 
@@ -330,6 +337,46 @@ class VentanaRinfoExpres(tk.Toplevel):
             self._cmb_prov.configure(values=list(self._opciones_prov))
         self._var_prov.set(clave)
         self._lbl_prov.config(text="✔ código encontrado en Proveedores.xlsx", fg="#1E5631")
+
+    def _telefono_del_elegido(self):
+        """Busca en un hilo el teléfono del proveedor elegido y lo pone (vacío si no lo encuentra, para escribirlo)."""
+        prov = self.proveedor_elegido()
+        if not prov or not self._buscar_telefono or (self._datos or {}).get("modo") != "cero":
+            return
+        if prov == self._tel_pedido:
+            return
+        self._tel_pedido = prov
+        self._lbl_tel.config(text="buscando…", fg="#555")
+
+        resultado = []
+
+        def hilo():                              # sin tocar Tk desde el hilo: el principal lo recoge sondeando
+            try:
+                resultado.append(self._buscar_telefono(*prov))
+            except Exception:  # noqa: BLE001
+                resultado.append(("", ""))
+
+        def recoger():
+            try:
+                if not self.winfo_exists():
+                    return
+            except tk.TclError:
+                return
+            if not resultado:
+                self.after(100, recoger)
+                return
+            self._poner_telefono(prov, *resultado[0])
+        threading.Thread(target=hilo, daemon=True, name="TelefonoProveedor").start()
+        self.after(100, recoger)
+
+    def _poner_telefono(self, prov, tel, origen):
+        if not self.winfo_exists() or prov != self.proveedor_elegido():
+            return                               # entretanto se eligió otro: manda su búsqueda
+        self._var_tel.set(tel or "")
+        if tel:
+            self._lbl_tel.config(text=f"de «{origen}»" if origen else "", fg="#555")
+        else:
+            self._lbl_tel.config(text="no encontrado: escríbelo", fg=C_ERROR)
 
     def _marcar_proveedor_elegido(self):
         if self.proveedor_elegido() and self._lbl_prov.cget("fg") == C_ERROR and getattr(self, "_opciones_prov", None):

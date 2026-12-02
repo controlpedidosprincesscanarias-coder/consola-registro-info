@@ -730,3 +730,87 @@ class DesdeCeroProveedorElegido(unittest.TestCase):
         args, cat = self._generar(("FRAN Y CHEMI, SL", "1001411"))
         self.assertIn("FRAN Y CHEMI", args[2])
         self.assertEqual(cat["proveedor_dali"], "FRAN Y CHEMI SL")
+
+
+@unittest.skipUnless(HAY_TK, "app.rinfo necesita tkinter")
+class TelefonoDelElegido(unittest.TestCase):
+    """(2 dic 2026, petición de Víctor) Desde cero, al elegir otro proveedor se busca su teléfono."""
+
+    def test_purchasing_por_codigo_y_tarifa_por_nombre(self):
+        from app.principal.accion_rinfo_expres import AccionRinfoExpres
+        with tempfile.TemporaryDirectory() as d:
+            tarifas = os.path.join(d, "TARIFAS")
+            os.makedirs(tarifas)
+            crear_purchasing(os.path.join(tarifas, "Purchasing Info Records.xlsx"),
+                             h1=[h1("53001", "10101985", prov="1003740", nombre="AMD MAYORISTAS DEMO", tel=922555111)])
+            self.assertEqual(RX.telefono_en_purchasing(os.path.join(tarifas, "Purchasing Info Records.xlsx"),
+                                                       "1003740"), "922555111")
+            wb = openpyxl.Workbook()
+            wb.active.title = "TARIFA"
+            wb.active["C2"], wb.active["B4"], wb.active["C4"] = "OTRO DEMO SA", "Teléfono:", "928777666"
+            wb.save(os.path.join(tarifas, "OTRO DEMO SA [01-11-2026].xlsx"))
+            app = object.__new__(AccionRinfoExpres)
+            app._rx_carpeta = d
+            app._rx_cero = {"proveedor_dali": "FRAN Y CHEMI SL", "telefono": "628000000",
+                            "telefono_de": "FRAN Y CHEMI SL [01-10-2026].xlsx"}
+            self.assertEqual(app._rx_telefono_de("FRAN Y CHEMI, SL", "1001411"),
+                             ("628000000", "FRAN Y CHEMI SL [01-10-2026].xlsx"))    # el propuesto: el de siempre
+            self.assertEqual(app._rx_telefono_de("AMD MAYORISTAS DEMO", "1003740"),
+                             ("922555111", "Purchasing Info Records.xlsx"))
+            self.assertEqual(app._rx_telefono_de("OTRO DEMO SA", "1009999"),
+                             ("928777666", "OTRO DEMO SA [01-11-2026].xlsx"))
+            self.assertEqual(app._rx_telefono_de("SIN NADA SL", "1000000"), ("", ""))
+
+    @unittest.skipUnless(_hay_pantalla(), "necesita pantalla")
+    def test_la_ventana_cambia_el_telefono_al_cambiar_de_proveedor(self):
+        import time as _t
+        import tkinter as tk
+        from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            datos = {"sin_registro": ["10104161"], "nombre": "FRAN Y CHEMI SL", "detalle": {},
+                     "cero": {"detalle": {"10104161": {"texto": "MANDARINAS KILO", "um": "KG", "precio_ref": 1.4,
+                                                       "centros": [], "periodos": {}, "dali": "10002",
+                                                       "cod_prov": ""}},
+                              "nombre": "FRAN Y CHEMI, SL", "proveedor": "1001411", "telefono": "628000000",
+                              "proveedor_dali": "FRAN Y CHEMI SL",
+                              "candidatos_proveedor": [(100, "FRAN Y CHEMI, SL", "1001411")], "proveedor_elegido": 0,
+                              "proveedores_sap": [("FRAN Y CHEMI, SL", "1001411"), ("AMD DEMO", "1003740"),
+                                                  ("NADIE DEMO", "1000000")]}}
+            tels = {"1001411": ("628000000", "tarifa"), "1003740": ("922555111", "Purchasing Info Records.xlsx")}
+            v = VentanaRinfoExpres(root, lambda c: datos, lambda pet: None, hoy=HOY, texto_inicial="10104161",
+                                   telefono=lambda n, c: tels.get(c, ("", "")))
+            v.update()
+            v.mostrar(datos)
+            v.update()
+            pila = list(v.winfo_children())
+            while pila:
+                w = pila.pop()
+                pila.extend(w.winfo_children())
+                if isinstance(w, tk.Button) and "Crear desde cero" in w.cget("text"):
+                    w.invoke()
+                    break
+
+            def esperar(valor):
+                for _i in range(50):
+                    v.update()
+                    if v._var_tel.get() == valor:
+                        return
+                    _t.sleep(0.02)
+            v.update()
+            esperar("628000000")
+            self.assertEqual(v._var_tel.get(), "628000000")
+            v._var_cod_prov.set("1003740")
+            esperar("922555111")
+            self.assertEqual(v._var_tel.get(), "922555111")
+            self.assertIn("Purchasing", v._lbl_tel.cget("text"))
+            v._var_cod_prov.set("1000000")
+            esperar("")
+            self.assertEqual(v._var_tel.get(), "")
+            self.assertIn("no encontrado", v._lbl_tel.cget("text"))
+            if v._pendiente:
+                v.after_cancel(v._pendiente)
+            v.destroy()
+        finally:
+            root.destroy()

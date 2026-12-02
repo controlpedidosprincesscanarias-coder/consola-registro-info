@@ -1911,8 +1911,9 @@ Víctor, con el log y el archivo de la v10.4.14 (MANDARINAS KILO, propuesto FRAN
 - Causa: `_rx_generar_desde_cero` daba nombre al archivo y a la TARIFA mínima con el proveedor de DALI del catálogo (`proveedor_dali`), no con el SAP elegido. Dentro del archivo, H1 C/D sí llevaban el elegido (el log lo dice: «D2 ← AMD… | C2 ← 1003740»).
 - Ahora el nombre es el del proveedor SAP elegido («RINFO EXPRES AMD MAYORISTAS… [fecha].xlsx»).
 - De paso: el precio del catálogo es el del proveedor asignado en DALI, así que si el elegido no se parece a él (≥ 90 %, como el RINFO) el precio no se cambia y la consola lo dice en WARN («tiene asignado otro proveedor»). Antes se habría cambiado.
-- **Pruebas:** `DesdeCeroProveedorElegido` (falla sin el arreglo). Total: 456.
-- **No probado:** en Windows. El teléfono sigue saliendo de la última TARIFA del proveedor de DALI: si se elige otro proveedor, revisarlo en la ventana.
+- **Teléfono del proveedor elegido** (petición de Víctor: «que busque el teléfono del proveedor elegido»): al cambiar de proveedor, la ventana lo busca en un hilo (`telefono=` → `AccionRinfoExpres._rx_telefono_de`): si es el de DALI, el de su última TARIFA, como antes; si no, la hoja 1 (AD) del Purchasing más reciente de TARIFAS con ese código de proveedor (`rinfo_expres.telefono_en_purchasing`) o su última TARIFA por nombre. Si no aparece, el campo queda vacío con «no encontrado: escríbelo». El resultado lo recoge el hilo principal sondeando (sin llamar a Tk desde el hilo).
+- **Pruebas:** `DesdeCeroProveedorElegido` (falla sin el arreglo) y `TelefonoDelElegido` (búsqueda y ventana). Total: 458.
+- **No probado:** en Windows.
 
 ---
 
