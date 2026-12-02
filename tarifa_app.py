@@ -11,6 +11,7 @@ que tiene que seguir en este archivo (lo leen _bat_helper.py, build_exe.py y com
 Estructura completa del proyecto: CLAUDE.md y README.md.
 """
 
+import os
 import tkinter as tk
 import threading
 
@@ -32,6 +33,8 @@ APP_VERSION = "v 10.4.00"   # ← salto de versión: si es mayor que todas las R
 # DALI_APP_API_BASE (URL del Worker de Catálogo Asignaciones) vive en app/principal/catalogo_dali.py.
 # ─────────────────────────────────────────────────────────────────────────────
 from app.comun.estado_web import EstadoConexion
+from app.comun.bloqueo_catalogo import BloqueoCatalogo
+from app.comun.tarifa_core import FOLDER_RECURSOS
 from app.principal.interfaz import InterfazApp
 from app.ui import ventana_notas_version as notas_version
 from app.principal.accion_organizar_dali import AccionOrganizarDali
@@ -82,7 +85,15 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
         # de las dos en silencio. Caso real que lo destapó: el usuario lanzó
         # Acción 3 justo cuando el cierre de una transformación aún estaba
         # escribiendo el código proveedor de esa tarifa en el catálogo.
-        self._catalogo_lock = threading.Lock()
+        # (2 dic 2026, petición de Víctor) Además, entre Consolas de distintos PCs con la misma carpeta del proyecto:
+        # BloqueoCatalogo se usa igual que el Lock y deja una marca en RECURSOS (app/comun/bloqueo_catalogo.py).
+        self._carpeta_proyecto_txt = self.config_data.get("carpeta_proyecto", "")   # para leerla desde los hilos
+        self._usuario_nombre = ""
+        self._catalogo_lock = BloqueoCatalogo(
+            carpeta_fn=lambda: (os.path.join(self._carpeta_proyecto_txt, FOLDER_RECURSOS)
+                                if self._carpeta_proyecto_txt else ""),
+            quien_fn=lambda: self._usuario_nombre,
+            aviso_fn=lambda texto, nivel="INFO": self.log_consola(texto, nivel))
         # Etapa 6 (v10.2.50): envío a Catálogo Asignaciones de lo cambiado (ver publicar_catalogo_web.py).
         self._publicacion_web_estado = threading.Lock()
         self._publicacion_web_activa = False
@@ -93,6 +104,8 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
         self._estado_web = EstadoConexion()
         self._carpeta_proyecto = tk.StringVar(
             value=self.config_data.get("carpeta_proyecto", ""))
+        self._carpeta_proyecto.trace_add(
+            "write", lambda *_a: setattr(self, "_carpeta_proyecto_txt", self._carpeta_proyecto.get().strip()))
         self._ruta_tarifa      = None
         self._ruta_resultado   = None
         self._logo_img         = None

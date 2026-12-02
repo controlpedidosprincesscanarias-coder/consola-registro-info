@@ -46,3 +46,12 @@ def hay(carpeta_tarifas: str) -> bool:
             return any(e.is_file() and es_incompleto(e.name) for e in it)
     except (OSError, TypeError):
         return False
+
+
+def contar(carpeta_tarifas: str) -> int:
+    """(2 dic 2026, petición de Víctor) Cuántas tarifas [INCOMPLETO] hay en TARIFAS: el número rojo del botón 4."""
+    try:
+        with os.scandir(carpeta_tarifas) as it:
+            return sum(1 for e in it if e.is_file() and es_incompleto(e.name))
+    except (OSError, TypeError):
+        return 0

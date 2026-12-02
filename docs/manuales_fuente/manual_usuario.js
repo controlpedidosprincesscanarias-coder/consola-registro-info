@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.18";
+const V = process.env.VERSION || "v 10.4.20";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -62,6 +62,9 @@ s.push(...leyenda([[1, "Tu **email** de Catálogo Asignaciones."], [2, "Tu **con
 s.push(...recuadro("importante", "Quién puede entrar", ["Solo entra una cuenta de Catálogo Asignaciones **activa**, de **administrador** y con el permiso **«Escribir desde la Consola Registro Info»** (el administrador principal de la web también). Con cualquier otra cuenta sale **«Usuario no autorizado.»**: pide el permiso al administrador principal de Catálogo Asignaciones.",
   "Si el email o la contraseña no son correctos, sale «Email o contraseña incorrectos.». Si la web pide un código de verificación (pasa tras mucho tiempo sin entrar), inicia sesión una vez desde el navegador y vuelve a intentarlo."]));
 s.push(p("La contraseña se guarda **cifrada** en tu PC y **vale solo ese día**: si abres la consola otra vez el mismo día, entra sola; al día siguiente te pide la contraseña (el email ya va puesto). Si la dejas abierta y cambia el día, te la pide antes de la siguiente acción (con «Cancelar», la acción no se hace). Si deja de valer (o tu cuenta pierde el permiso), se borra y te la vuelve a pedir. Una vez dentro, la descarga del catálogo y el envío de cambios a la web usan esta misma sesión."));
+s.push(...recuadro("importante", "Varias personas a la vez", ["Todos los compañeros trabajan con la **misma carpeta del proyecto** (la de la unidad de red), aunque cada uno tenga su propia Consola en su PC: así RECURSOS (listados de SAP, Proveedores, catálogo) y TARIFAS son los mismos para todos.",
+  "Mientras una Consola escribe el catálogo (catalogo-dali-completo.xlsx), deja una marca en RECURSOS. Si a la vez otra lo necesita, espera y lo dice en su consola: «Esperando: Ana (PC-COMPRAS2) desde las 10:42 está actualizando el catálogo…», y sigue sola en cuanto termina. Si una Consola se cierra de golpe, su marca caduca a los 15 minutos.",
+  "No dejes catalogo-dali-completo.xlsx abierto en Excel: las Consolas no pueden escribir en él mientras tanto."]));
 s.push(...recuadro("nota", "Qué se guarda junto al programa", ["Junto a TARIFA_Finder.exe se crea **tarifa_config.json** con la carpeta del proyecto y tu contraseña de Catálogo Asignaciones **cifrada** (solo tu usuario de Windows, en ese PC, puede leerla). No lo borres ni lo compartas: si lo borras, la consola vuelve a preguntar la carpeta y la contraseña.",
   "Si mueves el .exe a otra carpeta, mueve también tarifa_config.json."]));
 s.push(...recuadro("consejo", "Accesos directos que no hay que cambiar", ["Deja el .exe **siempre en la misma carpeta y con su nombre, TARIFA_Finder.exe**. Las actualizaciones ponen la versión nueva en ese mismo sitio y con ese mismo nombre, así que el acceso directo del Escritorio, el de la barra de tareas o el del **Organizador Princess** siguen valiendo sin tocarlos.",
@@ -200,7 +203,7 @@ s.push(...leyenda([[1, "Tarifas [INCOMPLETO] de TARIFAS."], [2, "**Seleccionar**
 s.push(h2("Acción 4 — Corregir a mano un archivo [INCOMPLETO]"));
 s.push(...imagen("c_incompletos_a6", 12, "Acción 4: tarifas incompletas para edición manual."));
 s.push(...leyenda([[1, "Los pasos a seguir."], [2, "Tarifas [INCOMPLETO]."], [3, "**Abrir en Excel**: corrige (líneas duplicadas, códigos pendientes), guarda, cierra Excel y vuelve a pasar la **Acción 3**."]]));
-s.push(p("El botón **4** sale **sombreado** mientras no haya ninguna tarifa [INCOMPLETO] en TARIFAS, y se activa solo en cuanto aparece una (la consola lo comprueba cada pocos segundos)."));
+s.push(p("El botón **4** sale **sombreado** mientras no haya ninguna tarifa [INCOMPLETO] en TARIFAS, y se activa solo en cuanto aparece una (la consola lo comprueba cada pocos segundos). A su derecha, un **número en rojo** dice cuántas tarifas quedan por revisar."));
 s.push(...recuadro("nota", "Catálogo DALI completo", ["Al completar una TARIFA, la consola pasa al catálogo DALI completo los códigos y precios del proveedor. Si un código DALI de la tarifa tiene asignado **otro proveedor** en DALI, no lo toca y lo avisa como «CASO IRREGULAR»: revísalo en DALI. Después, los precios y códigos de proveedor cambiados se envían a Catálogo Asignaciones (capítulo 8)."]));
 
 // ── 7 ──────────────────────────────────────────────────────────────────────
