@@ -562,6 +562,26 @@ def proveedor_por_codigo(filas_proveedores, codigo):
     return None
 
 
+def telefono_en_purchasing(ruta, codigo_proveedor):
+    """(2 dic 2026) El teléfono (hoja 1, AD) del proveedor con ese código SAP (hoja 1, C) en un Purchasing, o ""."""
+    import openpyxl
+    buscado = _txt(codigo_proveedor)
+    if not buscado:
+        return ""
+    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        if HOJA_1 not in wb.sheetnames:
+            return ""
+        for f in wb[HOJA_1].iter_rows(min_row=2, values_only=True):
+            if _txt(_celda(f, 3)) == buscado:
+                tel = _txt(_celda(f, 30))
+                if tel:
+                    return tel
+        return ""
+    finally:
+        wb.close()
+
+
 def ultima_tarifa_de(carpeta_tarifas, nombre_proveedor):
     """La TARIFA final más reciente del proveedor en TARIFAS (por su «Proveedor:», C2), o None. Sin RINFO ni
     temporales de Excel."""

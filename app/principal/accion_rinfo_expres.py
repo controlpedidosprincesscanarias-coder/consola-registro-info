@@ -33,11 +33,13 @@ class AccionRinfoExpres:
         from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
         self._rx_carpeta = carpeta          # la búsqueda va en un hilo: sin leer variables de Tk desde él
         self.log_consola("Acción 7 — RINFO exprés: escribe los códigos SAP en la ventana.", "INFO")
-        VentanaRinfoExpres(self, buscar=self._rx_buscar, generar=self._rx_generar, descargar=self._rx_descargar)
+        VentanaRinfoExpres(self, buscar=self._rx_buscar, generar=self._rx_generar, descargar=self._rx_descargar,
+                           telefono=self._rx_telefono_de)
 
     # ── Buscar (en un hilo, lo llama la ventana) ──────────────────────────────────────────────────────────────
     def _rx_buscar(self, codigos):
         carpeta = self._rx_carpeta
+        self._rx_cero = None
         tarifas = os.path.join(carpeta, FOLDER_TARIFAS)
         loc = RX.localizar(tarifas, codigos)
         datos = {"purchasing": loc["purchasing"], "proveedor": loc["proveedor"], "nombre": loc["nombre"],
@@ -126,13 +128,44 @@ class AccionRinfoExpres:
         detalle = {cod: {"texto": i["texto"], "um": i["um"], "precio_ref": i["precio_ref"], "centros": [],
                          "periodos": {}, "dali": i["dali"], "cod_prov": i["cod_prov"]}
                    for cod, i in encontrados.items()}
-        salida["cero"] = {"detalle": detalle, "nombre": nombre_sap, "proveedor": codigo_sap,
+        salida["cero"] = self._rx_cero = {"detalle": detalle, "nombre": nombre_sap, "proveedor": codigo_sap,
                           "proveedor_dali": prov_dali, "telefono": telefono,
                           "telefono_de": os.path.basename(ultima) if telefono else "",
                           "candidatos_proveedor": cand["lista"], "proveedor_elegido": cand["elegido"],
                           # (2 dic 2026, petición de Víctor) para elegirlo por su código SAP en la ventana
                           "proveedores_sap": [(str(n).strip(), RX._txt(c)) for n, c in filas_prov]}
         return salida
+
+    def _rx_telefono_de(self, nombre_sap, codigo_sap):
+        """(2 dic 2026, petición de Víctor) El teléfono del proveedor SAP elegido desde cero: (teléfono, de dónde).
+        1) si es el proveedor de DALI, el de su última TARIFA (el que ya se proponía); 2) el de la hoja 1 (AD) del
+        Purchasing más reciente de TARIFAS con ese código de proveedor; 3) el de la última TARIFA con su nombre.
+        ("", "") si no hay. Se llama en un hilo."""
+        from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
+        tarifas = os.path.join(self._rx_carpeta, FOLDER_TARIFAS)
+        cero = getattr(self, "_rx_cero", None) or {}
+        dali = cero.get("proveedor_dali") or ""
+        if dali and cero.get("telefono") and _similitud(str(nombre_sap or "").strip().upper(),
+                                                         dali.strip().upper()) >= UMBRAL_SIMILITUD:
+            return cero["telefono"], cero.get("telefono_de") or ""
+        if codigo_sap:
+            for ruta, nombre, _f in RX.purchasings_de(tarifas):
+                try:
+                    tel = RX.telefono_en_purchasing(ruta, codigo_sap)
+                except Exception:  # noqa: BLE001
+                    tel = ""
+                if tel:
+                    return tel, nombre
+        ultima = RX.ultima_tarifa_de(tarifas, nombre_sap)
+        if ultima:
+            from app.comun import datos_tarifa as DT
+            try:
+                tel = DT.leer_datos_tarifa(ultima).get("telefono") or ""
+            except Exception:  # noqa: BLE001
+                tel = ""
+            if tel:
+                return tel, os.path.basename(ultima)
+        return "", ""
 
     def _rx_descargar(self, nombre_proveedor):
         from app.rinfo.ventanas_rinfo import VentanaInstruccionesSAP
@@ -211,7 +244,14 @@ class AccionRinfoExpres:
         if peticion.get("proveedor_sap"):          # el elegido en la ventana
             datos = dict(datos)
             datos["nombre"], datos["proveedor"] = peticion["proveedor_sap"]
-        nombre_prov = datos.get("proveedor_dali") or datos.get("nombre")
+        # (2 dic 2026, caso real: se eligió otro proveedor y el archivo salió con el nombre del propuesto) El nombre
+        # del archivo y de la TARIFA mínima, el del proveedor SAP elegido en la ventana.
+        nombre_prov = datos.get("nombre") or datos.get("proveedor_dali")
+        # El precio del catálogo es el del proveedor asignado en DALI: solo se cambia si el elegido es ese mismo
+        from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
+        dali = datos.get("proveedor_dali") or ""
+        mismo_que_catalogo = bool(dali) and _similitud(str(nombre_prov or "").strip().upper(),
+                                                       dali.strip().upper()) >= UMBRAL_SIMILITUD
         limpio = RX.nombre_archivo("", nombre_prov, _dt.date.today(), existe=lambda _r: False)[len("RINFO "):]
         ruta_mini = os.path.join(tempfile.mkdtemp(prefix="rinfo_expres_"), limpio)
         RX.escribir_mini_tarifa(ruta_mini, nombre_prov, filas, ini, fin)
@@ -229,7 +269,8 @@ class AccionRinfoExpres:
                      fecha_inicio=ini.strftime("%d.%m.%Y"), fecha_fin=fin.strftime("%d.%m.%Y"),
                      centros_activos=[(c, nombres.get(c, c)) for c in centros],
                      al_terminar=lambda _ruta: self._rx_precio_al_catalogo(
-                         peticion, proveedor_dali=datos.get("proveedor_dali"), nombre_sap=datos.get("nombre")))
+                         peticion, proveedor_dali=dali if mismo_que_catalogo else None,
+                         nombre_sap=datos.get("nombre")))
 
     # ── Precio al catálogo y a Catálogo Asignaciones (2 dic 2026, petición y decisión de Víctor) ───────────────
     def _rx_precio_al_catalogo(self, peticion, nombre_sap=None, proveedor_dali=None):
