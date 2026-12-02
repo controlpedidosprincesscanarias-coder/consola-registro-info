@@ -550,6 +550,18 @@ def candidatos_proveedor(filas_proveedores, nombre, similitud, umbral=90, maximo
     return {"lista": lista, "elegido": 0 if len(buenos) == 1 else None}
 
 
+def proveedor_por_codigo(filas_proveedores, codigo):
+    """(2 dic 2026, petición de Víctor) El proveedor de Proveedores.xlsx con ese código SAP: (nombre, código) o None.
+    `filas_proveedores`: [(nombre_sap, codigo_sap)]; «1001411», 1001411 y 1001411.0 son el mismo código."""
+    buscado = _txt(codigo)
+    if not buscado:
+        return None
+    for nombre, cod in filas_proveedores or ():
+        if _txt(cod) == buscado and str(nombre or "").strip():
+            return str(nombre).strip(), buscado
+    return None
+
+
 def ultima_tarifa_de(carpeta_tarifas, nombre_proveedor):
     """La TARIFA final más reciente del proveedor en TARIFAS (por su «Proveedor:», C2), o None. Sin RINFO ni
     temporales de Excel."""

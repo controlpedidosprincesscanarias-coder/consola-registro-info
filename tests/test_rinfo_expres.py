@@ -393,6 +393,7 @@ class Accion7(unittest.TestCase):
         self.assertEqual(cero["detalle"]["10104161"]["dali"], "10002")
         self.assertEqual(cero["candidatos_proveedor"][cero["proveedor_elegido"]][1:], ("SUMINISTROS DEMO SL", "1009999"))
         self.assertEqual(cero["telefono"], "928123456")
+        self.assertIn(("OTRO PROVEEDOR SA", "1001111"), cero["proveedores_sap"])     # para elegir por código
 
     def test_sin_purchasing_ofrece_desde_cero_o_dice_por_que_no(self):
         from app.principal.accion_rinfo_expres import AccionRinfoExpres
@@ -626,6 +627,63 @@ class VentanaPrecioCero(unittest.TestCase):
             self.assertFalse(v._frm_cero.winfo_ismapped())
             pet, errores, _a = v.peticion()
             self.assertIsNone(pet["materiales"]["10102056"]["cero"])     # sin 0, la elección no cuenta
+            if v._pendiente:
+                v.after_cancel(v._pendiente)
+            v.destroy()
+        finally:
+            root.destroy()
+
+
+class ProveedorPorCodigo(unittest.TestCase):
+    """(2 dic 2026, petición de Víctor) Desde cero, el proveedor SAP también se puede poner por su código."""
+
+    FILAS = [("FRAN Y CHEMI, SL", 1001411.0), ("OTRO PROVEEDOR SA", "1001111"), (None, "1009999")]
+
+    def test_busca_el_codigo_en_proveedores(self):
+        self.assertEqual(RX.proveedor_por_codigo(self.FILAS, "1001411"), ("FRAN Y CHEMI, SL", "1001411"))
+        self.assertEqual(RX.proveedor_por_codigo(self.FILAS, " 1001111 "), ("OTRO PROVEEDOR SA", "1001111"))
+        self.assertIsNone(RX.proveedor_por_codigo(self.FILAS, "1009999"))     # sin nombre: no vale
+        self.assertIsNone(RX.proveedor_por_codigo(self.FILAS, "123"))
+        self.assertIsNone(RX.proveedor_por_codigo(self.FILAS, ""))
+
+    @unittest.skipUnless(HAY_TK and _hay_pantalla(), "necesita tkinter y pantalla")
+    def test_en_la_ventana(self):
+        import tkinter as tk
+        from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            datos = {"sin_registro": ["10104161"], "nombre": "FRAN Y CHEMI SL", "detalle": {},
+                     "cero": {"detalle": {"10104161": {"texto": "MANDARINAS KILO", "um": "KG", "precio_ref": 1.4,
+                                                       "centros": [], "periodos": {}, "dali": "10002",
+                                                       "cod_prov": ""}},
+                              "nombre": "FRAN Y CHEMI SL", "proveedor": "", "telefono": "",
+                              "proveedor_dali": "FRAN Y CHEMI SL",
+                              "candidatos_proveedor": [(100, "FRAN Y CHEMI, SL", "1001411")],
+                              "proveedor_elegido": 0,
+                              "proveedores_sap": [("FRAN Y CHEMI, SL", "1001411"), ("OTRO PROVEEDOR SA", "1001111")]}}
+            v = VentanaRinfoExpres(root, lambda c: datos, lambda pet: None, hoy=HOY, texto_inicial="10104161")
+            v.update()
+            v.mostrar(datos)
+            v.update()
+            cero = None
+            pila = list(v.winfo_children())
+            while pila:
+                w = pila.pop()
+                pila.extend(w.winfo_children())
+                if isinstance(w, tk.Button) and "Crear desde cero" in w.cget("text"):
+                    cero = w
+            cero.invoke()
+            v.update()
+            self.assertEqual(v.proveedor_elegido(), ("FRAN Y CHEMI, SL", "1001411"))
+            v._var_cod_prov.set("1001111")
+            self.assertEqual(v.proveedor_elegido(), ("OTRO PROVEEDOR SA", "1001111"))
+            self.assertIn("encontrado", v._lbl_prov.cget("text"))
+            v._var_cod_prov.set("999")
+            self.assertIsNone(v.proveedor_elegido())
+            self.assertIn("no está en Proveedores.xlsx", v._lbl_prov.cget("text"))
+            _pet, errores, _a = v.peticion()
+            self.assertIn("Elige el proveedor SAP.", errores)
             if v._pendiente:
                 v.after_cancel(v._pendiente)
             v.destroy()
