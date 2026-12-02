@@ -1864,6 +1864,34 @@ Víctor: «¿sería posible que los botones de la acción 2 estén sombreados y 
 
 ---
 
+## 107. RINFO exprés: «Corregir» y «Precio nuevo» actualizan el catálogo y Catálogo Asignaciones (2 dic 2026, próxima compilación: v10.4.12) — PR en GitHub
+
+Víctor: «cuando se crea RINFO exprés (Acción 7), ¿no se actualiza la info en Catálogo Asignaciones?». No: solo creaba el Excel para SAP. Decisión de Víctor (opción recomendada): «Corregir un precio» y «Precio nuevo desde» pasan el precio al catálogo y a la web; la «Oferta puntual» no, porque es temporal y al acabar vuelve el precio anterior.
+
+- `rinfo_expres.precios_para_catalogo` (sin tkinter): el precio general del material (`precio_general`: el escrito para todos los hoteles o, si no, el más repetido) en cada artículo DALI con ese código SAP cuyo **Proveedor Asignado** sea el del exprés (el catálogo guarda el precio del proveedor asignado, igual que la tarifa de la Acción 3). Si ya lo tiene, no se toca. Los demás, al log en WARN (otro proveedor, fuera del catálogo).
+- `AccionRinfoExpres._rx_precio_al_catalogo`: con el Purchasing, el proveedor se compara por parecido del nombre SAP (`_similitud` ≥ 90, como el RINFO); desde cero, con el proveedor DALI del catálogo. Escribe con `catalogo_local.escribir_campos` bajo `_catalogo_lock` (si el Excel está abierto, WARN y no se envía) y lanza `_publicar_catalogo_web("RINFO exprés (Acción 7)")`.
+- Desde cero, solo si el RINFO llega a guardarse: `CreadorRINFO(…, al_terminar=)` nuevo, llamado tras «RINFO guardado correctamente».
+- La ventana pasa en la petición el modo (`tipo`) y el precio general.
+- Manual: capítulo de la Acción 7.
+- **Pruebas:** `PrecioAlCatalogo` en `tests/test_rinfo_expres.py` (oferta, corregir con otro proveedor y fuera del catálogo, precio general, de punta a punta con un catálogo inventado, desde cero con el proveedor DALI y la petición de la ventana). Total: 446.
+- **No probado:** en Windows ni el envío real a la web.
+
+---
+
+## 108. RINFO exprés: el precio 0 vale (marcar para borrado o precio 0) (2 dic 2026, próxima compilación: v10.4.12) — PR en GitHub
+
+Víctor, con una captura (MANDARINAS, «Corregir un precio», precio nuevo 0 y «Falta el precio (o no es un número mayor que 0)»): «el precio a 0 debería ser correcto ya que puede que lo que se necesite sea marcar el artículo para borrado o desactivar». Decisiones: **preguntar cada vez** qué se quiere y, con un 0, **poner el precio a 0** en el catálogo y en la web.
+
+- `rinfo_expres.leer_precio` acepta el 0 (no los negativos); `CERO_BORRAR` / `CERO_PRECIO`; `es_cambio_grande` no avisa del 0; `calcular_baja` (vista de «Quedará en SAP»: lo anterior igual, el periodo en marcha cerrado la víspera); `resumen_cambios` cuenta las `bajas`.
+- Ventana: al escribir un 0 sale «Precio 0: 🗑 Marcar para borrado en SAP / Precio 0,00 €» (`_frm_cero`, `_cero` por material); sin elegir no se genera; en la línea de tiempo, «🗑 marcado para borrado». Desde cero no vale el 0 (no hay nada que borrar).
+- `generador_expres._marcar_bajas`: como el RINFO completo (`_propagar_borrado_h1_a_h2_h3`): H2 AN y H3 Y = X en esos hoteles, la J del periodo más reciente cerrada la víspera del «Desde» si seguía después, y H1 AJ solo si son todos los hoteles activos del material. «Precio 0» tal cual es un periodo más con importe 0.
+- Catálogo: un borrado pone el 0 siempre (también con «Oferta», porque no es temporal); un precio 0, solo con «Corregir» o «Precio nuevo», como los demás precios.
+- Manual: capítulo de la Acción 7.
+- **Pruebas:** borrado en un hotel y en todos (hoja 1), precio 0 tal cual, catálogo, `calcular_baja` y la ventana (`VentanaPrecioCero`). Total: 452.
+- **No probado:** en Windows, ni importar en SAP un exprés con borrado; ni si Catálogo Asignaciones acepta un precio 0.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

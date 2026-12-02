@@ -38,6 +38,7 @@ COL_MAT = {RX.HOJA_1: 5, RX.HOJA_2: 10, RX.HOJA_3: 6, RX.HOJA_4: 6}
 COL_NUEVA = {RX.HOJA_1: 37, RX.HOJA_2: 41, RX.HOJA_3: 26}
 H3_COLS = 27
 H3_CENTRO, H3_INICIO, H3_FIN, H3_K, H3_IMPORTE, H3_POR, H3_BORRADO, H3_NUEVA = 5, 9, 10, 11, 15, 17, 25, 26
+H1_BORRADO, H2_CENTRO, H2_BORRADO = 36, 6, 40       # AJ, F y AN (como el RINFO completo)
 
 
 def _txt(v):
@@ -97,10 +98,53 @@ def _fecha_sap(d):
     return "31.12.9999" if d is None or d >= RX.SIN_FIN else formatear_fecha_dmy(d)
 
 
-def generar(ruta_purchasing, ruta_destino, cambios, log=None):
-    """Escribe el RINFO exprés. `cambios`: {material: {"inicio": date, "fin": date, "precios": {centro: precio}}}.
+def _marcar_bajas(wb, mat, centros, inicio):
+    """(2 dic 2026, precio 0 con «Marcar para borrado») Como el RINFO completo (_propagar_borrado_h1_a_h2_h3): H2 AN
+    y H3 Y = X en las filas del material en esos hoteles, y la J de su periodo más reciente cerrada la víspera del
+    inicio si seguía después. Si son todos los hoteles activos del material, también H1 AJ. Devuelve True si marcó
+    la hoja 1."""
+    ws2, ws3 = wb[RX.HOJA_2], wb[RX.HOJA_3]
+    activos = set()
+    for fila in range(2, _ultima_fila(ws2, COL_MAT[RX.HOJA_2]) + 1):
+        if _txt(ws2.cell(row=fila, column=COL_MAT[RX.HOJA_2]).value) != mat:
+            continue
+        centro = _txt(ws2.cell(row=fila, column=H2_CENTRO).value)
+        if centro in centros:
+            ws2.cell(row=fila, column=H2_BORRADO).value = "X"
+        elif _txt(ws2.cell(row=fila, column=H2_BORRADO).value).upper() != "X":
+            activos.add(centro)
+    ultima = {}
+    for fila in range(2, _ultima_fila(ws3, COL_MAT[RX.HOJA_3]) + 1):
+        if _txt(ws3.cell(row=fila, column=COL_MAT[RX.HOJA_3]).value) != mat:
+            continue
+        centro = _txt(ws3.cell(row=fila, column=H3_CENTRO).value)
+        if centro not in centros:
+            continue
+        ws3.cell(row=fila, column=H3_BORRADO).value = "X"
+        ini = parsear_fecha_celda(ws3.cell(row=fila, column=H3_INICIO).value) or RX.SIN_INICIO
+        if centro not in ultima or ini >= ultima[centro][1]:
+            ultima[centro] = (fila, ini)
+    cierre = inicio - RX.DIA
+    for fila, ini in ultima.values():
+        fin = parsear_fecha_celda(ws3.cell(row=fila, column=H3_FIN).value)
+        if (fin is None or fin >= inicio) and cierre >= ini:
+            ws3.cell(row=fila, column=H3_FIN).value = _fecha_sap(cierre)
+    if activos:
+        return False
+    ws1 = wb[RX.HOJA_1]
+    for fila in range(2, _ultima_fila(ws1, COL_MAT[RX.HOJA_1]) + 1):
+        if _txt(ws1.cell(row=fila, column=COL_MAT[RX.HOJA_1]).value) == mat:
+            ws1.cell(row=fila, column=H1_BORRADO).value = "X"
+    return True
 
-    Devuelve {"plan": {(mat, centro): tramos}, "resumen": resumen_cambios, "avisos": [texto], "filas_h3": n}.
+
+def generar(ruta_purchasing, ruta_destino, cambios, log=None):
+    """Escribe el RINFO exprés. `cambios`: {material: {"inicio": date, "fin": date, "precios": {centro: precio},
+    "cero": RX.CERO_BORRAR | RX.CERO_PRECIO | None}}. Con «cero» = borrar, los hoteles con precio 0 se marcan
+    para borrado en vez de llevar un periodo nuevo.
+
+    Devuelve {"plan": {(mat, centro): tramos}, "resumen": resumen_cambios, "avisos": [texto], "filas_h3": n,
+    "bajas_h1": [materiales marcados también en la hoja 1]}.
     Si falla, borra el archivo a medio hacer y lanza la excepción."""
     log = log or (lambda m, n="INFO": None)
     materiales = set(cambios)
@@ -123,14 +167,22 @@ def generar(ruta_purchasing, ruta_destino, cambios, log=None):
                         ws.cell(row=fila, column=col).value = None
 
         ws3 = wb[RX.HOJA_3]
-        plan, avisos, quitar = {}, [], []
+        plan, avisos, quitar, bajas_h1 = {}, [], [], []
         siguiente = _ultima_fila(ws3, COL_MAT[RX.HOJA_3]) + 1
         for mat, cfg in cambios.items():
             modelo_mat = _modelo_del_material(ws3, mat)
             if modelo_mat is None:
                 avisos.append(f"{mat}: el Purchasing no tiene ningún precio de este material; no se ha cambiado.")
                 continue
+            bajas = {c for c, p in cfg["precios"].items() if p == 0} if cfg.get("cero") == RX.CERO_BORRAR \
+                else set()
+            for centro in bajas:
+                plan[(mat, centro)] = RX.calcular_baja(_periodos_h3(ws3, mat, centro), cfg["inicio"])
+            if bajas and _marcar_bajas(wb, mat, bajas, cfg["inicio"]):
+                bajas_h1.append(mat)
             for centro, precio in cfg["precios"].items():
+                if centro in bajas:
+                    continue
                 periodos = _periodos_h3(ws3, mat, centro)
                 tramos = RX.calcular_tramos(periodos, cfg["inicio"], cfg["fin"], precio)
                 plan[(mat, centro)] = tramos
@@ -175,4 +227,5 @@ def generar(ruta_purchasing, ruta_destino, cambios, log=None):
         raise
     wb.close()
     _postprocesar_para_sap(ruta_destino, ruta_purchasing)
-    return {"plan": plan, "resumen": RX.resumen_cambios(plan), "avisos": avisos, "filas_h3": n}
+    return {"plan": plan, "resumen": RX.resumen_cambios(plan), "avisos": avisos, "filas_h3": n,
+            "bajas_h1": bajas_h1}
