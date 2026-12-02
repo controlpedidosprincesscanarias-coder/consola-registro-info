@@ -253,9 +253,15 @@ def leer_fecha(texto):
 
 
 def leer_precio(texto):
-    """«1,95», «1.95», «1,95 €» → 1.95; None si no es un número mayor que 0."""
+    """«1,95», «1.95», «1,95 €» → 1.95; None si no es un número o es negativo. (2 dic 2026, petición de Víctor) El 0
+    vale: se pregunta si es para marcar el material para borrado o un precio 0 (ver CERO_*)."""
     n = _num(texto)
-    return n if n is not None and n > 0 else None
+    return n if n is not None and n >= 0 else None
+
+
+# Qué hacer con un precio 0 (2 dic 2026, decisión de Víctor: preguntar cada vez)
+CERO_BORRAR = "borrar"      # marcar el material para borrado en SAP en esos hoteles
+CERO_PRECIO = "precio"      # un periodo con precio 0,00 €
 
 
 def fmt_fecha(d):
@@ -292,6 +298,8 @@ def cambio(actual, nuevo):
 
 
 def es_cambio_grande(actual, nuevo):
+    if not nuevo:                      # el 0 es a propósito (borrado o precio 0): no es un error al escribir
+        return False
     c = cambio(actual, nuevo)
     return c is not None and abs(c) > CAMBIO_GRANDE
 
@@ -323,7 +331,7 @@ def validar(inicio, fin, precios, hoy):
     if not precios:
         errores.append("No hay ningún hotel marcado con precio.")
     elif any(p is None for p in precios.values()):
-        errores.append("Falta el precio (o no es un número mayor que 0) en algún material u hotel.")
+        errores.append("Falta el precio (o no es un número) en algún material u hotel.")
     if inicio and inicio < hoy - _dt.timedelta(days=30):
         avisos.append(f"El periodo empieza el {fmt_fecha(inicio)}, hace más de un mes: se cambian precios ya "
                       "pasados en SAP.")
@@ -385,11 +393,27 @@ def huecos(resultado, desde, hasta):
 
 
 def resumen_cambios(plan):
-    """Cuenta filas: {"materiales", "hoteles", "nuevas", "cambiadas", "quitadas"}. `plan`: {(mat, centro): tramos}."""
+    """Cuenta filas: {"materiales", "hoteles", "nuevas", "cambiadas", "quitadas", "bajas"}. `plan`: {(mat, centro):
+    tramos}; «bajas»: material y hotel marcados para borrado."""
     return {"materiales": len({m for m, _c in plan}), "hoteles": len({c for _m, c in plan}),
             "nuevas": sum(len(t["nuevas"]) for t in plan.values()),
             "cambiadas": sum(len(t["cambiar"]) for t in plan.values()),
-            "quitadas": sum(len(t["quitar"]) for t in plan.values())}
+            "quitadas": sum(len(t["quitar"]) for t in plan.values()),
+            "bajas": sum(1 for t in plan.values() if t.get("baja"))}
+
+
+def calcular_baja(periodos, inicio):
+    """Marcar un material para borrado en un hotel desde `inicio`: lo mismo que calcular_tramos, pero sin periodo
+    nuevo. Lo que acaba antes sigue igual; el periodo que está en marcha se cierra la víspera; los posteriores quedan
+    marcados como los demás. En SAP todas las filas llevan el indicador de borrado (como el RINFO completo)."""
+    resultado = []
+    for p in periodos:
+        a, b = p["inicio"] or SIN_INICIO, p["fin"] or SIN_FIN
+        if b < inicio:
+            resultado.append((a, b, p["precio"], "igual"))
+        elif a < inicio:
+            resultado.append((a, inicio - DIA, p["precio"], "recortado"))
+    return {"quitar": [], "cambiar": [], "nuevas": [], "resultado": resultado, "baja": True}
 
 
 def nombre_archivo(carpeta, nombre_proveedor, hoy, existe=os.path.exists):
@@ -564,11 +588,12 @@ TIPOS_PRECIO_CATALOGO = ("corregir", "nuevo")
 
 
 def precio_general(cfg):
-    """El precio «para todos los hoteles» del material: el escrito en la ventana o, si no viene, el más repetido."""
+    """El precio «para todos los hoteles» del material: el escrito en la ventana o, si no viene, el más repetido.
+    El 0 vale (2 dic 2026, decisión de Víctor: con un precio 0, el catálogo y la web quedan a 0)."""
     p = _num(cfg.get("precio"))
-    if p and p > 0:
+    if p is not None and p >= 0:
         return p
-    valores = [v for v in (cfg.get("precios") or {}).values() if v and v > 0]
+    valores = [v for v in (cfg.get("precios") or {}).values() if v is not None and v >= 0]
     if not valores:
         return None
     return max(set(valores), key=lambda v: (valores.count(v), -valores.index(v)))
@@ -577,11 +602,10 @@ def precio_general(cfg):
 def precios_para_catalogo(filas_catalogo, materiales, tipo, mismo_proveedor):
     """Qué precios del catálogo cambia un RINFO exprés: ({dali: {"precio", "antes", "sap"}}, [(sap, dali, motivo)]).
 
-    Solo con `tipo` en TIPOS_PRECIO_CATALOGO. Cada artículo DALI con ese código SAP cuyo Proveedor Asignado sea el
+    Solo con `tipo` en TIPOS_PRECIO_CATALOGO, salvo un borrado (precio 0 y «Marcar para borrado»), que pone el 0
+    siempre. Cada artículo DALI con ese código SAP cuyo Proveedor Asignado sea el
     del exprés (`mismo_proveedor(nombre_dali)`): el catálogo guarda el precio del proveedor asignado, como hace la
     tarifa (Acción 3). Si ya tiene ese precio, no se toca. `filas_catalogo`: catalogo_local.leer_catalogo."""
-    if tipo not in TIPOS_PRECIO_CATALOGO:
-        return {}, []
     por_sap = {}
     for _clave, d in filas_catalogo or ():
         sap = _txt(d.get("cod_sap"))
@@ -589,8 +613,11 @@ def precios_para_catalogo(filas_catalogo, materiales, tipo, mismo_proveedor):
             por_sap.setdefault(sap, []).append(d)
     cambios, omitidos = OrderedDict(), []
     for mat, cfg in materiales.items():
-        precio = precio_general(cfg)
-        if not precio:
+        # Un borrado es para siempre: pone el 0 también con «Oferta»; lo demás, solo «Corregir» y «Precio nuevo»
+        if tipo not in TIPOS_PRECIO_CATALOGO and cfg.get("cero") != CERO_BORRAR:
+            continue
+        precio = 0.0 if cfg.get("cero") == CERO_BORRAR else precio_general(cfg)
+        if precio is None:
             continue
         articulos = por_sap.get(_txt(mat), [])
         if not articulos:

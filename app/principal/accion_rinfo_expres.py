@@ -169,13 +169,18 @@ class AccionRinfoExpres:
             partes = [f"{RX.fmt_fecha(a)}–{RX.fmt_fecha(b) if b < RX.SIN_FIN else '…'} {RX.fmt_precio(p)} €"
                       + {"nuevo": " (nuevo)", "reanuda": " (vuelve)", "recortado": " (recortado)"}.get(t, "")
                       for a, b, p, t in tramos["resultado"] if t != "igual"]
+            if tramos.get("baja"):
+                partes.append("🗑 marcado para borrado en SAP" + (" (también en la hoja 1: todos sus hoteles)"
+                                                                  if mat in r.get("bajas_h1", ()) else ""))
             self.log_consola(f"  {mat} {sigla.get(centro, centro)}: " + " · ".join(partes), "OK")
         for aviso in r["avisos"]:
             self.log_consola(f"  ⚠ {aviso}", "WARN")
         s = r["resumen"]
         self.log_consola(f"✔ Generado: {nombre} — {s['materiales']} material(es), {s['hoteles']} hotel(es), "
                          f"{s['nuevas']} periodo(s) nuevo(s), {s['cambiadas']} recortado(s), "
-                         f"{s['quitadas']} sustituido(s). Revísalo e impórtalo en SAP.", "OK")
+                         f"{s['quitadas']} sustituido(s)" + (f", {s['bajas']} material(es) y hotel(es) marcados para "
+                                                              f"borrado" if s.get("bajas") else "")
+                         + ". Revísalo e impórtalo en SAP.", "OK")
         self._rx_precio_al_catalogo(peticion, nombre_sap=datos.get("nombre"))
         self.consola.separador("FIN RINFO EXPRÉS")
         self.after(0, lambda: self._barra.completado("RINFO exprés generado"))
@@ -232,7 +237,8 @@ class AccionRinfoExpres:
         from app.comun import catalogo_local
         from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
         tipo = peticion.get("tipo")
-        if tipo not in RX.TIPOS_PRECIO_CATALOGO:
+        hay_bajas = any(c.get("cero") == RX.CERO_BORRAR for c in peticion["materiales"].values())
+        if tipo not in RX.TIPOS_PRECIO_CATALOGO and not hay_bajas:
             self.log_consola("  Oferta puntual: el precio del catálogo y de Catálogo Asignaciones no cambia "
                              "(al acabar la oferta vuelve el anterior).", "INFO")
             return

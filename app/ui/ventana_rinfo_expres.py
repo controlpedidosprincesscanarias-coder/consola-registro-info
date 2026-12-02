@@ -69,6 +69,7 @@ class VentanaRinfoExpres(tk.Toplevel):
         self._por_hotel = {}            # material → BooleanVar
         self._precio_hotel = {}         # (material, centro) → StringVar
         self._hotel_on = {}             # (material, centro) → BooleanVar
+        self._cero = {}                 # material → StringVar: qué hacer con un precio 0 (RX.CERO_*; "" sin elegir)
         self._periodo_elegido = None
         self._pendiente = None
         self._construir()
@@ -355,6 +356,7 @@ class VentanaRinfoExpres(tk.Toplevel):
         for mat, info in det.items():
             self._precio.setdefault(mat, tk.StringVar())
             self._por_hotel.setdefault(mat, tk.BooleanVar(value=False))
+            self._cero.setdefault(mat, tk.StringVar(value=""))
             for centro in self._centros_de(mat):
                 # (1 dic 2026, decisión de Víctor) también desde cero, los 10 hoteles marcados (se pueden desmarcar)
                 self._hotel_on.setdefault((mat, centro), tk.BooleanVar(value=True))
@@ -419,6 +421,14 @@ class VentanaRinfoExpres(tk.Toplevel):
         if self._datos.get("modo") != "cero":   # desde cero, un precio por material (como en una tarifa)
             tk.Checkbutton(fila2, text="Precio distinto en algún hotel", variable=self._por_hotel[mat], bg=C_BG,
                            font=FONT_SMALL, command=self._pintar_material).pack(side="left")
+        # (2 dic 2026, petición y decisión de Víctor) Con un precio 0, se pregunta qué se quiere: marcar el material
+        # para borrado en SAP en esos hoteles o un periodo con precio 0. Sale solo al escribir un 0 (_refrescar).
+        self._fila2 = fila2
+        self._frm_cero = tk.Frame(self._frm_material, bg="#FFF1D6", padx=8, pady=3)
+        tk.Label(self._frm_cero, text="Precio 0:", bg="#FFF1D6", fg="#7A4B00", font=FONT_BOLD).pack(side="left")
+        for valor, texto in ((RX.CERO_BORRAR, "🗑 Marcar para borrado en SAP"), (RX.CERO_PRECIO, "Precio 0,00 €")):
+            tk.Radiobutton(self._frm_cero, text=texto, variable=self._cero[mat], value=valor, bg="#FFF1D6",
+                           font=FONT_SMALL, command=self._programar_refresco).pack(side="left", padx=(8, 0))
         hoteles = tk.Frame(self._frm_material, bg=C_BG)
         hoteles.pack(fill="x", pady=(4, 0))
         sigla = {c: s for s, c, _n in CENTROS_TARIFA}
@@ -491,6 +501,13 @@ class VentanaRinfoExpres(tk.Toplevel):
             self._lbl_cambio.config(
                 text="" if c is None else (f"{'▲' if c > 0 else '▼'} {abs(c) * 100:.0f} %"),
                 fg=C_ERROR if RX.es_cambio_grande(ref, base) else ("#1E5631" if c is not None and c < 0 else "#7A4B00"))
+        frm = getattr(self, "_frm_cero", None)
+        if frm is not None and frm.winfo_exists():
+            con_cero = self._datos.get("modo") != "cero" and any(p == 0 for p in precios.values())
+            if con_cero and not frm.winfo_ismapped():
+                frm.pack(fill="x", pady=(4, 0), after=self._fila2)
+            elif not con_cero and frm.winfo_ismapped():
+                frm.pack_forget()
         self._dibujar(mat, ini, fin, precios)
         self._actualizar_resumen()
 
@@ -521,6 +538,10 @@ class VentanaRinfoExpres(tk.Toplevel):
             cv.create_text(x(self._hoy) + 3, y + 18, text="hoy", anchor="w", fill=C_ERROR, font=FONT_SMALL)
         y += 22
         previa = RX.vista_previa(periodos, {c: precios.get(c) for c in centros if c in precios}, ini, fin)
+        if self._cero.get(mat) is not None and self._cero[mat].get() == RX.CERO_BORRAR and ini:
+            for c in centros:
+                if precios.get(c) == 0:
+                    previa[c] = RX.calcular_baja(periodos.get(c, []), ini)
 
         def bloque(titulo, filas_fn):
             nonlocal y
@@ -556,6 +577,11 @@ class VentanaRinfoExpres(tk.Toplevel):
             lista = tramos["resultado"] if tramos else [
                 (p["inicio"] or RX.SIN_INICIO, p["fin"] or RX.SIN_FIN, p["precio"], "igual")
                 for p in periodos.get(centro, [])]
+            if tramos and tramos.get("baja"):
+                cv.create_rectangle(x(ini), yy + 3, x1, yy + ALTO_FILA - 3, fill="#FBE3E1", outline=C_ERROR,
+                                    dash=(3, 2))
+                cv.create_text(x(ini) + 6, yy + ALTO_FILA / 2, text="🗑 marcado para borrado", anchor="w",
+                               fill=C_ERROR, font=FONT_SMALL)
             for a, b, precio, tipo in lista:
                 if b < desde or a > hasta:
                     continue
@@ -597,13 +623,23 @@ class VentanaRinfoExpres(tk.Toplevel):
                 todos[(mat, c)] = p
             if precios:
                 materiales[mat] = {"inicio": ini, "fin": fin, "precios": precios,
-                                   "precio": RX.leer_precio(self._precio[mat].get())}
+                                   "precio": RX.leer_precio(self._precio[mat].get()),
+                                   "cero": (self._cero[mat].get() or None) if mat in self._cero else None}
         errores, avisos = RX.validar(ini, fin, todos, self._hoy)
         prov = None
         if (self._datos or {}).get("modo") == "cero":
             prov = self.proveedor_elegido()
             if not prov:
                 errores.append("Elige el proveedor SAP.")
+        modo_cero = (self._datos or {}).get("modo") == "cero"
+        for mat, cfg in materiales.items():
+            if any(p == 0 for p in cfg["precios"].values()):
+                if modo_cero:
+                    errores.append(f"{mat}: desde cero el precio tiene que ser mayor que 0 (no hay nada que borrar).")
+                elif not cfg["cero"]:
+                    errores.append(f"{mat}: precio 0, elige «Marcar para borrado» o «Precio 0,00 €».")
+            elif cfg["cero"]:
+                cfg["cero"] = None
         for mat in materiales:
             info = self._datos["detalle"][mat]
             ref = (RX.precio_vigente(self._periodos_ref(mat), self._hoy) or {}).get("precio") or info.get(

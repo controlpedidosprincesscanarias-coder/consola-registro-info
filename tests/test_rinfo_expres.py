@@ -97,7 +97,9 @@ class FechasYPrecios(unittest.TestCase):
             self.assertEqual(RX.leer_fecha(texto), D(2026, 12, 1))
         self.assertIsNone(RX.leer_fecha("31/02/2026"))
         self.assertEqual(RX.leer_precio("1,95 €"), 1.95)
-        self.assertIsNone(RX.leer_precio("0"))
+        self.assertEqual(RX.leer_precio("0"), 0)          # (2 dic 2026) el 0 vale: borrado o precio 0
+        self.assertIsNone(RX.leer_precio("-1"))
+        self.assertIsNone(RX.leer_precio("abc"))
         self.assertEqual(RX.fmt_precio(1.95), "1,95")
         self.assertEqual(RX.fmt_precio(0.12345), "0,1235")
 
@@ -276,7 +278,8 @@ class Generar(unittest.TestCase):
         r = GX.generar(self.pur, self.dest, {"10101985": {
             "inicio": D(2026, 12, 1), "fin": D(2026, 12, 31), "precios": {"0110": 1.95, "0910": 2.0}}})
         self.assertEqual(r["avisos"], [])
-        self.assertEqual(r["resumen"], {"materiales": 1, "hoteles": 2, "nuevas": 4, "cambiadas": 2, "quitadas": 0})
+        self.assertEqual(r["resumen"], {"materiales": 1, "hoteles": 2, "nuevas": 4, "cambiadas": 2, "quitadas": 0,
+                                        "bajas": 0})
         # Solo el material elegido, en las tres hojas; la de escalas, vacía
         self.assertEqual({str(f[4]) for f in self._filas(RX.HOJA_1)}, {"10101985"})
         self.assertEqual({str(f[9]) for f in self._filas(RX.HOJA_2)}, {"10101985"})
@@ -310,6 +313,35 @@ class Generar(unittest.TestCase):
         # El hotel que no se cambia se queda tal cual y sin marca
         self.assertIn(("0910", "01.01.2026", "31.03.2027", None),
                       [(f[4], f[8], f[9], f[25]) for f in self._filas(RX.HOJA_3)])
+
+    # (2 dic 2026, petición y decisión de Víctor) Precio 0: marcar para borrado o precio 0, según se elija
+    def test_precio_0_marcar_para_borrado_en_un_hotel(self):
+        r = GX.generar(self.pur, self.dest, {"10101985": {
+            "inicio": D(2026, 12, 1), "fin": D(2026, 12, 31), "precios": {"0110": 0.0}, "cero": RX.CERO_BORRAR}})
+        self.assertEqual(r["resumen"]["bajas"], 1)
+        self.assertEqual(r["bajas_h1"], [])                     # queda el 0910: la hoja 1 no se marca
+        self.assertIsNone(self._filas(RX.HOJA_1)[0][35])
+        self.assertEqual(sorted((f[5], f[39]) for f in self._filas(RX.HOJA_2)), [("0110", "X"), ("0910", None)])
+        h3f = sorted((f[4], f[8], f[9], f[24], f[25]) for f in self._filas(RX.HOJA_3))
+        self.assertEqual(h3f, [("0110", "01.01.2026", "30.11.2026", "X", None),     # cerrado la víspera
+                               ("0910", "01.01.2026", "31.03.2027", None, None)])
+        self.assertEqual(r["plan"][("10101985", "0110")]["resultado"],
+                         [(D(2026, 1, 1), D(2026, 11, 30), 2.35, "recortado")])
+
+    def test_precio_0_en_todos_sus_hoteles_marca_tambien_la_hoja_1(self):
+        r = GX.generar(self.pur, self.dest, {"10101985": {
+            "inicio": D(2026, 12, 1), "fin": D(2026, 12, 31), "precios": {"0110": 0.0, "0910": 0.0},
+            "cero": RX.CERO_BORRAR}})
+        self.assertEqual(r["bajas_h1"], ["10101985"])
+        self.assertEqual(self._filas(RX.HOJA_1)[0][35], "X")
+        self.assertEqual({f[24] for f in self._filas(RX.HOJA_3)}, {"X"})
+
+    def test_precio_0_tal_cual(self):
+        r = GX.generar(self.pur, self.dest, {"10100358": {
+            "inicio": D(2026, 1, 1), "fin": D(2026, 12, 31), "precios": {"0110": 0.0}, "cero": RX.CERO_PRECIO}})
+        self.assertEqual(r["resumen"]["bajas"], 0)
+        self.assertEqual([(f[8], f[9], f[14], f[24]) for f in self._filas(RX.HOJA_3)],
+                         [("01.01.2026", "31.12.2026", 0.0, None)])
 
 
 @unittest.skipUnless(HAY_TK, "app.rinfo necesita tkinter")
@@ -398,6 +430,24 @@ class PrecioAlCatalogo(unittest.TestCase):
         self.assertEqual(dict(cambios), {"10001": {"precio": 2.4, "antes": 2.35, "sap": "10101985"}})
         self.assertIn(("10101985", "10002", "tiene asignado otro proveedor (OTRO PROVEEDOR SA)"), omitidos)
         self.assertIn(("10999999", None, "no está en el catálogo"), omitidos)
+
+    def test_borrado_pone_0_tambien_en_oferta_y_precio_0_solo_al_corregir(self):
+        borrar = {"10100358": {"precio": 0.0, "precios": {"0110": 0.0}, "cero": RX.CERO_BORRAR}}
+        cambios, _o = RX.precios_para_catalogo(self.FILAS, borrar, "oferta", self._mismo)
+        self.assertEqual(cambios["10003"]["precio"], 0.0)
+        cero = {"10100358": {"precio": 0.0, "precios": {"0110": 0.0}, "cero": RX.CERO_PRECIO}}
+        self.assertEqual(RX.precios_para_catalogo(self.FILAS, cero, "oferta", self._mismo), ({}, []))
+        cambios, _o = RX.precios_para_catalogo(self.FILAS, cero, "corregir", self._mismo)
+        self.assertEqual(cambios["10003"]["precio"], 0.0)
+
+    def test_calcular_baja_y_cambio_grande(self):
+        per = [p(1, D(2026, 1, 1), D(2026, 6, 30), 1.0), p(2, D(2026, 7, 1), D(2026, 12, 31), 1.2),
+               p(3, D(2027, 1, 1), D(2027, 3, 31), 1.3)]
+        r = RX.calcular_baja(per, D(2026, 10, 1))
+        self.assertTrue(r["baja"])
+        self.assertEqual(r["resultado"], [(D(2026, 1, 1), D(2026, 6, 30), 1.0, "igual"),
+                                          (D(2026, 7, 1), D(2026, 9, 30), 1.2, "recortado")])
+        self.assertFalse(RX.es_cambio_grande(1.4, 0))           # el 0 es a propósito
 
     def test_precio_general(self):
         self.assertEqual(RX.precio_general({"precio": 2.0, "precios": {"a": 3.0}}), 2.0)
@@ -540,3 +590,44 @@ class VentanaSinPurchasing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAY_TK and _hay_pantalla(), "necesita tkinter y pantalla")
+class VentanaPrecioCero(unittest.TestCase):
+    """(2 dic 2026, petición y decisión de Víctor) Con un precio 0 la ventana pregunta: borrado o precio 0."""
+
+    def test_al_escribir_0_pregunta_y_no_deja_generar_sin_elegir(self):
+        import tkinter as tk
+        from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            per = {"0110": [p(1, D(2026, 11, 1), D(2026, 12, 31), 1.40)]}
+            datos = {"purchasing": ("x.xlsx", "Purchasing Info Records.xlsx", None), "nombre": "FRUTAS DEMO SL",
+                     "detalle": {"10102056": {"texto": "MANDARINAS", "um": "KG", "precio_ref": 1.4,
+                                              "centros": ["0110"], "periodos": per, "escalas": False}}}
+            v = VentanaRinfoExpres(root, lambda c: datos, lambda pet: None, hoy=HOY, texto_inicial="10102056")
+            v.update()
+            v.mostrar(datos)
+            v.update()
+            v._precio["10102056"].set("0")
+            v._refrescar()
+            v.update()
+            self.assertTrue(v._frm_cero.winfo_ismapped(), "no sale la pregunta del precio 0")
+            pet, errores, _a = v.peticion()
+            self.assertTrue(any("precio 0" in e for e in errores))
+            v._cero["10102056"].set(RX.CERO_BORRAR)
+            pet, errores, _a = v.peticion()
+            self.assertEqual(errores, [])
+            self.assertEqual(pet["materiales"]["10102056"]["cero"], RX.CERO_BORRAR)
+            v._precio["10102056"].set("1,20")
+            v._refrescar()
+            v.update()
+            self.assertFalse(v._frm_cero.winfo_ismapped())
+            pet, errores, _a = v.peticion()
+            self.assertIsNone(pet["materiales"]["10102056"]["cero"])     # sin 0, la elección no cuenta
+            if v._pendiente:
+                v.after_cancel(v._pendiente)
+            v.destroy()
+        finally:
+            root.destroy()
