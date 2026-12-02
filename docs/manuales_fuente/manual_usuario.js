@@ -1,8 +1,15 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.16";
+const V = process.env.VERSION || "v 10.4.18";
 const L = require("./lib.js");
+const fs = require("fs"), path = require("path");
+// (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
+// (assets/, compilacion/generar_guia_sap.py): se copian junto a las capturas.
+for (const n of ["guia_borrar_registro_app", "guia_borrar_registro_acceso", "marcar_borrado_sap"]) {
+  fs.copyFileSync(path.join(__dirname, "..", "..", "assets", n + ".png"),
+                  path.join(process.env.CAPTURAS || path.join(__dirname, "cap"), n + ".png"));
+}
 const { p, vineta, pasos, h1, h2, imagen, leyenda, recuadro, tabla, flujo, portada, indice, generar } = L;
 const fecha = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 const s = [];
@@ -233,7 +240,15 @@ s.push(...leyenda([[1, "Materiales del Purchasing que no están en la tarifa, co
 s.push(...recuadro("importante", "Tarifas de solo algunos hoteles", ["Si la tarifa es solo de **algunos hoteles** (por ejemplo, la de La Palma de un proveedor que tiene otra para Gran Canaria y Tenerife), las bajas se hacen **solo en los hoteles de esa tarifa**: el Registro Info sigue vivo en los demás. Los materiales que solo están en hoteles de fuera de la tarifa **no se tocan** y ni siquiera salen en esta ventana. La consola lo dice en su resumen («de baja SOLO en los hoteles de esta tarifa»)."]));
 s.push(p("Y si algún material sigue en la tarifa pero su Registro Info está **marcado para borrar** en SAP (el registro entero o solo algunos de sus centros), te avisa en la consola y en esta ventana de que hay que reactivarlo a mano en SAP, con los centros afectados. Hasta que lo hagas, sus precios no estarán disponibles en SAP aunque el RINFO se cargue sin errores:"));
 s.push(...imagen("c_rinfo_reactivar", 13, "Materiales a reactivar manualmente en SAP."));
-s.push(...leyenda([[1, "Material, Registro Info y centros afectados."], [2, "Los pasos en SAP («Marcar reg.info de compra para borrar»), con una captura de referencia."]]));
+s.push(...leyenda([[1, "Material, Registro Info y centros afectados (con el **clic derecho** se copian el código, el Registro Info y el proveedor)."], [2, "Los pasos en SAP, cada uno con su imagen (los mismos que siguen aquí)."]]));
+s.push(p("**Cómo reactivarlos en SAP**, paso a paso:"));
+s.push(p("**1.** En SAP, busca con la lupa de la página de inicio la aplicación **«Borrar registro info de compras»** y ábrela:"));
+s.push(...imagen("guia_borrar_registro_app", 9, "La aplicación «Borrar registro info de compras»."));
+s.push(p("**2.** En la primera pantalla, «Marcar reg.info de compra para borrar: Acceso», escribe solo el **Proveedor** y el **Material** (los de la ventana) y pulsa **Intro**:"));
+s.push(...imagen("guia_borrar_registro_acceso", 14, "Primera pantalla: proveedor y material, e Intro (datos de ejemplo)."));
+s.push(p("**3.** Se abre la pantalla del registro info. Desmarca las dos casillas de «Peticiones de borrado» («Regtro-Info completo» e «Ind.borr.dat.org.co.») y guarda:"));
+s.push(...imagen("marcar_borrado_sap", 14, "Segunda pantalla: las casillas de borrado."));
+s.push(p("**4.** Comprueba en «Gestión de registros info de compras» que el material ya aparece en todos sus centros. Si sigue faltando en alguno, repite el paso 2 escribiendo también ese **Centro**."));
 s.push(p("Antes de terminar, si algún material va a quedar **sin unidad de medida** en el catálogo, la consola avisa: «⚠ N material(es) sin unidad de medida… SAP rechazará su registro info», con sus códigos, y lo repite en el **RESUMEN VALIDACIÓN SAP** como «SIN UNIDAD DE MEDIDA». Suele ser un código SAP recién asignado cuyo material aún no está en Productos.xlsx: descarga de nuevo los dos listados de SAP a RECURSOS, pasa la Acción 2 y genera el RINFO otra vez."));
 s.push(p("Si un periodo de precios que ya está en SAP **empieza dentro del periodo nuevo y termina después**, el periodo nuevo queda entero y el antiguo pasa a empezar al día siguiente de que termine el nuevo. En la consola sale una línea por material: «periodo posterior solapado — inicio retrasado»."));
 s.push(p("Los casos que no piden hacer nada salen en **una sola línea normal** (no amarilla), con la lista de materiales: los que se quedan **sin cambios** porque su periodo ya lo cubre una tarifa posterior con el mismo precio, y los que tienen un periodo **igual o dentro del nuevo**, que se sustituye por el nuevo. En **amarillo** queda solo lo que conviene revisar."));

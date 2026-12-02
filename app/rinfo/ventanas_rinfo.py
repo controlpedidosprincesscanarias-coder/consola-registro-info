@@ -420,12 +420,15 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
     número real como renumerar como registro nuevo). La única vía que
     funcionó fue la transacción SAP "Marcar reg.info de compra para
     borrar", desmarcando sus dos casillas de borrado -- esta ventana
-    muestra esa pantalla como referencia visual, junto con la lista de
-    materiales/registros concretos que hay que reactivar así.
+    explica paso a paso cómo llegar (aplicación «Borrar registro info de
+    compras», primera pantalla con proveedor y material + Intro, y la
+    pantalla de las casillas), con una imagen en cada paso (2 dic 2026,
+    petición de Víctor), junto con la lista de materiales/registros
+    concretos que hay que reactivar así.
     """
 
     def __init__(self, parent, materiales: dict, descripciones: dict = None,
-                 centros: dict = None):
+                 centros: dict = None, proveedor: tuple = None):
         """
         materiales: {codigo_sap: registro_info_antiguo} -- ver
         self._materiales_registro_a_renumerar en GeneradorDesdeExistente.
@@ -445,6 +448,8 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
         self._materiales    = materiales
         self._descripciones = descripciones or {}
         self._centros       = centros or {}
+        # (2 dic 2026) (código SAP, nombre) del proveedor: es lo que se escribe en la primera pantalla de SAP
+        self._proveedor     = proveedor
 
         self._construir_ui()
         self._ajustar_geometria()
@@ -502,52 +507,81 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
                  bg=C_BG, fg=C_TEXT, font=("Segoe UI", 9, "bold"),
                  wraplength=850, justify="left").pack(anchor="w", pady=(0, 8))
 
+        # (2 dic 2026, petición de Víctor) El código, el registro info y el proveedor van en campos de solo
+        # lectura: el botón derecho los copia, como en el resto de la Consola (app/ui/clic_derecho.py).
+        self.campos_copiables = []
         for cod_sap, registro_viejo in self._materiales.items():
             desc = self._descripciones.get(cod_sap, "")
             centros_mat = self._centros.get(cod_sap, [])
-            centros_txt = (f"   centro(s): {', '.join(centros_mat)}"
-                           if centros_mat else "")
-            texto = f"  📦  {cod_sap}" + (f" — {desc}" if desc else "") \
-                    + f"   (registro {registro_viejo})" + centros_txt
-            tk.Label(cuerpo, text=texto,
-                     bg="#FFF8E1", fg="#7B5800",
-                     font=FONT_LABEL, padx=10, pady=6, relief="flat",
-                     wraplength=850, justify="left", anchor="w").pack(
-                fill="x", pady=(0, 4))
+            fila = tk.Frame(cuerpo, bg="#FFF8E1", padx=10, pady=6)
+            fila.pack(fill="x", pady=(0, 4))
+            tk.Label(fila, text="📦", bg="#FFF8E1", fg="#7B5800", font=FONT_LABEL).pack(side="left")
+            self._copiable(fila, cod_sap, "#FFF8E1", bold=True)
+            if desc:
+                self._copiable(fila, desc, "#FFF8E1")
+            tk.Label(fila, text="registro", bg="#FFF8E1", fg="#7B5800", font=FONT_LABEL).pack(side="left",
+                                                                                            padx=(8, 0))
+            self._copiable(fila, registro_viejo, "#FFF8E1", bold=True)
+            if centros_mat:
+                tk.Label(fila, text=f"centro(s): {', '.join(centros_mat)}", bg="#FFF8E1", fg="#7B5800",
+                         font=FONT_LABEL, wraplength=420, justify="left").pack(side="left", padx=(8, 0))
+        tk.Label(cuerpo, text="Clic derecho sobre un código o un registro info para copiarlo.",
+                 bg=C_BG, fg="#666", font=("Segoe UI", 8, "italic")).pack(anchor="w")
+
+        if self._proveedor and self._proveedor[0]:
+            fp = tk.Frame(cuerpo, bg=C_BG)
+            fp.pack(anchor="w", pady=(4, 0))
+            tk.Label(fp, text="Proveedor SAP:", bg=C_BG, fg=C_TEXT, font=("Segoe UI", 9, "bold")).pack(side="left")
+            self._copiable(fp, self._proveedor[0], C_BG, bold=True)
+            if len(self._proveedor) > 1 and self._proveedor[1]:
+                self._copiable(fp, self._proveedor[1], C_BG)
 
         tk.Frame(cuerpo, bg="#D0D8E8", height=1).pack(fill="x", pady=(12, 10))
 
         tk.Label(cuerpo, text="Cómo reactivarlos en SAP:",
                  bg=C_BG, fg=C_TEXT, font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        # (2 dic 2026, petición de Víctor) Paso a paso, cada uno con su imagen: cómo encontrar la aplicación, qué
+        # escribir en la primera pantalla y qué desmarcar en la segunda.
         pasos = (
-            "1.  En SAP, busca la transacción \"Marcar reg.info de compra "
-            "para borrar\".\n"
-            "2.  Introduce el Registro info, Proveedor, Material y Centro "
-            "del material afectado (uno por cada centro, si tiene más de "
-            "uno marcado).\n"
-            "3.  Desmarca las dos casillas de \"Peticiones de borrado\": "
-            "\"Regtro-Info completo\" e \"Ind.borr.dat.org.co.\".\n"
-            "4.  Ejecuta el cambio y confirma en \"Gestión de registros "
-            "info de compras\" que el material ya aparece para ese centro."
+            ("1.  En SAP, busca con la lupa de la página de inicio la aplicación «Borrar registro info de compras» "
+             "y ábrela.", "guia_borrar_registro_app.png", 420),
+            ("2.  En la primera pantalla («Marcar reg.info de compra para borrar: Acceso») escribe solo el "
+             "Proveedor y el Material (los de la lista de arriba) y pulsa Intro.",
+             "guia_borrar_registro_acceso.png", 640),
+            ("3.  Se abre la pantalla del registro info (esta de abajo). Desmarca las dos casillas de «Peticiones de "
+             "borrado»: «Regtro-Info completo» e «Ind.borr.dat.org.co.», y guarda.", "marcar_borrado_sap.png", 760),
+            ("4.  Comprueba en «Gestión de registros info de compras» que el material ya aparece en todos sus "
+             "centros. Si sigue faltando en alguno, repite el paso 2 escribiendo también ese Centro.", None, 0),
         )
-        tk.Label(cuerpo, text=pasos,
-                 bg="#F0F5FB", fg="#285FA8",
-                 font=FONT_LABEL, padx=10, pady=8, relief="flat",
-                 wraplength=850, justify="left").pack(fill="x", pady=(4, 12))
+        self._imgs_pasos = []
+        for texto, imagen, ancho in pasos:
+            tk.Label(cuerpo, text=texto,
+                     bg="#F0F5FB", fg="#285FA8",
+                     font=FONT_LABEL, padx=10, pady=8, relief="flat",
+                     wraplength=850, justify="left", anchor="w").pack(fill="x", pady=(4, 4))
+            foto = self._cargar_imagen(imagen, ancho) if imagen else None
+            if foto is not None:
+                self._imgs_pasos.append(foto)
+                tk.Label(cuerpo, image=foto, bg=C_BG,
+                         relief="solid", borderwidth=1).pack(pady=(2, 10))
+        self._img_ref = self._imgs_pasos[-1] if self._imgs_pasos else None
 
-        tk.Label(cuerpo, text="Referencia — pantalla de acceso de esa transacción:",
-                 bg=C_BG, fg=C_TEXT, font=("Segoe UI", 9, "bold")).pack(anchor="w")
-        self._img_ref = self._cargar_imagen_referencia()
-        if self._img_ref is not None:
-            tk.Label(cuerpo, image=self._img_ref, bg=C_BG,
-                     relief="solid", borderwidth=1).pack(pady=(6, 4))
+    def _copiable(self, padre, texto, fondo, bold=False):
+        """Un texto que parece una etiqueta pero es un campo de solo lectura (se copia con el botón derecho)."""
+        texto = str(texto)
+        e = tk.Entry(padre, relief="flat", bd=0, highlightthickness=0, readonlybackground=fondo, fg="#7B5800",
+                     font=("Segoe UI", 9, "bold") if bold else FONT_LABEL, width=max(len(texto), 1) + 1)
+        e.insert(0, texto)
+        e.configure(state="readonly")
+        e.pack(side="left", padx=(4, 0))
+        self.campos_copiables.append(e)
+        return e
 
-    def _cargar_imagen_referencia(self):
+    def _cargar_imagen(self, nombre, ancho_destino):
         try:
             from PIL import Image, ImageTk
-            img = Image.open(resource_path("assets/marcar_borrado_sap.png"))   # (nov 2026) antes, base64 incrustado aquí
-            ancho_destino = 760
-            alto_destino  = int(img.height * (ancho_destino / img.width))
+            img = Image.open(resource_path(f"assets/{nombre}"))
+            alto_destino = int(img.height * (ancho_destino / img.width))
             img = img.resize((ancho_destino, alto_destino), Image.LANCZOS)
             return ImageTk.PhotoImage(img)
         except Exception:

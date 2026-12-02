@@ -10,6 +10,10 @@ de la tabla con el botón ⌄ de exportar (el último de la derecha) y la ventan
 capturas reales, y van en assets/ (dentro del .exe). Si se prefieren capturas reales, basta con dejar en assets/ unos
 PNG con el mismo nombre.
 
+(2 dic 2026, petición de Víctor) También las dos de «Materiales a reactivar manualmente en SAP»: el icono de la
+aplicación «Borrar registro info de compras» y su primera pantalla (proveedor y material, e Intro), con datos
+inventados. La segunda pantalla sigue siendo assets/marcar_borrado_sap.png.
+
 Uso: python compilacion/generar_guia_sap.py
 """
 import os
@@ -147,10 +151,84 @@ def exportar(nombre, archivo):
     img.save(os.path.join(ASSETS, archivo))
 
 
+def borrar_app():
+    """El icono de «Borrar registro info de compras» tal como sale al buscarlo en la página de inicio de SAP."""
+    W, H = 420 * E, 150 * E
+    img = Image.new("RGB", (W, H), (245, 246, 247))
+    d = ImageDraw.Draw(img)
+    caja = (24 * E, 16 * E, 204 * E, 134 * E)
+    d.rounded_rectangle(caja, radius=10 * E, fill="white", outline=(214, 219, 224), width=E)
+    fb = _fuente(14)
+    x, y = caja[0] + 14 * E, caja[1] + 24 * E
+    d.text((x, y), "Borrar", font=fb, fill=TEXTO, anchor="lm")
+    w = d.textlength("Borrar ", font=fb)
+    resaltado = "registro info"
+    wr = d.textlength(resaltado, font=_fuente(14, True))
+    d.rectangle((x + w - 2 * E, y - 11 * E, x + w + wr + 2 * E, y + 11 * E), fill=(209, 239, 222))
+    d.text((x + w, y), resaltado, font=_fuente(14, True), fill=TEXTO, anchor="lm")
+    d.text((x, y + 22 * E), "de compras", font=fb, fill=TEXTO, anchor="lm")
+    # icono de documento con lupa
+    ix, iy = x + 4 * E, caja[3] - 40 * E
+    d.rectangle((ix, iy, ix + 20 * E, iy + 26 * E), outline=(53, 74, 95), width=2 * E)
+    for k in range(3):
+        d.line((ix + 4 * E, iy + (8 + 6 * k) * E, ix + 12 * E, iy + (8 + 6 * k) * E), fill=(53, 74, 95), width=E)
+    d.text((ix + 16 * E, iy + 18 * E), "$", font=_fuente(11, True), fill=(53, 74, 95), anchor="mm")
+    d.ellipse((ix + 14 * E, iy - 8 * E, ix + 24 * E, iy + 2 * E), outline=AZUL, width=2 * E)
+    _recuadro(d, caja, 2)
+    _marca(d, caja[2] + 22 * E, caja[1] + 14 * E, 1)
+    f = _fuente(11)
+    d.text((caja[2] + 44 * E, 60 * E), "Búscala en la lupa de la", font=f, fill=TEXTO, anchor="lm")
+    d.text((caja[2] + 44 * E, 78 * E), "página de inicio de SAP", font=f, fill=TEXTO, anchor="lm")
+    img.save(os.path.join(ASSETS, "guia_borrar_registro_app.png"))
+
+
+def borrar_acceso():
+    """La primera pantalla, «Marcar reg.info de compra para borrar: Acceso»: solo Proveedor y Material, e Intro."""
+    W, H = 760 * E, 400 * E
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, W, 14 * E), fill=(170, 35, 95))
+    d.rectangle((0, 14 * E, W, 58 * E), fill=(53, 74, 95))
+    d.text((24 * E, 36 * E), "≡   <", font=_fuente(15, True), fill="white", anchor="lm")
+    d.rounded_rectangle((84 * E, 24 * E, 130 * E, 48 * E), radius=3 * E, fill=AZUL)
+    d.text((107 * E, 36 * E), "SAP", font=_fuente(12, True), fill="white", anchor="mm")
+    d.text((146 * E, 36 * E), "Marcar reg.info de compra para borrar: Acceso  ⌄", font=_fuente(13, True),
+           fill="white", anchor="lm")
+    d.text((24 * E, 82 * E), "Registro info ⌄    Pasar a ⌄    Sistema ⌄    Ayuda ⌄", font=_fuente(11), fill=AZUL_OSC,
+           anchor="lm")
+    f = _fuente(12)
+    campos = (("Proveedor:", "1009999", 120), ("Material:", "10509003", 300), ("Org.compras:", "", 40),
+              ("Centro:", "", 40), ("Registro info:", "", 90))
+    y = 130 * E
+    rellenos = []
+    for etiqueta, valor, ancho in campos:
+        d.text((200 * E, y), etiqueta, font=f, fill=TEXTO, anchor="rm")
+        c = (208 * E, y - 12 * E, (208 + ancho) * E, y + 12 * E)
+        d.rectangle(c, outline=GRIS, width=E)
+        if valor:
+            d.text((c[0] + 6 * E, y), valor, font=_fuente(12), fill=TEXTO, anchor="lm")
+            rellenos.append(c)
+        y += 32 * E
+    caja = (rellenos[0][0], rellenos[0][1], rellenos[1][2], rellenos[1][3])
+    _recuadro(d, caja, 2)
+    _marca(d, caja[2] + 24 * E, (caja[1] + caja[3]) / 2, 2)
+    d.text((24 * E, y + 6 * E), "Infotipo", font=_fuente(12, True), fill=TEXTO, anchor="lm")
+    d.text((30 * E, y + 34 * E), "◉  Normal", font=f, fill=TEXTO, anchor="lm")
+    tecla = (560 * E, 300 * E, 700 * E, 340 * E)
+    d.rounded_rectangle(tecla, radius=6 * E, fill=(240, 242, 245), outline=(120, 124, 128), width=2 * E)
+    d.text(((tecla[0] + tecla[2]) / 2, (tecla[1] + tecla[3]) / 2), "Intro ↵", font=_fuente(14, True), fill=TEXTO,
+           anchor="mm")
+    _marca(d, tecla[0] - 22 * E, (tecla[1] + tecla[3]) / 2, 3)
+    d.text(((tecla[0] + tecla[2]) / 2, tecla[1] - 14 * E), "y pulsa", font=_fuente(11), fill=TEXTO, anchor="mm")
+    img.save(os.path.join(ASSETS, "guia_borrar_registro_acceso.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(ASSETS, exist_ok=True)
     apps()
     barra()
     exportar("Productos", "guia_sap_exportar_productos.png")
     exportar("Listas de productos", "guia_sap_exportar_listas.png")
+    borrar_app()
+    borrar_acceso()
     print("Imágenes de la guía en", ASSETS, file=sys.stderr)

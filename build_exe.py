@@ -96,7 +96,9 @@ def main():
                          "manual_indice.json",
                          # (13 nov 2026) guía «Faltan los listados de SAP actualizados» (compilacion/generar_guia_sap.py)
                          "guia_sap_apps.png", "guia_sap_barra.png", "guia_sap_exportar_productos.png",
-                         "guia_sap_exportar_listas.png")
+                         "guia_sap_exportar_listas.png",
+                         # (2 dic 2026) guía «Materiales a reactivar manualmente en SAP» (mismo generador)
+                         "guia_borrar_registro_app.png", "guia_borrar_registro_acceso.png")
 
     # ── Verificación de archivos obligatorios ────────────
     for f in [script_main] + modulos:
