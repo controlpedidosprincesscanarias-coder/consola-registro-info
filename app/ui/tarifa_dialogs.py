@@ -41,6 +41,7 @@ class VentanaSeleccionXLS(tk.Toplevel):
         self.carpeta_tarifas = carpeta_tarifas
         self.consola         = consola
         self.seleccionado    = None
+        self._archivos_orig  = archivos      # (2 dic 2026) para volver a abrirla si se aplaza por una versión nueva
         self._build_ui(archivos)
         self.grab_set()
         self.transient(parent)

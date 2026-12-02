@@ -954,13 +954,37 @@ class InterfazApp:
                 self._ruta_tarifa = None
                 self.after(0, lambda: self._set_estado(False))
                 if archivos:
-                    self.after(0, lambda: self._abrir_seleccion(archivos, carpeta_tarifas))
+                    self.after(0, lambda: self._abrir_seleccion_si_procede(archivos, carpeta_tarifas))
 
         threading.Thread(target=proceso, daemon=True).start()
 
+    # (2 dic 2026, petición de Víctor) Mientras haya una versión nueva, la ventana para elegir la tarifa no sale: se
+    # aplaza hasta que se cierre el aviso con «Más tarde» (con «Actualizar ahora» la Consola se reinicia). Si aún
+    # no se sabe si hay versión nueva, se espera un poco (como mucho ~15 s).
+    def _abrir_seleccion_si_procede(self, archivos, carpeta_tarifas, intentos=0):
+        estado = getattr(self, "_estado_actualizacion", "no")
+        if estado == "pendiente" and intentos < 30:
+            self.after(500, lambda: self._abrir_seleccion_si_procede(archivos, carpeta_tarifas, intentos + 1))
+            return
+        if estado == "hay":
+            self._seleccion_aplazada = (archivos, carpeta_tarifas)
+            self.log_consola("Hay una versión nueva: la ventana para elegir la tarifa se abrirá al cerrar el aviso "
+                             "con «Más tarde».", "INFO")
+            return
+        self._abrir_seleccion(archivos, carpeta_tarifas)
+
+    def _tras_aviso_actualizacion(self):
+        """«Más tarde» en el aviso de versión nueva: se abre lo que se aplazó."""
+        self._estado_actualizacion = "aplazada"
+        aplazada, self._seleccion_aplazada = getattr(self, "_seleccion_aplazada", None), None
+        if aplazada:
+            self.after(100, lambda: self._abrir_seleccion(*aplazada))
+
     def _abrir_seleccion(self, archivos, carpeta_tarifas):
         vent = VentanaSeleccionXLS(self, archivos, carpeta_tarifas, self.consola)
+        self._vent_seleccion = vent
         self.wait_window(vent)
+        self._vent_seleccion = None
         if vent.seleccionado:
             self.after(200, self._buscar)
 
@@ -974,13 +998,14 @@ class InterfazApp:
         from app.comun import actualizaciones as _act
         if getattr(_sys, "frozen", False):
             self._limpiar_version_anterior(os.path.abspath(_sys.executable))
+        self._estado_actualizacion = "pendiente"
 
         def hilo():
             try:
                 info = _act.consultar_ultima()
             except Exception as e:  # noqa: BLE001
                 msg = f"No se pudo comprobar si hay versión nueva ({type(e).__name__})."
-                self.after(0, lambda: self.log_consola(msg, "WARN"))
+                self.after(0, lambda: (setattr(self, "_estado_actualizacion", "no"), self.log_consola(msg, "WARN")))
                 return
             self.after(0, lambda: self._resultado_actualizacion(info, version_local))
         threading.Thread(target=hilo, daemon=True, name="ComprobarActualizacion").start()
@@ -1000,12 +1025,23 @@ class InterfazApp:
 
     def _resultado_actualizacion(self, info, version_local):
         from app.comun import actualizaciones as _act
-        if not info:
+        if not info or not _act.es_mas_nueva(info["version"], version_local):
+            self._estado_actualizacion = "no"
+            if info:
+                self.log_consola(f"Versión al día ({version_local.strip()}).", "OK")
             return
-        if not _act.es_mas_nueva(info["version"], version_local):
-            self.log_consola(f"Versión al día ({version_local.strip()}).", "OK")
-            return
+        self._estado_actualizacion = "hay"
         self.log_consola(f"Nueva versión disponible: v {info['version']} (tienes la {version_local.strip()}).", "WARN")
+        # Si la ventana de elegir tarifa ya estaba abierta, se cierra y se vuelve a abrir tras «Más tarde»
+        vent = getattr(self, "_vent_seleccion", None)
+        if vent is not None:
+            try:
+                if vent.winfo_exists():
+                    self._seleccion_aplazada = (vent._archivos_orig, vent.carpeta_tarifas)
+                    vent.grab_release()
+                    vent.destroy()
+            except (tk.TclError, AttributeError):
+                pass
         from app.ui.ventana_actualizacion import VentanaActualizacion
-        VentanaActualizacion(self, info, version_local, self.log_consola)
+        VentanaActualizacion(self, info, version_local, self.log_consola, al_cerrar=self._tras_aviso_actualizacion)
 

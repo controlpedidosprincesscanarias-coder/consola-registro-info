@@ -1944,6 +1944,18 @@ Víctor: «cuando somos dos usuarios que estamos trabajando a la vez, cada uno c
 
 ---
 
+## 113. El aviso de versión nueva, siempre por delante (2 dic 2026, próxima compilación: v10.4.22) — PR en GitHub
+
+Víctor, con una captura (el aviso de la v10.4.18 y, a la vez, «TARIFA.xls no encontrada»): «cuando exista una actualización, que la ventana prevalezca sobre cualquier otra para que el usuario pueda actualizar sin problemas; es más, que la ventana de tarifas no salga mientras exista una actualización».
+
+- `VentanaActualizacion`: siempre delante (`-topmost`, también al mostrarse y a los 300 ms, porque algunos gestores de ventanas lo pierden) y modal (`grab_set`). Al cerrarla con «Más tarde» (o la X) devuelve el control a la ventana que era modal antes (p. ej., el inicio de sesión) y llama a `al_cerrar`. Si la actualización falla, deja de estar siempre delante para poder leer el error.
+- `interfaz._abrir_seleccion_si_procede`: con `_estado_actualizacion` «hay», la ventana de elegir tarifa no sale y se aplaza (`_seleccion_aplazada`) hasta «Más tarde» (`_tras_aviso_actualizacion`); mientras se comprueba («pendiente»), espera hasta ~15 s. Si ya estaba abierta cuando llega el aviso, se cierra y se aplaza.
+- Manual: capítulo de las actualizaciones.
+- **Pruebas:** `tests/test_actualizacion_por_delante.py`. Total: 473.
+- **No probado:** en Windows (en Linux sin gestor de ventanas no se puede comprobar que quede delante; la prueba comprueba que lo pide).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
