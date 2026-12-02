@@ -554,6 +554,12 @@ class AccionListadoSap:
                 "Error al guardar el catálogo", f"No se pudo guardar el catálogo:\n\n{err}"))
             return
 
+        # (2 dic 2026) Listados ya cargados: el botón 2 se apaga hasta que haya otros más recientes
+        from app.comun import listados_sap
+        listados_sap.anotar_cargados(os.path.dirname(ruta_destino))
+        if hasattr(self, "_refrescar_btn_accion2"):
+            self.after(0, self._refrescar_btn_accion2)
+
         # (20 nov 2026, petición de Víctor: quitar los avisos obsoletos) sin la ventana «Categoría valoración ambigua»: los códigos y el valor elegido ya están en
         # la consola (se toma el más frecuente).
 
