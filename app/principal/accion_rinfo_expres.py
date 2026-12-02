@@ -79,8 +79,10 @@ class AccionRinfoExpres:
             salida["motivo_sin_cero"] = f"No se ha podido leer el catálogo ({e})."
             return salida
         if faltan:
-            salida["motivo_sin_cero"] = (f"Para crearlo desde cero, los códigos tienen que estar en el catálogo: "
-                                         f"{', '.join(faltan)} no está(n).")
+            salida["motivo_sin_cero"] = (
+                f"Para crearlo desde cero, el código SAP tiene que estar asignado a su artículo DALI en el catálogo: "
+                f"{', '.join(faltan)} no lo está. Asígnalo con la Acción 5 (o en Catálogo Asignaciones) y vuelve a "
+                "buscar: del artículo salen el IGIC, el grupo de compras, la descripción y la unidad que pide SAP.")
             return salida
         proveedores = {i["proveedor"] for i in encontrados.values() if i["proveedor"]}
         if len(proveedores) != 1:

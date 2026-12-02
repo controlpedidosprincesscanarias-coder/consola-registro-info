@@ -1840,6 +1840,17 @@ Víctor: «cuando se crea desde cero, como solo he indicado los códigos de mate
 
 ---
 
+## 105. RINFO exprés: botones legibles y aviso de código fuera del catálogo (2 dic 2026, próxima compilación: v10.4.12) — PR en GitHub
+
+Víctor, con una captura de la v10.4.10 (código 10104161 sin Purchasing, «Crear desde cero» desactivado): «los botones verdes no se leen».
+
+- En Windows, un botón desactivado pinta el texto en gris sobre su color: sobre el verde no se leía. `estado_boton` (en `ventana_rinfo_expres.py`): activo, con su color y texto blanco; desactivado, gris claro (#C9D1DB) con el texto oscuro. Para «Generar RINFO exprés» y «Crear desde cero».
+- «Crear desde cero» estaba desactivado porque el 10104161 no está en el catálogo (ningún artículo DALI tiene ese código SAP). Es a propósito: el IGIC y el grupo de compras que pide SAP salen del artículo DALI (Productos.xlsx solo trae descripción, unidad y grupo). El aviso ahora lo explica y dice cómo resolverlo: asignar el código a su artículo con la Acción 5 (o en Catálogo Asignaciones) y volver a buscar.
+- Prueba: `BotonesLegibles`. Total: 434.
+- No probado: en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

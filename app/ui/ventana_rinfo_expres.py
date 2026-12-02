@@ -37,8 +37,19 @@ MODOS = (("oferta", "🏷️  Oferta puntual", "Un precio entre dos fechas; al a
 C_ETIQ_OK, C_ETIQ_MAL = "#E3F4EA", "#FBE3E1"
 C_BARRA, C_BARRA_TXT = "#5B86B8", "#FFFFFF"
 C_NUEVO, C_REANUDA, C_PISTA = "#F0A500", "#A9C6E8", "#E6EBF2"
+C_APAGADO_BG, C_APAGADO_FG = "#C9D1DB", "#4E5A66"   # botón desactivado: legible (en Windows el gris sobre verde no se lee)
 ANCHO_SIGLA, ALTO_FILA = 96, 22
 MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+def estado_boton(boton, activo, color):
+    """(2 dic 2026, caso real en Windows: «los botones verdes no se leen») Activo, con su color y texto blanco;
+    desactivado, gris claro con el texto oscuro, para que se lea."""
+    if activo:
+        boton.config(state="normal", bg=color, fg="white", cursor="hand2")
+    else:
+        boton.config(state="disabled", bg=C_APAGADO_BG, fg=C_APAGADO_FG, disabledforeground=C_APAGADO_FG,
+                     cursor="arrow")
 
 
 class VentanaRinfoExpres(tk.Toplevel):
@@ -87,6 +98,7 @@ class VentanaRinfoExpres(tk.Toplevel):
                                       relief="flat", padx=14, pady=4, cursor="hand2", state="disabled",
                                       command=self._pulsar_generar)
         self._btn_generar.pack(side="right")
+        estado_boton(self._btn_generar, False, C_SUCCESS)
 
         cuerpo = tk.Frame(self, bg=C_BG, padx=16, pady=10)
         cuerpo.pack(fill="both", expand=True)
@@ -258,7 +270,7 @@ class VentanaRinfoExpres(tk.Toplevel):
         if not self._datos.get("detalle") and sin and not modo_cero:
             self._aviso_sin_purchasing()
             self._frm_paso2.pack_forget()
-            self._btn_generar.config(state="disabled")
+            estado_boton(self._btn_generar, False, C_SUCCESS)
             self._lbl_resumen.config(text="")
             return
         if modo_cero:
@@ -321,7 +333,7 @@ class VentanaRinfoExpres(tk.Toplevel):
                                bg="#1A7A40", fg="white", cursor="hand2", command=self._crear_desde_cero)
         boton_cero.pack(side="left", padx=(8, 0))
         if not self._datos.get("cero"):
-            boton_cero.config(state="disabled")
+            estado_boton(boton_cero, False, "#1A7A40")
             tk.Label(caja, text=self._datos.get("motivo_sin_cero", ""), bg="#8B5A00", fg="#FFD99A",
                      font=FONT_SMALL, wraplength=900, justify="left").pack(anchor="w", pady=(4, 0))
 
@@ -604,7 +616,7 @@ class VentanaRinfoExpres(tk.Toplevel):
         pet, errores, avisos = self.peticion()
         if errores:
             self._lbl_resumen.config(text="✘  " + "  ".join(errores), fg=C_ERROR)
-            self._btn_generar.config(state="disabled")
+            estado_boton(self._btn_generar, False, C_SUCCESS)
             return
         plan = {}
         for mat, cfg in pet["materiales"].items():
@@ -620,7 +632,7 @@ class VentanaRinfoExpres(tk.Toplevel):
         if avisos:
             texto += "\n⚠  " + "\n⚠  ".join(avisos)
         self._lbl_resumen.config(text=texto, fg="#8A5A00" if avisos else C_TEXT)
-        self._btn_generar.config(state="normal")
+        estado_boton(self._btn_generar, True, C_SUCCESS)
 
     def _pulsar_generar(self):
         pet, errores, _avisos = self.peticion()

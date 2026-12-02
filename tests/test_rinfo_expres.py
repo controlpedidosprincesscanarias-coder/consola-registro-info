@@ -384,6 +384,26 @@ def _hay_pantalla():
 
 
 @unittest.skipUnless(HAY_TK and _hay_pantalla(), "necesita tkinter y pantalla")
+class BotonesLegibles(unittest.TestCase):
+    """(2 dic 2026, caso real en Windows: «los botones verdes no se leen») Desactivados, grises con texto oscuro."""
+
+    def test_desactivado_gris_y_activo_verde(self):
+        import tkinter as tk
+        from app.ui import ventana_rinfo_expres as V
+        root = tk.Tk()
+        try:
+            b = tk.Button(root, text="Generar")
+            V.estado_boton(b, False, "#27AE60")
+            self.assertEqual(str(b.cget("state")), "disabled")
+            self.assertEqual(b.cget("bg"), V.C_APAGADO_BG)
+            self.assertEqual(b.cget("disabledforeground"), V.C_APAGADO_FG)
+            V.estado_boton(b, True, "#27AE60")
+            self.assertEqual((str(b.cget("state")), b.cget("bg"), b.cget("fg")), ("normal", "#27AE60", "white"))
+        finally:
+            root.destroy()
+
+
+@unittest.skipUnless(HAY_TK and _hay_pantalla(), "necesita tkinter y pantalla")
 class VentanaSinPurchasing(unittest.TestCase):
     """(1 dic 2026, caso real con la v10.4.08) Sin Purchasing, el aviso con «Crear desde cero» tiene que verse."""
 
