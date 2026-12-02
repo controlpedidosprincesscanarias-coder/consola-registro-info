@@ -833,6 +833,15 @@ class AccionListadoSap:
         #  mismo patrón que DALI_CLAVES_SUBFAMILIA/DALI_CLAVES_IGIC)
 
         # ── 6. Proceso en hilo ────────────────────────────────────────
+        # (v10.4.26, petición de Víctor, 2 dic 2026) La barra se pone en marcha (amarilla) aquí, en el hilo principal
+        # y antes de lanzar el hilo: traer lo cambiado en la web tarda y, mientras, seguía en verde de la acción
+        # anterior y parecía bloqueada. Como en la Acción 3 (tests/test_barra_accion3.py).
+        self._barra.indeterminate("Actualizando listado SAP: trayendo lo cambiado en Catálogo Asignaciones...")
+        try:
+            self.update_idletasks()
+        except Exception:  # noqa: BLE001
+            pass
+
         def proceso():
             self.consola.separador("INICIO ACTUALIZACIÓN SAP")
             # (13 nov 2026) Primero lo cambiado en la web (p. ej. un código SAP corregido allí), para completarlo

@@ -1969,6 +1969,17 @@ Víctor, con la tarifa de UNILEVER y su `UNILEVER.xls`: «necesito que los códi
 
 ---
 
+## 115. La barra se pone en marcha al empezar la Acción 2 (2 dic 2026, próxima compilación: v10.4.26) — PR en GitHub
+
+Víctor, con una captura (FUNGIBLES 7 ISLAS SL): «cuando se crean materiales nuevos desde la Acción 3, luego invita a descargar y poner en RECURSOS los nuevos Excel y luego comienza la carga; la barra se queda en verde mientras inicia la actualización SAP, tarda un poco y parece que se queda trabado. ¿Se puede poner en amarillo antes de comenzar la actualización SAP?».
+
+- Causa: `_actualizar_listado_sap` ponía la barra en marcha dentro del hilo, **después** de `_traer_cambios_web`, que tarda. Mientras, seguía el verde de «Transformación completada».
+- Ahora pone `self._barra.indeterminate(…)` (y `update_idletasks`) en el hilo principal **antes** de lanzar el hilo, como la Acción 3 desde la v10.4.04. Vale para todos los caminos: botón 2, guía de los listados de SAP (Acciones 3, 4 y 5) y «Ya están en RECURSOS».
+- **Pruebas:** `tests/test_barra_accion3.py` (`BarraEnMarchaAccion2`: falla sin el cambio). Total: 476.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
