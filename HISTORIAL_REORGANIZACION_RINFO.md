@@ -1892,6 +1892,18 @@ Víctor, con una captura (MANDARINAS, «Corregir un precio», precio nuevo 0 y �
 
 ---
 
+## 109. RINFO exprés desde cero: el proveedor SAP también por su código (2 dic 2026, próxima compilación: v10.4.14) — PR en GitHub
+
+Víctor, con una captura (MANDARINAS KILO desde cero, FRAN Y CHEMI, SL propuesto al 100 %): «es importante que se ofrezca un proveedor, pero debería dejar asignar uno por código proveedor SAP. El código se revisaría en el Excel de Proveedores de la carpeta RECURSOS».
+
+- Ventana: junto a «Proveedor SAP», el campo «o código SAP». Si el código está en Proveedores.xlsx, se elige ese proveedor (se añade a la lista si no estaba entre los parecidos) con «✔ código encontrado en Proveedores.xlsx»; si no, no queda ninguno elegido («✘ El código … no está en Proveedores.xlsx») y no se genera.
+- `rinfo_expres.proveedor_por_codigo` (sin tkinter; 1001411, «1001411» y 1001411.0 son el mismo código) y `_rx_datos_desde_cero` pasa la lista entera de Proveedores.xlsx (`proveedores_sap`).
+- Manual: capítulo de la Acción 7.
+- **Pruebas:** `ProveedorPorCodigo` (la búsqueda y la ventana) y la lista en la búsqueda desde cero. Total: 454.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

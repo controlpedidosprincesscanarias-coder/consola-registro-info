@@ -39,6 +39,8 @@ La **consola** de la derecha muestra cada paso con su hora y un color por nivel:
 
 **Categoría valoración distinta según el centro (desde v10.4.00, petición de Víctor, 23 nov 2026):** la Acción 2 solo avisa de los códigos SAP en uso en el catálogo (y la web); los que no tiene ningún artículo no se tienen en cuenta.
 
+**RINFO exprés desde cero, proveedor por código (desde v10.4.14, petición de Víctor, 2 dic 2026):** además del proveedor propuesto, se puede escribir su código SAP; se comprueba en Proveedores.xlsx de RECURSOS.
+
 **RINFO exprés y Catálogo Asignaciones (desde v10.4.12, petición de Víctor, 2 dic 2026):** «Corregir un precio» y «Precio nuevo desde» de la Acción 7 pasan el precio al catálogo y a Catálogo Asignaciones (solo en los artículos con ese proveedor asignado); la oferta puntual no. Un precio 0 vale: la ventana pregunta si es para marcar el material para borrado en SAP o un precio 0,00 €, y el catálogo y la web quedan a 0.
 
 **Acción 2 sombreada (desde v10.4.12, petición de Víctor, 2 dic 2026):** el botón 2 solo se activa cuando en RECURSOS hay un Productos.xlsx y un Listas de productos.xlsx más recientes que los cargados la última vez (los dos). Las fechas de lo cargado se guardan en `RECURSOS/consola_listados_cargados.json`.

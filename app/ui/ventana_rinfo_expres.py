@@ -166,8 +166,14 @@ class VentanaRinfoExpres(tk.Toplevel):
         tk.Label(self._frm_prov, text="Proveedor SAP", bg=C_BG, font=FONT_BOLD).pack(side="left")
         self._var_prov = tk.StringVar()
         from tkinter import ttk
-        self._cmb_prov = ttk.Combobox(self._frm_prov, textvariable=self._var_prov, state="readonly", width=60)
+        self._cmb_prov = ttk.Combobox(self._frm_prov, textvariable=self._var_prov, state="readonly", width=48)
         self._cmb_prov.pack(side="left", padx=(6, 8))
+        # (2 dic 2026, petición de Víctor) o por su código SAP, buscándolo en Proveedores.xlsx de RECURSOS
+        tk.Label(self._frm_prov, text="o código SAP", bg=C_BG, font=FONT_BOLD).pack(side="left")
+        self._var_cod_prov = tk.StringVar()
+        self._ent_cod_prov = tk.Entry(self._frm_prov, textvariable=self._var_cod_prov, width=10, font=FONT_LABEL)
+        self._ent_cod_prov.pack(side="left", padx=(6, 8))
+        self._var_cod_prov.trace_add("write", lambda *_a: self._proveedor_por_codigo())
         self._lbl_prov = tk.Label(self._frm_prov, text="", bg=C_BG, font=FONT_SMALL)
         self._lbl_prov.pack(side="left")
         self._var_prov.trace_add("write", lambda *_a: (self._marcar_proveedor_elegido(), self._programar_refresco()))
@@ -293,16 +299,37 @@ class VentanaRinfoExpres(tk.Toplevel):
         self._cmb_prov.configure(values=list(self._opciones_prov))
         elegido = self._datos.get("proveedor_elegido")
         self._var_prov.set(list(self._opciones_prov)[elegido] if elegido is not None and lista else "")
+        self._var_cod_prov.set("")
         if not lista:
-            self._lbl_prov.config(text="No está en Proveedores.xlsx (RECURSOS)", fg=C_ERROR)
+            self._lbl_prov.config(text="Ninguno parecido: escribe su código SAP", fg=C_ERROR)
         elif elegido is None:
-            self._lbl_prov.config(text="Hay varios parecidos: elige el bueno", fg=C_ERROR)
+            self._lbl_prov.config(text="Hay varios parecidos: elige el bueno o escribe su código", fg=C_ERROR)
         else:
             self._lbl_prov.config(text="✔ encontrado en Proveedores.xlsx", fg="#1E5631")
         if self._datos.get("telefono_de"):
             self._lbl_purchasing.config(text=self._lbl_purchasing.cget("text")
                                         + f"   ·   teléfono de «{self._datos['telefono_de']}»")
         self._frm_prov.pack(fill="x", pady=(4, 0), before=self._frm_mats)
+
+    def _proveedor_por_codigo(self):
+        """El proveedor escrito por su código SAP: si está en Proveedores.xlsx se elige; si no, no hay ninguno
+        elegido (no se genera con un proveedor que no corresponde)."""
+        codigo = self._var_cod_prov.get().strip()
+        if not codigo or not self._datos:
+            return
+        encontrado = RX.proveedor_por_codigo(self._datos.get("proveedores_sap") or [], codigo)
+        if not encontrado:
+            self._var_prov.set("")
+            self._lbl_prov.config(text=f"✘ El código {codigo} no está en Proveedores.xlsx (RECURSOS)", fg=C_ERROR)
+            return
+        nombre, cod = encontrado
+        clave = next((k for k, v in self._opciones_prov.items() if v[1] == cod), None)
+        if clave is None:
+            clave = f"{nombre}  [{cod}]   (por código)"
+            self._opciones_prov[clave] = (nombre, cod)
+            self._cmb_prov.configure(values=list(self._opciones_prov))
+        self._var_prov.set(clave)
+        self._lbl_prov.config(text="✔ código encontrado en Proveedores.xlsx", fg="#1E5631")
 
     def _marcar_proveedor_elegido(self):
         if self.proveedor_elegido() and self._lbl_prov.cget("fg") == C_ERROR and getattr(self, "_opciones_prov", None):

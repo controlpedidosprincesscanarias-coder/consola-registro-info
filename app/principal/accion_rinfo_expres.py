@@ -129,7 +129,9 @@ class AccionRinfoExpres:
         salida["cero"] = {"detalle": detalle, "nombre": nombre_sap, "proveedor": codigo_sap,
                           "proveedor_dali": prov_dali, "telefono": telefono,
                           "telefono_de": os.path.basename(ultima) if telefono else "",
-                          "candidatos_proveedor": cand["lista"], "proveedor_elegido": cand["elegido"]}
+                          "candidatos_proveedor": cand["lista"], "proveedor_elegido": cand["elegido"],
+                          # (2 dic 2026, petición de Víctor) para elegirlo por su código SAP en la ventana
+                          "proveedores_sap": [(str(n).strip(), RX._txt(c)) for n, c in filas_prov]}
         return salida
 
     def _rx_descargar(self, nombre_proveedor):
