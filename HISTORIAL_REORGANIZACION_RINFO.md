@@ -1917,6 +1917,20 @@ Víctor, con el log y el archivo de la v10.4.14 (MANDARINAS KILO, propuesto FRAN
 
 ---
 
+## 111. «Materiales a reactivar manualmente en SAP»: guía paso a paso con imágenes y campos copiables (2 dic 2026, próxima compilación: v10.4.18) — PR en GitHub
+
+Víctor, con tres capturas (el icono «Borrar registro info de compras», su primera pantalla con proveedor y material, y la ventana de la Consola): «necesito mejorar la info para saber cómo buscar la transacción del punto 1… indicar que se debe buscar "Borrar registro info de compras", que en la primera pantalla se indica proveedor y material y se pulsa Intro; luego aparece la pantalla que se indica y se continúa el proceso… utilizar las imágenes si se precisa y también en los manuales». Y después: «que los códigos así como los registros info del comunicado se puedan copiar con el botón derecho».
+
+- `VentanaMaterialesParaReactivar` (`ventanas_rinfo.py`), con la corrección de Víctor (capturas de las dos pantallas: «hay que rellenar proveedor o registro info obligatoriamente (una de las dos) y luego material y org. compras, ambas también obligatoriamente, repitiendo 10 veces el proceso, una por cada centro… se deben desmarcar las que estén activas y pulsar en Grabar, parte baja derecha»): 1) buscar con la lupa «Borrar registro info de compras» (`assets/guia_borrar_registro_app.png`); 2) primera pantalla: Proveedor o Registro info, Material, Org.compras (IC00) y un Centro, e Intro (`guia_borrar_registro_acceso.png`); 3) «Peticiones de borrado»: desmarcar las marcadas y Grabar (`guia_borrar_registro_peticiones.png`); 4) repetir 2 y 3 por cada centro.
+- Las tres imágenes se dibujan con datos inventados en `compilacion/generar_guia_sap.py` (`borrar_app`, `borrar_acceso`, `borrar_peticiones`), como las de los listados de SAP, y van en `ASSETS_NECESARIOS`. La antigua captura real `marcar_borrado_sap.png` (sin el botón Grabar) se quita.
+- La ventana enseña el **proveedor SAP** (nuevo parámetro `proveedor=(código, nombre)`, desde `GeneradorDesdeExistente`), que es lo que se escribe en la primera pantalla.
+- El código del material, su descripción, el registro info y el proveedor van en campos de solo lectura (`_copiable`): el botón derecho los copia, como en el resto de la Consola.
+- Manual: el apartado del aviso, con los cuatro pasos y las tres imágenes.
+- **Pruebas:** `tests/test_reactivar_guia.py` (imágenes en assets y en el `.exe`, los pasos, las imágenes en la ventana y la copia con el botón derecho). Total: 460.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

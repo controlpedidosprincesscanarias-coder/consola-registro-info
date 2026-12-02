@@ -108,7 +108,7 @@ import tarifa_app  # noqa: E402
 # El inicio de sesión de Catálogo Asignaciones (sin red) se fotografía aparte (c_login); aquí se entra sin él.
 tarifa_app.App._iniciar_sesion_consola = lambda self: (self.deiconify(), self._tras_iniciar_sesion())
 # La versión que se enseña es la del .exe que llevará este manual (en el código fuente, APP_VERSION es la antigua).
-tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.16")
+tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.18")
 _crear_catalogo_demo()
 
 
@@ -353,7 +353,8 @@ def pasos(app):
             {"codigo": "10509002", "desc": "SOBRE BLANCO 110X220 CAJA 500", "fecha": "31/12/2026", "fila_h1": 13}]), lambda v: [(de_clase(v, "Treeview"), 1, "ir"), (boton(v, "MANTENER"), 2, "t"), (boton(v, "DAR BAJA"), 3, "t")]),
         ("c_rinfo_reactivar", lambda: cri.VentanaMaterialesParaReactivar(app, {"10509003": "5300009991"},
                                                                          {"10509003": "GRAPAS 26/6 CAJA 1000"},
-                                                                         {"10509003": ["0110", "0120"]}), lambda v: [(B(v, "10509003"), 1, "r"), (B(v, "Cómo reactivarlos"), 2, "r")]),
+                                                                         {"10509003": ["0110", "0120"]},
+                                                                         proveedor=("1009999", "SUMINISTROS DEMO SL")), lambda v: [(B(v, "📦").master, 1, "r"), (B(v, "Cómo reactivarlos"), 2, "r")]),
         ("c_rinfo_generado", lambda: cri.VentanaConfirmacionGenerado(app, "RINFO SUMINISTROS DEMO SL [11-11-2026].xlsx",
                                                                      win_tarifas + "\\RINFO SUMINISTROS DEMO SL [11-11-2026].xlsx",
                                                                      "SUMINISTROS DEMO SL", "1009999", 92, 3,

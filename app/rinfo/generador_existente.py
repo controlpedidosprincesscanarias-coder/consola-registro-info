@@ -4008,7 +4008,8 @@ class GeneradorDesdeExistente:
                 VentanaMaterialesParaReactivar(
                     parent_root, _materiales_bloqueados,
                     getattr(self, "_materiales_registro_a_renumerar_desc", None),
-                    getattr(self, "_materiales_centros_borrado", None))
+                    getattr(self, "_materiales_centros_borrado", None),
+                    proveedor=(c_sap, n_sap))
 
         _safe_after(self._parent, self._parent.withdraw)
         _safe_after(self._parent, _mostrar, 80)
