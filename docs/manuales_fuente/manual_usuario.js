@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.10";
+const V = process.env.VERSION || "v 10.4.12";
 const L = require("./lib.js");
 const { p, vineta, pasos, h1, h2, imagen, leyenda, recuadro, tabla, flujo, portada, indice, generar } = L;
 const fecha = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
@@ -31,7 +31,7 @@ s.push(...flujo([["Catálogo al día", "Acciones 1, 2 y 5"], ["Tarifa del provee
   ["TARIFA final", "Acción 3"], ["Registro Info", "Crear / Actualizar"], ["Importar en SAP", "en SAP S/4HANA"]]));
 s.push(...tabla(["Acción", "Para qué sirve", "Cuándo usarla"], [
   ["1. Organizar artículos DALI y actualizar Catálogo Asignaciones", "Junta lo exportado de DALI (ARTICULOS.htm, o ARTICULOS1.xls y ARTICULOS2.xls) en ARTICULOS_DALI.xlsx y, al final, lo pasa al catálogo completo y a la web", "Cuando hay artículos nuevos o cambios en DALI"],
-  ["2. Actualizar listado materiales SAP", "Completa los datos SAP del catálogo con Productos.xlsx y Listas de productos.xlsx", "Cuando hay materiales nuevos en SAP"],
+  ["2. Actualizar listado materiales SAP", "Completa los datos SAP del catálogo con Productos.xlsx y Listas de productos.xlsx", "Cuando hay materiales nuevos en SAP (sombreada hasta que descargues los dos listados de nuevo)"],
   ["3. Generar TARIFA final", "Convierte la tarifa del proveedor en la TARIFA final con los códigos SAP", "Con cada tarifa nueva"],
   ["4. Archivos [INCOMPLETOS]", "Abre en Excel una tarifa incompleta para corregirla a mano", "Si una tarifa queda [INCOMPLETO] (sin ninguna, sale sombreada)"],
   ["5. Asignar SAP pendientes", "Lista todos los artículos DALI activos sin código SAP para escribir sus códigos", "Cuando haya artículos sin código SAP"],
@@ -70,7 +70,7 @@ s.push(...leyenda([[1, "**Carpeta del proyecto**: la ruta y el botón 📁 para 
   [3, "**Crear estructura PROYECTO**: crea las carpetas si empiezas de cero (capítulo 4)."],
   [4, "**Estado de TARIFA.xls**: si hay una tarifa de proveedor esperando en TARIFAS. **Buscar** la localiza."],
   [5, "**Progreso** de la acción en curso."],
-  [6, "**Acciones 1 a 7** (capítulos 5, 6 y 7). La **4** sale sombreada mientras no haya tarifas [INCOMPLETO] en TARIFAS."],
+  [6, "**Acciones 1 a 7** (capítulos 5, 6 y 7). La **2** sale sombreada hasta que los dos listados de SAP de RECURSOS sean más recientes que los cargados la última vez, y la **4** mientras no haya tarifas [INCOMPLETO] en TARIFAS."],
   [7, "**Consultar el manual**: escribe tu duda y pulsa Intro (capítulo 9)."],
   [8, "**Consola**: cada paso con su hora. Colores: SISTEMA (dorado), INFO (azul), OK (verde), WARN (amarillo, revisar) y ERROR (rojo). Con el **clic derecho** sobre un código se copia ese código; sobre el texto, la línea."],
   [9, "**guardar log** guarda la consola en un .txt; **limpiar** la vacía."],
@@ -123,6 +123,7 @@ s.push(p("Los artículos nuevos de DALI se añaden. El **código SAP**, el **có
 s.push(...recuadro("nota", "Acciones con números nuevos (versión 10.2.86)", ["Hasta la versión 10.2.62, pasar ARTICULOS_DALI.xlsx al catálogo era un botón aparte (2 · Actualizar listado artículos DALI). Ahora lo hace el final de la Acción 1, para que la web quede al día en un solo paso.",
   "Desde la versión 10.2.86 los botones van del 1 al 6 sin huecos: la antigua 3 es la **2**, la 4 es la **3**, la 6 es la **4**, la 8 es la **5** y la 7 es la **6**. El antiguo botón 5 («Abrir archivo última TARIFA procesada») ya no está."]));
 s.push(h2("Acción 2 — Actualizar listado materiales SAP"));
+s.push(p("El botón **2** sale **sombreado** hasta que en RECURSOS hay un **Productos.xlsx** y un **Listas de productos.xlsx** más recientes que los que se cargaron la última vez (hacen falta **los dos**). Al terminar la acción vuelve a sombrearse hasta la próxima descarga. Si guardas códigos SAP nuevos en la Acción 5 o en «Códigos SAP faltantes», el aviso de los listados te guía para descargarlos y lanzar la acción desde allí."));
 s.push(p("Al pulsar **2 · Actualizar listado materiales SAP**, la consola trae primero lo cambiado en la web y comprueba si los listados de SAP de RECURSOS sirven: si hay artículos con código SAP que esos listados no tienen, o si alguno falta o tiene **más de 7 días**, te lo enseña en esta ventana antes de seguir:"));
 s.push(...imagen("c_antes_accion3", 15, "Antes de la Acción 2: comprobación de los listados de SAP (datos de ejemplo)."));
 s.push(...leyenda([[1, "Cuándo se descargó cada listado. En **naranja**, el que tiene más de 7 días; en **rojo**, el que no está en RECURSOS."],

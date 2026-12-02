@@ -155,6 +155,51 @@ def fechas_listados(carpeta_recursos):
     return fechas
 
 
+# ── (2 dic 2026, petición y decisión de Víctor) La Acción 2 solo con listados nuevos ──────────────────────────────
+# «¿Sería posible que el botón de la Acción 2 esté sombreado y solo se active cuando la app detecte que los archivos
+# de materiales son más actualizados que los actualmente cargados?» Decisión: se activa cuando LOS DOS listados son
+# más recientes que los usados en la última carga. Las fechas de esa carga se guardan en RECURSOS (compartido por
+# todos los PC); son las fechas de modificación que pone la unidad, nunca la hora del PC.
+ARCHIVO_CARGADOS = "consola_listados_cargados.json"
+MARGEN_SEGUNDOS = 1
+
+
+def anotar_cargados(carpeta_recursos, fechas=None):
+    """Apunta las fechas de los listados que se acaban de cargar en el catálogo. Devuelve lo apuntado (o None)."""
+    import json
+    fechas = fechas if fechas is not None else fechas_listados(carpeta_recursos)
+    if any(f is None for f in fechas.values()):
+        return None
+    try:
+        with open(os.path.join(carpeta_recursos, ARCHIVO_CARGADOS), "w", encoding="utf-8") as f:
+            json.dump(fechas, f)
+    except OSError:
+        return None
+    return fechas
+
+
+def leer_cargados(carpeta_recursos):
+    import json
+    try:
+        with open(os.path.join(carpeta_recursos, ARCHIVO_CARGADOS), encoding="utf-8") as f:
+            datos = json.load(f)
+        return {k: float(v) for k, v in datos.items() if v is not None}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def hay_listados_nuevos(carpeta_recursos, fechas=None, cargados=None):
+    """True si los DOS listados están en RECURSOS y son más recientes que los de la última carga (o si aún no se ha
+    apuntado ninguna carga)."""
+    fechas = fechas if fechas is not None else fechas_listados(carpeta_recursos)
+    if not fechas or any(f is None for f in fechas.values()):
+        return False
+    cargados = cargados if cargados is not None else leer_cargados(carpeta_recursos)
+    if not cargados:
+        return True
+    return all(f > cargados.get(n, 0) + MARGEN_SEGUNDOS for n, f in fechas.items())
+
+
 def listados_antiguos(fechas, ahora, dias=DIAS_ANTIGUEDAD):
     """Nombres de los listados con más de `dias` días (los que no están no cuentan aquí: ya faltan)."""
     return [n for n, f in fechas.items() if f is not None and ahora - f > dias * 86400]

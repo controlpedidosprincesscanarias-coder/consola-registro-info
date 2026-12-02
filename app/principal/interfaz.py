@@ -234,10 +234,13 @@ class InterfazApp:
             self._organizar_dali, strip_color="#2E8B57"
         ).pack(fill="x", pady=(0, 2))
 
-        self._boton_accion(
+        # (2 dic 2026, petición de Víctor) Sombreado hasta que los dos listados de SAP sean más recientes que los
+        # cargados (_refrescar_btn_accion2)
+        self._btn_accion2 = self._boton_accion(
             frm_acc, "2", "Actualizar listado materiales SAP", "🔄",
-            self._accion_3_guiada, strip_color="#1A7A9B"   # v10.2.74: antes comprueba los listados de SAP
-        ).pack(fill="x", pady=(0, 2))
+            self._accion_3_guiada, strip_color="#1A7A9B", state="disabled"   # v10.2.74: antes comprueba los listados
+        )
+        self._btn_accion2.pack(fill="x", pady=(0, 2))
 
         self._btn_procesar = self._boton_accion(
             frm_acc, "3", "Generar TARIFA final y Procesar Tarifas Incompletas", "⚙️",
@@ -791,6 +794,7 @@ class InterfazApp:
                 text="Puede abrir tarifa\nexistente o renombrar.", fg=C_WARNING)
         # (v10.2.86) La Acción 4 solo se puede usar si hay tarifas [INCOMPLETO]
         self._refrescar_btn_incompletos()
+        self._refrescar_btn_accion2()
 
     def _habilitar_btn_procesar(self, habilitar):
         cmd = self._procesar if habilitar else None
@@ -816,8 +820,25 @@ class InterfazApp:
             except tk.TclError:
                 pass
 
+    def _refrescar_btn_accion2(self):
+        """(2 dic 2026, petición y decisión de Víctor) La Acción 2 queda sombreada hasta que Productos.xlsx y Listas de
+        productos.xlsx (los dos) sean más recientes que los cargados la última vez (listados_sap.hay_listados_nuevos).
+        Se comprueba con la Acción 4: al cambiar de proyecto, cada 10 s y al terminar una Acción 2."""
+        btn = getattr(self, "_btn_accion2", None)
+        if btn is None:
+            return
+        from app.comun import listados_sap
+        carpeta = self._carpeta_proyecto.get().strip() if hasattr(self, "_carpeta_proyecto") else ""
+        activo = bool(carpeta) and listados_sap.hay_listados_nuevos(os.path.join(carpeta, FOLDER_RECURSOS))
+        if activo != getattr(btn, "_enabled", None):
+            try:
+                self._set_boton_estado(btn, activo, self._accion_3_guiada if activo else None)
+            except tk.TclError:
+                pass
+
     def _vigilar_incompletos(self):
         self._refrescar_btn_incompletos()
+        self._refrescar_btn_accion2()
         try:
             self.after(10000, self._vigilar_incompletos)
         except tk.TclError:
