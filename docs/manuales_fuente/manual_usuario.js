@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.20";
+const V = process.env.VERSION || "v 10.4.22";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -337,6 +337,7 @@ s.push(...leyenda([[1, "Tu consulta. Puedes cambiarla y pulsar **Buscar** otra v
 s.push(h2("Actualizaciones"));
 s.push(...imagen("c_actualizacion", 11, "Aviso de versión nueva (ejemplo)."));
 s.push(...leyenda([[1, "Las **novedades** de la versión nueva."], [2, "**Actualizar ahora**: descarga, comprueba que es la versión oficial (SHA-256), sustituye el programa y se vuelve a abrir solo."], [3, "**Más tarde**: te lo volverá a ofrecer la próxima vez que la abras."]]));
+s.push(p("El aviso sale siempre **por delante de cualquier otra ventana** y no deja usar las demás hasta que eliges. Mientras está abierto, la ventana para elegir la tarifa («TARIFA.xls no encontrada») no sale: aparece al pulsar **Más tarde**."));
 s.push(...recuadro("nota", "Qué pasa con la versión anterior", ["Al abrirse la versión nueva, borra sola la anterior (TARIFA_Finder.anterior.exe) y lo dice en la consola: «Versión anterior borrada». Tu carpeta del proyecto, tu contraseña guardada y tu copia del catálogo de la web no se tocan."]));
 s.push(...recuadro("nota", "Si tienes la consola en una carpeta de red", ["En una carpeta compartida (por ejemplo, en G:) Windows no deja cambiar el programa mientras está abierto. Desde la versión 10.2.56, la consola se cierra, termina de actualizarse sola y **se vuelve a abrir en unos segundos**. Si la actualización desde una versión anterior se quedó a medias («No se pudo renombrar el programa actual… [WinError 32]»): cierra la consola, cambia el nombre de **TARIFA_Finder.exe** a TARIFA_Finder.anterior.exe y el de **TARIFA_Finder.nuevo.exe** a TARIFA_Finder.exe, y ábrela."]));
 

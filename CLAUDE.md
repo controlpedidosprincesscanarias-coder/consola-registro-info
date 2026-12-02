@@ -31,6 +31,8 @@ App de escritorio para Windows (Python + Tkinter) de la Central de Compras: prep
      En una unidad de red (G:) Windows no deja renombrar el `.exe` abierto ([WinError 32], 13 nov 2026): `sustituir_exe` lanza `ExeEnUso` sin tocar nada y `sustituir_al_cerrar` lanza oculto un `.cmd` de `%TEMP%` que espera a que se cierre la Consola, mueve `.nuevo.exe` sobre el `.exe`, lo abre y se borra solo (espera con `ping`, no con `timeout`, que sin consola no espera).
   4. Al arrancar, la versión nueva borra el `.anterior.exe` y lo dice en la consola. Si aún está en uso, lo reintenta cada 10 s, hasta 6 veces.
 
+  5. (v10.4.22, petición de Víctor, 2 dic 2026) El aviso **prevalece**: siempre delante y modal (`VentanaActualizacion`, `al_cerrar`; «Más tarde» devuelve el control a la ventana modal anterior), y mientras hay versión nueva la ventana de elegir tarifa no sale (`_estado_actualizacion`, `_abrir_seleccion_si_procede`, `_tras_aviso_actualizacion`; si ya estaba abierta, se cierra y se aplaza). Pruebas: `tests/test_actualizacion_por_delante.py`.
+
   Un 404 (ninguna Release publicada) no es un error. Desde el código (`python tarifa_app.py`) nunca se actualiza. **El repositorio tiene que seguir siendo público** y no se borran ni se renombran Releases, igual que en el Organizador.
 - **Datos:** carpeta de proyecto en la unidad de red (`TARIFAS/`, `RECURSOS/`), elegida en la app y guardada en `tarifa_config.json`, junto al `.exe` o al script. Ese archivo **no se sube nunca** (está en `.gitignore`).
 - **Catálogo Asignaciones** (repo `dali-sap-articulos-app`): antes de algunas acciones se descarga su catálogo a través del Worker `DALI_APP_API_BASE` (`app/principal/catalogo_dali.py`), con el usuario y la contraseña de cada persona.
@@ -159,7 +161,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 ```bash
 python -m unittest discover -s tests -v
 ```
-- 468 pruebas (desde la raíz). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
+- 473 pruebas (desde la raíz). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
 - Dependencias para probar: `pandas openpyxl xlrd pillow psutil`. Para compilar, además `pyinstaller pywin32`.
 - Código muerto: `vulture tarifa_app.py app --min-confidence 60`, comprobando cada resultado con `grep` (también en cadenas) antes de quitar nada.
 - `tests/test_crear_registro_info.py` prueba el código real a través de `sap_helpers.py` y de `crear_registro_info`; no se deben reimplementar funciones dentro de la prueba.

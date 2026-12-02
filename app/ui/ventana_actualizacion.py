@@ -47,9 +47,10 @@ class VentanaActualizacion(tk.Toplevel):
     """Avisa de la versión nueva. «Actualizar ahora» descarga, comprueba, sustituye el .exe, abre la
     versión nueva y cierra esta. `log(mensaje, nivel)` escribe en la consola de la app."""
 
-    def __init__(self, app, info, version_local, log):
+    def __init__(self, app, info, version_local, log, al_cerrar=None):
         super().__init__(app)
         self._app, self._info, self._log = app, info, log
+        self._al_cerrar = al_cerrar          # (2 dic 2026) p. ej., abrir la ventana de tarifas que se aplazó
         self.title("Nueva versión disponible")
         self.configure(bg=C_BG)
         self.resizable(False, False)
@@ -79,13 +80,14 @@ class VentanaActualizacion(tk.Toplevel):
                                  bg=C_SUCCESS, fg="white", font=FONT_BOLD, relief="flat", padx=14, pady=6,
                                  cursor="hand2")
         self._btn_ok.pack(side="right")
-        self._btn_no = tk.Button(botones, text="Más tarde", command=self.destroy, font=FONT_LABEL,
+        self._btn_no = tk.Button(botones, text="Más tarde", command=self._cerrar, font=FONT_LABEL,
                                  relief="flat", padx=14, pady=6, cursor="hand2")
         self._btn_no.pack(side="right", padx=(0, 8))
         if not act.puede_actualizarse():
             self._btn_ok.configure(state="disabled")
             self._estado.configure(text="Esta copia no se puede actualizar sola (no es el .exe o no se puede "
                                         "escribir en su carpeta). Descárgala de la página de Releases.")
+        self.protocol("WM_DELETE_WINDOW", self._cerrar)
         if app.winfo_viewable():
             self.transient(app)
             centrar_sobre_padre(self, app)
@@ -95,9 +97,43 @@ class VentanaActualizacion(tk.Toplevel):
             self.update_idletasks()
             w, h = self.winfo_reqwidth(), self.winfo_reqheight()
             self.geometry(f"+{(self.winfo_screenwidth() - w) // 2}+{max(40, (self.winfo_screenheight() - h) // 4)}")
-            self.lift()
-            self.attributes("-topmost", True)
-            self.after(500, lambda: self.winfo_exists() and self.attributes("-topmost", False))
+        # (2 dic 2026, petición de Víctor) Prevalece sobre cualquier otra ventana: siempre delante y modal, para que
+        # se pueda actualizar sin que otra ventana (la de elegir tarifa, el inicio de sesión…) se lo impida. Al
+        # cerrarla con «Más tarde», la ventana que era modal vuelve a serlo.
+        self.lift()
+        self._delante()
+        self.bind("<Map>", lambda _e: self._delante(), add="+")
+        self.after(300, self._delante)            # algunos gestores de ventanas lo pierden si se pone antes de verse
+        self._grab_anterior = None
+        try:
+            self._grab_anterior = self.grab_current()
+            self.grab_set()
+        except tk.TclError:
+            pass
+        self.focus_force()
+
+    def _delante(self):
+        try:
+            if self.winfo_exists() and str(self._btn_no.cget("text")) != "Cerrar":
+                self.attributes("-topmost", True)
+                self.lift()
+        except tk.TclError:
+            pass
+
+    def _cerrar(self):
+        anterior, al_cerrar = self._grab_anterior, self._al_cerrar
+        try:
+            self.grab_release()
+        except tk.TclError:
+            pass
+        self.destroy()
+        try:
+            if anterior is not None and anterior is not self and anterior.winfo_exists():
+                anterior.grab_set()
+        except tk.TclError:
+            pass
+        if al_cerrar:
+            al_cerrar()
 
     def _poner_estado(self, texto):
         if self.winfo_exists():
@@ -128,6 +164,10 @@ class VentanaActualizacion(tk.Toplevel):
         self._log(f"Actualización no completada: {mensaje}", "ERROR")
         self._poner_estado(f"⚠  {mensaje}")
         self._btn_no.configure(state="normal", text="Cerrar")
+        try:
+            self.attributes("-topmost", False)   # para poder leer el error y seguir trabajando
+        except tk.TclError:
+            pass
 
     def _instalar(self, nuevo, ruta_exe):
         self._poner_estado("\U0001f512  Integridad verificada (SHA-256). Instalando y reiniciando...")
