@@ -354,7 +354,7 @@ def pasos(app):
         ("c_rinfo_reactivar", lambda: cri.VentanaMaterialesParaReactivar(app, {"10509003": "5300009991"},
                                                                          {"10509003": "GRAPAS 26/6 CAJA 1000"},
                                                                          {"10509003": ["0110", "0120"]},
-                                                                         proveedor=("1009999", "SUMINISTROS DEMO SL")), lambda v: [(B(v, "10509003").master, 1, "r"), (B(v, "Cómo reactivarlos"), 2, "r")]),
+                                                                         proveedor=("1009999", "SUMINISTROS DEMO SL")), lambda v: [(B(v, "📦").master, 1, "r"), (B(v, "Cómo reactivarlos"), 2, "r")]),
         ("c_rinfo_generado", lambda: cri.VentanaConfirmacionGenerado(app, "RINFO SUMINISTROS DEMO SL [11-11-2026].xlsx",
                                                                      win_tarifas + "\\RINFO SUMINISTROS DEMO SL [11-11-2026].xlsx",
                                                                      "SUMINISTROS DEMO SL", "1009999", 92, 3,
