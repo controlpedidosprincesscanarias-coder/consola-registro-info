@@ -689,3 +689,44 @@ class ProveedorPorCodigo(unittest.TestCase):
             v.destroy()
         finally:
             root.destroy()
+
+
+@unittest.skipUnless(HAY_TK, "app.rinfo necesita tkinter")
+class DesdeCeroProveedorElegido(unittest.TestCase):
+    """(2 dic 2026, caso real con la v10.4.14) Se eligió otro proveedor SAP y el RINFO salió con el nombre del
+    propuesto: el archivo tiene que llevar el nombre del elegido, y el precio del catálogo no se toca si no es el
+    proveedor asignado en DALI."""
+
+    def _generar(self, proveedor_sap):
+        from unittest import mock
+        from app.principal.accion_rinfo_expres import AccionRinfoExpres
+        app = object.__new__(AccionRinfoExpres)
+        app._rx_carpeta = tempfile.mkdtemp()
+        app.consola = mock.Mock()
+        app.log_consola = lambda m, n="INFO": None
+        llamadas = {}
+        app._rx_precio_al_catalogo = lambda pet, **kw: llamadas.setdefault("catalogo", kw)
+        datos = {"detalle": {"10104161": {"texto": "MANDARINAS KILO", "um": "KG", "dali": "10002", "cod_prov": ""}},
+                 "nombre": "FRAN Y CHEMI, SL", "proveedor": "1001411", "proveedor_dali": "FRAN Y CHEMI SL"}
+        pet = {"modo": "cero", "datos": datos, "proveedor_sap": proveedor_sap, "telefono": "", "tipo": "nuevo",
+               "materiales": {"10104161": {"inicio": D(2026, 12, 1), "fin": D(2026, 12, 31),
+                                           "precios": {"0110": 1.5}, "precio": 1.5}}}
+        with mock.patch("tkinter.Toplevel"), mock.patch("app.rinfo.creador_rinfo.CreadorRINFO") as creador:
+            app._rx_generar_desde_cero(pet)
+        args, kw = creador.call_args
+        kw["al_terminar"]("ruta")
+        shutil.rmtree(app._rx_carpeta, ignore_errors=True)
+        return args, llamadas["catalogo"]
+
+    def test_otro_proveedor_da_nombre_al_archivo_y_no_toca_el_catalogo(self):
+        args, cat = self._generar(("AMD MAYORISTAS EN FRUTAS Y VERDURAS", "1003740"))
+        self.assertIn("AMD MAYORISTAS EN FRUTAS Y VERDURAS", args[2])          # nombre de la TARIFA mínima
+        self.assertNotIn("FRAN Y CHEMI", args[2])
+        self.assertEqual((args[3], args[4]), ("AMD MAYORISTAS EN FRUTAS Y VERDURAS", "1003740"))
+        self.assertIsNone(cat["proveedor_dali"])
+        self.assertEqual(cat["nombre_sap"], "AMD MAYORISTAS EN FRUTAS Y VERDURAS")
+
+    def test_el_propuesto_sigue_igual(self):
+        args, cat = self._generar(("FRAN Y CHEMI, SL", "1001411"))
+        self.assertIn("FRAN Y CHEMI", args[2])
+        self.assertEqual(cat["proveedor_dali"], "FRAN Y CHEMI SL")

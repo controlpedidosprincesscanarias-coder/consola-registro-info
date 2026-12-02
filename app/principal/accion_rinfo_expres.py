@@ -211,7 +211,14 @@ class AccionRinfoExpres:
         if peticion.get("proveedor_sap"):          # el elegido en la ventana
             datos = dict(datos)
             datos["nombre"], datos["proveedor"] = peticion["proveedor_sap"]
-        nombre_prov = datos.get("proveedor_dali") or datos.get("nombre")
+        # (2 dic 2026, caso real: se eligió otro proveedor y el archivo salió con el nombre del propuesto) El nombre
+        # del archivo y de la TARIFA mínima, el del proveedor SAP elegido en la ventana.
+        nombre_prov = datos.get("nombre") or datos.get("proveedor_dali")
+        # El precio del catálogo es el del proveedor asignado en DALI: solo se cambia si el elegido es ese mismo
+        from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
+        dali = datos.get("proveedor_dali") or ""
+        mismo_que_catalogo = bool(dali) and _similitud(str(nombre_prov or "").strip().upper(),
+                                                       dali.strip().upper()) >= UMBRAL_SIMILITUD
         limpio = RX.nombre_archivo("", nombre_prov, _dt.date.today(), existe=lambda _r: False)[len("RINFO "):]
         ruta_mini = os.path.join(tempfile.mkdtemp(prefix="rinfo_expres_"), limpio)
         RX.escribir_mini_tarifa(ruta_mini, nombre_prov, filas, ini, fin)
@@ -229,7 +236,8 @@ class AccionRinfoExpres:
                      fecha_inicio=ini.strftime("%d.%m.%Y"), fecha_fin=fin.strftime("%d.%m.%Y"),
                      centros_activos=[(c, nombres.get(c, c)) for c in centros],
                      al_terminar=lambda _ruta: self._rx_precio_al_catalogo(
-                         peticion, proveedor_dali=datos.get("proveedor_dali"), nombre_sap=datos.get("nombre")))
+                         peticion, proveedor_dali=dali if mismo_que_catalogo else None,
+                         nombre_sap=datos.get("nombre")))
 
     # ── Precio al catálogo y a Catálogo Asignaciones (2 dic 2026, petición y decisión de Víctor) ───────────────
     def _rx_precio_al_catalogo(self, peticion, nombre_sap=None, proveedor_dali=None):
