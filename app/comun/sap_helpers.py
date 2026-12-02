@@ -33,6 +33,21 @@ def normalizar_codigo_sap(valor):
     return str(valor).strip()
 
 
+def codigo_como_texto(valor):
+    """(2 dic 2026, caso real UNILEVER) El código del proveedor como texto, con todas sus cifras: los EAN de 13
+    cifras que llegan como número del .xls (8710522737132.0) se escribían como número y Excel los enseñaba como
+    «8,71052E+12». None y "" se quedan como están; un texto, sin espacios a los lados."""
+    if valor is None or valor == "":
+        return valor
+    if isinstance(valor, bool):
+        return str(valor)
+    if isinstance(valor, float) and valor == int(valor):
+        return str(int(valor))
+    if isinstance(valor, int):
+        return str(valor)
+    return str(valor).strip()
+
+
 def ultima_fila_con_datos(ws, columna=5, fila_inicio=2):
     """
     Devuelve el número de la última fila con un valor no vacío en

@@ -31,7 +31,7 @@ from app.comun.credenciales import (
 from app.comun.sap_helpers import (
     CATALOGO_COLUMNAS, CATALOGO_CLAVES_SAP,
     CATALOGO_FILA_CABECERA, CATALOGO_PRIMERA_FILA_DATOS,
-    mapa_columnas_catalogo, es_precio_valido,
+    mapa_columnas_catalogo, es_precio_valido, codigo_como_texto,
 )
 
 # URL del worker de Cloudflare que hace de proxy inverso hacia el backend
@@ -806,7 +806,7 @@ class CatalogoDali:
                         or renombres_proveedor.es_renombre(_renombres, prov_asig_prev, prov_asig_nuevo)):
                     # Proveedor Asignado sin cambios -> conservar Código
                     # Proveedor y Precio € (ambos dependen del proveedor)
-                    cod_prov = cod_prov_prev
+                    cod_prov = codigo_como_texto(cod_prov_prev)   # (2 dic 2026) los EAN, como texto
                     precio = precio_prev
                     if cod_prov not in (None, ""):
                         _con_proveedor_conservado += 1
@@ -838,6 +838,8 @@ class CatalogoDali:
             for i, _k in enumerate(_claves_col, start=1):
                 c = ws_out.cell(row=_fila, column=i, value=valores.get(_k))
                 c._style = copy(_estilo_datos)
+                if _k == "cod_prov" and valores.get(_k) not in (None, ""):
+                    c.number_format = "@"                    # (2 dic 2026) sin «8,71052E+12»
             _fila += 1
 
         for i, (_k, _h, ancho) in enumerate(CATALOGO_COLUMNAS, start=1):
@@ -1032,7 +1034,7 @@ class CatalogoDali:
                 except (ValueError, TypeError):
                     continue
                 v_prov = row[2] if len(row) > 2 else None   # col C
-                _cod_prov_tarifa[clave] = v_prov
+                _cod_prov_tarifa[clave] = codigo_como_texto(v_prov)   # (2 dic 2026) sin «E+12»
                 _precio_tarifa[clave] = row[5] if len(row) > 5 else None   # col F: PRECIO
                 _fila_tarifa_por_clave[clave] = _fila_actual_tar
             wb_tar.close()
@@ -1177,7 +1179,9 @@ class CatalogoDali:
                 for _k, _v in valores.items():
                     _col = _mapa.get(_k)
                     if _col:
-                        ws_cat.cell(row=fila, column=_col, value=_v)
+                        _c = ws_cat.cell(row=fila, column=_col, value=_v)
+                        if _k == "cod_prov" and _v not in (None, ""):
+                            _c.number_format = "@"          # (2 dic 2026) EAN completos, sin «E+12»
 
             wb_cat.save(ruta_catalogo)
             wb_cat.close()
@@ -1217,7 +1221,8 @@ class CatalogoDali:
                     for _clave_c, _cod_c in _completados_desde_catalogo:
                         _fila_c = _fila_tarifa_por_clave.get(_clave_c)
                         if _fila_c is not None:
-                            ws_tar2.cell(row=_fila_c, column=3, value=_cod_c)
+                            _celda_c = ws_tar2.cell(row=_fila_c, column=3, value=codigo_como_texto(_cod_c))
+                            _celda_c.number_format = "@"
                     wb_tar2.save(ruta_tarifa)
                     wb_tar2.close()
                     self.log_consola(
