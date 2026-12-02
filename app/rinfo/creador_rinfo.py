@@ -66,8 +66,11 @@ class CreadorRINFO:
                  nombre_sap: str, codigo_sap: str, carpeta_tarifas: str,
                  app_root=None, telefono_proveedor: str = None,
                  fecha_inicio: str = "01.01.2025", fecha_fin: str = "31.12.2030",
-                 centros_activos: list = None):
+                 centros_activos: list = None, al_terminar=None):
         self._parent              = parent_ventana
+        # (2 dic 2026) Se llama con la ruta del RINFO cuando se ha guardado bien (RINFO exprés desde cero: el precio
+        # al catálogo solo si el RINFO llega a crearse).
+        self._al_terminar         = al_terminar
         self._ruta_tarifa         = ruta_tarifa
         self._nombre_archivo      = nombre_archivo
         self._nombre_sap          = nombre_sap
@@ -278,6 +281,11 @@ class CreadorRINFO:
              f"RINFO guardado correctamente: {nombre_nuevo} "
              f"({articulos_copiados} artículo(s) copiado(s))", "OK")
         self._barra("completado", f"RINFO creado: {articulos_copiados} artículo(s)")
+        if self._al_terminar:
+            try:
+                self._al_terminar(ruta_nuevo)
+            except Exception as e:  # noqa: BLE001 — el RINFO ya está guardado: solo se avisa
+                _log(self._parent, f"⚠ Después de guardar el RINFO: {e}", "WARN")
 
         # ── 9. Confirmación final ─────────────────────────────────────────────
         hojas_creadas = list(HOJAS_PURCHASING)

@@ -596,7 +596,8 @@ class VentanaRinfoExpres(tk.Toplevel):
             for c, p in precios.items():
                 todos[(mat, c)] = p
             if precios:
-                materiales[mat] = {"inicio": ini, "fin": fin, "precios": precios}
+                materiales[mat] = {"inicio": ini, "fin": fin, "precios": precios,
+                                   "precio": RX.leer_precio(self._precio[mat].get())}
         errores, avisos = RX.validar(ini, fin, todos, self._hoy)
         prov = None
         if (self._datos or {}).get("modo") == "cero":
@@ -610,7 +611,8 @@ class VentanaRinfoExpres(tk.Toplevel):
             if RX.es_cambio_grande(ref, RX.leer_precio(self._precio[mat].get())):
                 avisos.append(f"{mat}: el precio cambia más de un 30 % sobre el actual. Revisa que esté bien escrito.")
         return {"modo": self._datos.get("modo", "existente"), "materiales": materiales,
-                "telefono": self._var_tel.get().strip(), "datos": self._datos, "proveedor_sap": prov}, errores, avisos
+                "telefono": self._var_tel.get().strip(), "datos": self._datos, "proveedor_sap": prov,
+                "tipo": self._modo.get()}, errores, avisos
 
     def _actualizar_resumen(self):
         pet, errores, avisos = self.peticion()

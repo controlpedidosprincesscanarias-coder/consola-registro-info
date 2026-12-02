@@ -555,3 +555,54 @@ def ultima_tarifa_de(carpeta_tarifas, nombre_proveedor):
         if " ".join(str(c2 or "").upper().split()) == nombre:
             candidatos.append((e.stat().st_mtime, e.path))
     return max(candidatos)[1] if candidatos else None
+
+
+# ── Precio al catálogo (2 dic 2026, petición y decisión de Víctor) ─────────────────────────────────────────
+# «Corregir un precio» y «Precio nuevo desde» cambian también el precio del catálogo y de Catálogo Asignaciones;
+# la «Oferta puntual» no, porque es temporal y al acabar vuelve el precio anterior.
+TIPOS_PRECIO_CATALOGO = ("corregir", "nuevo")
+
+
+def precio_general(cfg):
+    """El precio «para todos los hoteles» del material: el escrito en la ventana o, si no viene, el más repetido."""
+    p = _num(cfg.get("precio"))
+    if p and p > 0:
+        return p
+    valores = [v for v in (cfg.get("precios") or {}).values() if v and v > 0]
+    if not valores:
+        return None
+    return max(set(valores), key=lambda v: (valores.count(v), -valores.index(v)))
+
+
+def precios_para_catalogo(filas_catalogo, materiales, tipo, mismo_proveedor):
+    """Qué precios del catálogo cambia un RINFO exprés: ({dali: {"precio", "antes", "sap"}}, [(sap, dali, motivo)]).
+
+    Solo con `tipo` en TIPOS_PRECIO_CATALOGO. Cada artículo DALI con ese código SAP cuyo Proveedor Asignado sea el
+    del exprés (`mismo_proveedor(nombre_dali)`): el catálogo guarda el precio del proveedor asignado, como hace la
+    tarifa (Acción 3). Si ya tiene ese precio, no se toca. `filas_catalogo`: catalogo_local.leer_catalogo."""
+    if tipo not in TIPOS_PRECIO_CATALOGO:
+        return {}, []
+    por_sap = {}
+    for _clave, d in filas_catalogo or ():
+        sap = _txt(d.get("cod_sap"))
+        if sap:
+            por_sap.setdefault(sap, []).append(d)
+    cambios, omitidos = OrderedDict(), []
+    for mat, cfg in materiales.items():
+        precio = precio_general(cfg)
+        if not precio:
+            continue
+        articulos = por_sap.get(_txt(mat), [])
+        if not articulos:
+            omitidos.append((mat, None, "no está en el catálogo"))
+            continue
+        for d in articulos:
+            dali, prov = _txt(d.get("clave")), _txt(d.get("proveedor"))
+            if not mismo_proveedor(prov):
+                omitidos.append((mat, dali, f"tiene asignado otro proveedor ({prov or 'ninguno'})"))
+                continue
+            antes = _num(d.get("precio"))
+            if antes is not None and abs(antes - precio) < 0.00005:
+                continue
+            cambios[dali] = {"precio": round(precio, 4), "antes": antes, "sap": _txt(mat)}
+    return cambios, omitidos

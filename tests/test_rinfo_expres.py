@@ -373,6 +373,86 @@ class Accion7(unittest.TestCase):
         self.assertIn("catálogo", r["motivo_sin_cero"])
 
 
+
+class PrecioAlCatalogo(unittest.TestCase):
+    """(2 dic 2026, decisión de Víctor) «Corregir» y «Precio nuevo» pasan el precio al catálogo y a la web; la oferta
+    no."""
+
+    FILAS = [(10001, {"clave": 10001, "cod_sap": 10101985, "proveedor": "SUMINISTROS DEMO SL", "precio": 2.35}),
+             (10002, {"clave": 10002, "cod_sap": 10101985, "proveedor": "OTRO PROVEEDOR SA", "precio": 2.10}),
+             (10003, {"clave": 10003, "cod_sap": 10100358, "proveedor": "SUMINISTROS DEMO SL", "precio": 1.95})]
+
+    @staticmethod
+    def _mismo(prov):
+        return prov == "SUMINISTROS DEMO SL"
+
+    def test_oferta_no_cambia_nada(self):
+        mats = {"10101985": {"precio": 1.99, "precios": {"0110": 1.99}}}
+        self.assertEqual(RX.precios_para_catalogo(self.FILAS, mats, "oferta", self._mismo), ({}, []))
+
+    def test_corregir_solo_el_del_proveedor_y_si_cambia(self):
+        mats = {"10101985": {"precio": 2.4, "precios": {"0110": 2.4, "0120": 2.6}},
+                "10100358": {"precio": 1.95, "precios": {"0110": 1.95}},        # ya tiene ese precio
+                "10999999": {"precio": 3.0, "precios": {"0110": 3.0}}}
+        cambios, omitidos = RX.precios_para_catalogo(self.FILAS, mats, "corregir", self._mismo)
+        self.assertEqual(dict(cambios), {"10001": {"precio": 2.4, "antes": 2.35, "sap": "10101985"}})
+        self.assertIn(("10101985", "10002", "tiene asignado otro proveedor (OTRO PROVEEDOR SA)"), omitidos)
+        self.assertIn(("10999999", None, "no está en el catálogo"), omitidos)
+
+    def test_precio_general(self):
+        self.assertEqual(RX.precio_general({"precio": 2.0, "precios": {"a": 3.0}}), 2.0)
+        self.assertEqual(RX.precio_general({"precios": {"a": 3.0, "b": 2.0, "c": 3.0}}), 3.0)
+        self.assertIsNone(RX.precio_general({"precios": {}}))
+
+    def _app(self, d, publicados):
+        import threading
+        from app.principal.accion_rinfo_expres import AccionRinfoExpres
+        app = object.__new__(AccionRinfoExpres)
+        app._rx_carpeta = d
+        app._catalogo_lock = threading.Lock()
+        app.mensajes = []
+        app.log_consola = lambda m, n="INFO": app.mensajes.append((n, m))
+        app._publicar_catalogo_web = lambda motivo, archivo=None: publicados.append(motivo)
+        return app
+
+    def test_de_punta_a_punta_escribe_y_envia(self):
+        from app.comun import catalogo_local
+        from tests.test_catalogo_local import crear_catalogo
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "RECURSOS", "catalogo-dali-completo.xlsx")
+            crear_catalogo(ruta, [f for _c, f in self.FILAS])
+            publicados = []
+            app = self._app(d, publicados)
+            pet = {"tipo": "nuevo", "materiales": {"10101985": {"precio": 2.5, "precios": {"0110": 2.5}}}}
+            app._rx_precio_al_catalogo(pet, nombre_sap="SUMINISTROS DEMO, S.L.")
+            precios = {c: f["precio"] for c, f in catalogo_local.leer_catalogo(ruta)}
+            self.assertEqual(precios, {10001: 2.5, 10002: 2.10, 10003: 1.95})
+            self.assertEqual(publicados, ["RINFO exprés (Acción 7)"])
+            # una oferta no toca el catálogo ni envía nada
+            app._rx_precio_al_catalogo({"tipo": "oferta", "materiales": pet["materiales"]}, nombre_sap="X")
+            self.assertEqual(publicados, ["RINFO exprés (Acción 7)"])
+
+    def test_desde_cero_usa_el_proveedor_del_catalogo(self):
+        from app.comun import catalogo_local
+        from tests.test_catalogo_local import crear_catalogo
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "RECURSOS", "catalogo-dali-completo.xlsx")
+            crear_catalogo(ruta, [f for _c, f in self.FILAS])
+            publicados = []
+            app = self._app(d, publicados)
+            pet = {"tipo": "corregir", "materiales": {"10100358": {"precio": 2.0, "precios": {"0110": 2.0}}}}
+            app._rx_precio_al_catalogo(pet, proveedor_dali="SUMINISTROS DEMO SL", nombre_sap="NOMBRE SAP DISTINTO")
+            precios = {c: f["precio"] for c, f in catalogo_local.leer_catalogo(ruta)}
+        self.assertEqual(precios[10003], 2.0)
+        self.assertEqual(publicados, ["RINFO exprés (Acción 7)"])
+
+    def test_la_ventana_pasa_el_tipo_y_el_precio(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app/ui/ventana_rinfo_expres.py"), encoding="utf-8") as f:
+            texto = f.read()
+        self.assertIn('"tipo": self._modo.get()', texto)
+        self.assertIn('"precio": RX.leer_precio(self._precio[mat].get())', texto)
+
+
 def _hay_pantalla():
     try:
         import tkinter as tk
