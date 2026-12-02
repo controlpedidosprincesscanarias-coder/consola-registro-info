@@ -1851,6 +1851,19 @@ Víctor, con una captura de la v10.4.10 (código 10104161 sin Purchasing, «Crea
 
 ---
 
+## 106. Acción 2 sombreada hasta que los dos listados de SAP sean nuevos (2 dic 2026, próxima compilación: v10.4.12) — PR en GitHub
+
+Víctor: «¿sería posible que los botones de la acción 2 estén sombreados y solo se activen cuando la app detecte que los archivos de materiales son nuevos?», «más actualizados que los actualmente cargados». Decisiones: hacen falta **los dos** (Productos.xlsx y Listas de productos.xlsx) y **solo** cuentan los archivos nuevos (no se activa por códigos SAP pendientes).
+
+- `listados_sap.anotar_cargados` guarda en `RECURSOS/consola_listados_cargados.json` la fecha de modificación de los dos listados al terminar bien la Acción 2 (`_cruzar_y_escribir_listado_sap`, tras regenerar el catálogo; también cuando la lanza la guía de los listados o el cruce de la Acción 5). Va en RECURSOS, no en el PC, para que todos los compañeros vean lo mismo; las fechas las pone la misma unidad, nunca la hora del PC.
+- `listados_sap.hay_listados_nuevos`: apagado si falta alguno; encendido si nunca se cargaron (o el registro está roto); si no, los dos más recientes que lo cargado (1 s de margen).
+- Botón 2 sombreado al abrir; `interfaz._refrescar_btn_accion2` lo comprueba al cambiar de proyecto y cada 10 s (`_vigilar_incompletos`). La guía de los listados (Acciones 4 y 5) sigue lanzando la Acción 2 directamente.
+- Manual: capítulo de la Acción 2, tabla de acciones y leyenda.
+- **Pruebas:** `tests/test_accion2_listados_nuevos.py` (sin listados, primera vez, los dos o solo uno nuevos, uno más antiguo, registro roto, botón sombreado y que se anota al cargar). Total: 440.
+- **No probado:** en Windows, con la carpeta en G: (fechas del servidor).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
