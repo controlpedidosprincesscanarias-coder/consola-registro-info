@@ -13,7 +13,7 @@ import unittest
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
 
-IMAGENES = ("guia_borrar_registro_app.png", "guia_borrar_registro_acceso.png", "marcar_borrado_sap.png")
+IMAGENES = ("guia_borrar_registro_app.png", "guia_borrar_registro_acceso.png", "guia_borrar_registro_peticiones.png")
 
 
 def _hay_pantalla():
@@ -58,8 +58,13 @@ class Ventana(unittest.TestCase):
                     textos.append(str(w.cget("text")))
             todo = "\n".join(textos)
             self.assertIn("Borrar registro info de compras", todo)
-            self.assertIn("Proveedor y el Material", todo)
+            # (2 dic 2026, corrección de Víctor) proveedor o registro info, material y org. compras obligatorios,
+            # un centro cada vez, Grabar y repetir por centro
+            self.assertIn("Proveedor o Registro info", todo)
+            self.assertIn("Material y Org.compras", todo)
             self.assertIn("pulsa Intro", todo)
+            self.assertIn("«Grabar»", todo)
+            self.assertIn("cada centro", todo)
             try:
                 from PIL import ImageTk  # noqa: F401
                 self.assertEqual(len(v._imgs_pasos), 3)          # una imagen en cada uno de los tres primeros pasos

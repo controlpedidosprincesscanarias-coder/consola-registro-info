@@ -6,7 +6,7 @@ const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
 // (assets/, compilacion/generar_guia_sap.py): se copian junto a las capturas.
-for (const n of ["guia_borrar_registro_app", "guia_borrar_registro_acceso", "marcar_borrado_sap"]) {
+for (const n of ["guia_borrar_registro_app", "guia_borrar_registro_acceso", "guia_borrar_registro_peticiones"]) {
   fs.copyFileSync(path.join(__dirname, "..", "..", "assets", n + ".png"),
                   path.join(process.env.CAPTURAS || path.join(__dirname, "cap"), n + ".png"));
 }
@@ -244,11 +244,11 @@ s.push(...leyenda([[1, "Material, Registro Info y centros afectados (con el **cl
 s.push(p("**Cómo reactivarlos en SAP**, paso a paso:"));
 s.push(p("**1.** En SAP, busca con la lupa de la página de inicio la aplicación **«Borrar registro info de compras»** y ábrela:"));
 s.push(...imagen("guia_borrar_registro_app", 9, "La aplicación «Borrar registro info de compras»."));
-s.push(p("**2.** En la primera pantalla, «Marcar reg.info de compra para borrar: Acceso», escribe solo el **Proveedor** y el **Material** (los de la ventana) y pulsa **Intro**:"));
-s.push(...imagen("guia_borrar_registro_acceso", 14, "Primera pantalla: proveedor y material, e Intro (datos de ejemplo)."));
-s.push(p("**3.** Se abre la pantalla del registro info. Desmarca las dos casillas de «Peticiones de borrado» («Regtro-Info completo» e «Ind.borr.dat.org.co.») y guarda:"));
-s.push(...imagen("marcar_borrado_sap", 14, "Segunda pantalla: las casillas de borrado."));
-s.push(p("**4.** Comprueba en «Gestión de registros info de compras» que el material ya aparece en todos sus centros. Si sigue faltando en alguno, repite el paso 2 escribiendo también ese **Centro**."));
+s.push(p("**2.** En la primera pantalla, «Marcar reg.info de compra para borrar: Acceso», rellena el **Proveedor** o el **Registro info** (uno de los dos es obligatorio), el **Material** y la **Org.compras** (IC00), los dos obligatorios, y el **Centro** (uno de los de la ventana). Pulsa **Intro**:"));
+s.push(...imagen("guia_borrar_registro_acceso", 14, "Primera pantalla: proveedor, material, org. compras y centro, e Intro (datos de ejemplo)."));
+s.push(p("**3.** Sale la pantalla con las **Peticiones de borrado** de ese material en ese centro. Desmarca las que estén marcadas («Regtro-Info completo» e «Ind.borr.dat.org.co.») y pulsa **Grabar**, abajo a la derecha:"));
+s.push(...imagen("guia_borrar_registro_peticiones", 14, "Segunda pantalla: desmarcar y Grabar (datos de ejemplo)."));
+s.push(p("**4.** Repite los pasos 2 y 3 con **cada centro** de la ventana (hasta 10 veces, uno por centro)."));
 s.push(p("Antes de terminar, si algún material va a quedar **sin unidad de medida** en el catálogo, la consola avisa: «⚠ N material(es) sin unidad de medida… SAP rechazará su registro info», con sus códigos, y lo repite en el **RESUMEN VALIDACIÓN SAP** como «SIN UNIDAD DE MEDIDA». Suele ser un código SAP recién asignado cuyo material aún no está en Productos.xlsx: descarga de nuevo los dos listados de SAP a RECURSOS, pasa la Acción 2 y genera el RINFO otra vez."));
 s.push(p("Si un periodo de precios que ya está en SAP **empieza dentro del periodo nuevo y termina después**, el periodo nuevo queda entero y el antiguo pasa a empezar al día siguiente de que termine el nuevo. En la consola sale una línea por material: «periodo posterior solapado — inicio retrasado»."));
 s.push(p("Los casos que no piden hacer nada salen en **una sola línea normal** (no amarilla), con la lista de materiales: los que se quedan **sin cambios** porque su periodo ya lo cubre una tarifa posterior con el mismo precio, y los que tienen un periodo **igual o dentro del nuevo**, que se sustituye por el nuevo. En **amarillo** queda solo lo que conviene revisar."));

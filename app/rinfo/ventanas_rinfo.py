@@ -421,10 +421,11 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
     funcionó fue la transacción SAP "Marcar reg.info de compra para
     borrar", desmarcando sus dos casillas de borrado -- esta ventana
     explica paso a paso cómo llegar (aplicación «Borrar registro info de
-    compras», primera pantalla con proveedor y material + Intro, y la
-    pantalla de las casillas), con una imagen en cada paso (2 dic 2026,
-    petición de Víctor), junto con la lista de materiales/registros
-    concretos que hay que reactivar así.
+    compras»; primera pantalla con proveedor o registro info, material,
+    org. compras y centro + Intro; desmarcar las peticiones de borrado y
+    Grabar; repetir por cada centro), con una imagen en cada paso (2 dic
+    2026, petición y corrección de Víctor), junto con la lista de
+    materiales/registros concretos que hay que reactivar así.
     """
 
     def __init__(self, parent, materiales: dict, descripciones: dict = None,
@@ -545,13 +546,15 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
         pasos = (
             ("1.  En SAP, busca con la lupa de la página de inicio la aplicación «Borrar registro info de compras» "
              "y ábrela.", "guia_borrar_registro_app.png", 420),
-            ("2.  En la primera pantalla («Marcar reg.info de compra para borrar: Acceso») escribe solo el "
-             "Proveedor y el Material (los de la lista de arriba) y pulsa Intro.",
-             "guia_borrar_registro_acceso.png", 640),
-            ("3.  Se abre la pantalla del registro info (esta de abajo). Desmarca las dos casillas de «Peticiones de "
-             "borrado»: «Regtro-Info completo» e «Ind.borr.dat.org.co.», y guarda.", "marcar_borrado_sap.png", 760),
-            ("4.  Comprueba en «Gestión de registros info de compras» que el material ya aparece en todos sus "
-             "centros. Si sigue faltando en alguno, repite el paso 2 escribiendo también ese Centro.", None, 0),
+            ("2.  En la primera pantalla («Marcar reg.info de compra para borrar: Acceso») rellena:\n"
+             "      •  Proveedor o Registro info (uno de los dos es obligatorio).\n"
+             "      •  Material y Org.compras (IC00), los dos obligatorios.\n"
+             "      •  Centro: uno de los de la lista de arriba.\n"
+             "     Y pulsa Intro.", "guia_borrar_registro_acceso.png", 640),
+            ("3.  Sale la pantalla con las «Peticiones de borrado» de ese material en ese centro. Desmarca las que "
+             "estén marcadas («Regtro-Info completo» e «Ind.borr.dat.org.co.») y pulsa «Grabar», abajo a la "
+             "derecha.", "guia_borrar_registro_peticiones.png", 640),
+            ("4.  Repite los pasos 2 y 3 con cada centro de la lista (hasta 10 veces, uno por centro).", None, 0),
         )
         self._imgs_pasos = []
         for texto, imagen, ancho in pasos:
