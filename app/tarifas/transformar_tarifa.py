@@ -66,6 +66,7 @@ from openpyxl.formatting.rule import Rule
 from openpyxl.utils import get_column_letter
 
 from app.comun.datos_tarifa import CAB_REGISTRO_INFO, COL_REGISTRO_INFO, escribir_huecos
+from app.comun.sap_helpers import codigo_como_texto
 
 
 # ============================================================
@@ -895,7 +896,9 @@ def transformar(ruta_xls: str, log_fn=None, registros_info=None) -> str:
         # Normalizar espacios en campos de texto antes de escribir
         ws.cell(fila_dest, 1).value = ""                                          # A = CODIGO SAP (vacío)
         ws.cell(fila_dest, 2).value = col_a                                       # B = CODIGO DALI
-        ws.cell(fila_dest, 3).value = col_b                                       # C = COD.PROVEEDOR
+        # C = COD.PROVEEDOR, como texto con todas sus cifras (2 dic 2026: los EAN salían «8,71052E+12»)
+        ws.cell(fila_dest, 3).value = codigo_como_texto(col_b)
+        ws.cell(fila_dest, 3).number_format = "@"
         ws.cell(fila_dest, 4).value = _norm_espacios(str(col_d)) if col_d != "" else col_d  # D = DESCRIPCION
         ws.cell(fila_dest, 5).value = _norm_espacios(str(col_f)) if col_f != "" else col_f  # E = FORMATO
         ws.cell(fila_dest, 6).value = _to_float(col_g) if col_g != "" else None   # F = PRECIO

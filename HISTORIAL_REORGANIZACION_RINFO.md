@@ -1956,6 +1956,19 @@ Víctor, con una captura (el aviso de la v10.4.18 y, a la vez, «TARIFA.xls no e
 
 ---
 
+## 114. Los códigos del proveedor, como texto (sin «E+12») (2 dic 2026, próxima compilación: v10.4.24) — PR en GitHub
+
+Víctor, con la tarifa de UNILEVER y su `UNILEVER.xls`: «necesito que los códigos del proveedor se traspasen a la nueva tarifa correctamente y no E+ etc.».
+
+- Causa: el `.xls` de DALI trae el «Código Prov.» de UNILEVER como número (EAN de 13 cifras, 8710522737132.0). La TARIFA final lo escribía como número con formato General, y Excel enseña en notación científica («8,71052E+12») los números de más de 11 cifras.
+- `sap_helpers.codigo_como_texto`: el código como texto con todas sus cifras (un número entero, sin «.0»; un texto, tal cual).
+- `transformar_tarifa` (paso 22, columna C): se escribe como texto y con formato «@». El catálogo también: al completar una tarifa (`_actualizar_codigo_proveedor_catalogo`, y la columna C de la tarifa cuando se completa desde el catálogo) y al regenerarlo (los que ya estaban como número pasan a texto). El RINFO ya lo escribía como texto (H1 AB). En la web no cambia nada: ya se comparaba como texto.
+- Probado con el `UNILEVER.xls` real en una carpeta temporal (no se ha guardado en el repositorio): la columna C sale «8710522737132» con formato texto.
+- **Pruebas:** `tests/test_codigo_proveedor_texto.py`. Total: 475.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
