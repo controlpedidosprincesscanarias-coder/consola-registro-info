@@ -55,5 +55,34 @@ class BarraEnMarchaDesdeElPrincipio(unittest.TestCase):
         self.assertEqual(app.orden[-1][0], "hilo")
 
 
+@unittest.skipUnless(HAY, "necesita tkinter")
+class BarraEnMarchaAccion2(unittest.TestCase):
+    """(v10.4.26, petición de Víctor, 2 dic 2026) Tras la guía de los listados de SAP la Acción 2 empezaba con la
+    barra aún en verde mientras traía lo de la web: ahora se pone en marcha antes de lanzar el hilo."""
+
+    def test_accion2(self):
+        import tempfile
+        import openpyxl
+        from app.principal.accion_listado_sap import AccionListadoSap
+        with tempfile.TemporaryDirectory() as d:
+            rec = os.path.join(d, "RECURSOS")
+            os.makedirs(rec)
+            for nombre in ("Productos.xlsx", "ARTICULOS_DALI.xlsx", "Listas de productos.xlsx",
+                           "catalogo-dali-completo.xlsx"):
+                openpyxl.Workbook().save(os.path.join(rec, nombre))
+            app = object.__new__(AccionListadoSap)
+            app.orden = []
+            app._barra = mock.Mock()
+            app._barra.indeterminate.side_effect = lambda t: app.orden.append(("barra", t))
+            app._carpeta_proyecto = mock.Mock(get=lambda: d)
+            app.log_consola = mock.Mock()
+            app.update_idletasks = mock.Mock()
+            with mock.patch("threading.Thread", side_effect=lambda *a, **k: mock.Mock(
+                    start=lambda: app.orden.append(("hilo", None)))):
+                app._actualizar_listado_sap(confirmar=False, traer_web=True)
+        self.assertEqual([o[0] for o in app.orden], ["barra", "hilo"])
+        self.assertIn("Catálogo Asignaciones", app.orden[0][1])
+
+
 if __name__ == "__main__":
     unittest.main()
