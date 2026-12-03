@@ -22,6 +22,7 @@ from app.comun.catalogo_local import abrir_como_listado  # v10.2.50: catálogo c
 from app.comun.sap_helpers import (
     normalizar_codigo_sap, ultima_fila_con_datos)
 from app.rinfo.comun_rinfo import (  # noqa: F401
+    _ocultar_sin_tocar_la_consola,
     ARCHIVO_TEMPLATE,
     FECHA_FIN_FIJA_HOJA1,
     FECHA_INICIO_FIJA_HOJA1,
@@ -169,7 +170,7 @@ class CreadorRINFO:
             _log(self._parent,
                  "Template SAP no encontrado en RECURSOS/ — creación abortada.", "ERROR")
             self._barra("reset", "Plantilla SAP no encontrada")
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return
         except Exception as e:
             self._parent.after(0, lambda err=str(e): messagebox.showerror(
@@ -178,7 +179,7 @@ class CreadorRINFO:
                 parent=self._parent))
             _log(self._parent, f"Error al crear RINFO: {e}", "ERROR")
             self._barra("reset", "Error al crear RINFO")
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return
 
         # ── 3. El workbook ya está abierto: devuelto por copiar_template_registro_info()
@@ -197,7 +198,7 @@ class CreadorRINFO:
             wb.close()
             self._intentar_eliminar(ruta_nuevo)
             self._barra("reset", "Error: hoja no encontrada")
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return
 
         ws_principal = wb[self.HOJA_PRINCIPAL]
@@ -274,7 +275,7 @@ class CreadorRINFO:
             _log(self._parent, f"Error al guardar RINFO: {e}", "ERROR")
             self._barra("reset", "Error al guardar RINFO")
             self._intentar_eliminar(ruta_nuevo)
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return
 
         _log(self._parent,
@@ -297,13 +298,11 @@ class CreadorRINFO:
         hojas = hojas_creadas
 
         def _mostrar_confirmacion():
-            parent_root = (self._parent.master
-                           if hasattr(self._parent, "master")
-                           else self._parent)
+            parent_root = self._parent._root()   # (v10.4.28) siempre la Consola
             VentanaConfirmacionRINFO(parent_root, nom, ruta, nom_sap, cod_sap,
                                      hojas, art)
 
-        _safe_after(self._parent, self._parent.withdraw)
+        _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
         self._parent.after(80, _mostrar_confirmacion)
 
     def _copiar_articulos(self, wb) -> int:

@@ -28,6 +28,7 @@ from app.comun.sap_helpers import (  # noqa: E402
     formatear_fecha_dmy, clave_pir_h3, material_de_clave_pir, formatear_clave_pir,
     debe_cerrar_fin_validez)
 from app.rinfo.comun_rinfo import (  # noqa: F401
+    _ocultar_sin_tocar_la_consola,
     ESTRUCTURA_HOJAS,
     FECHA_FIN_FIJA_HOJA1,
     FECHA_INICIO_FIJA_HOJA1,
@@ -2101,7 +2102,7 @@ class GeneradorDesdeExistente:
                 parent=self._parent))
             _log(self._parent, f"Error al copiar Purchasing: {e}", "ERROR")
             self._barra("reset", "Error al copiar archivo base")
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return None
 
         # ── 3. Abrir el archivo copiado ───────────────────────────────────────
@@ -2117,7 +2118,7 @@ class GeneradorDesdeExistente:
             _log(self._parent, f"Error al abrir Purchasing copiado: {e}", "ERROR")
             self._barra("reset", "Error al abrir archivo base")
             self._intentar_eliminar(ruta_nuevo)
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return None
         finally:
             _restaurar_column_dimension(init_original)
@@ -2133,7 +2134,7 @@ class GeneradorDesdeExistente:
             self._barra("reset", "Hoja no encontrada en Purchasing")
             wb.close()
             self._intentar_eliminar(ruta_nuevo)
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return None
 
         ws = wb[self.HOJA_PRINCIPAL]
@@ -3542,7 +3543,7 @@ class GeneradorDesdeExistente:
                 f"No se pudieron leer los materiales de la tarifa:\n\n{err}",
                 parent=self._parent))
             self._barra("reset", "Error al leer tarifa")
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return None
 
         # ── 6. Filtrar solo materiales sin match ──────────────────────────────
@@ -3979,7 +3980,7 @@ class GeneradorDesdeExistente:
             _log(self._parent, f"Error al guardar: {e}", "ERROR")
             self._barra("reset", "Error al guardar")
             self._intentar_eliminar(ruta_nuevo)
-            _safe_after(self._parent, self._parent.withdraw)
+            _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
             return
 
         _log(self._parent,
@@ -3996,9 +3997,7 @@ class GeneradorDesdeExistente:
         n_ins   = insertados
 
         def _mostrar():
-            parent_root = (self._parent.master
-                           if hasattr(self._parent, "master")
-                           else self._parent)
+            parent_root = self._parent._root()   # (v10.4.28) siempre la Consola
             VentanaConfirmacionGenerado(parent_root, nom, ruta, n_sap, c_sap,
                                         n_exist, n_ins,
                                         self._purchasing["archivo"])
@@ -4011,7 +4010,7 @@ class GeneradorDesdeExistente:
                     getattr(self, "_materiales_centros_borrado", None),
                     proveedor=(c_sap, n_sap))
 
-        _safe_after(self._parent, self._parent.withdraw)
+        _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
         _safe_after(self._parent, _mostrar, 80)
 
     # ── RECUPERACIÓN DE ABSORBIDOS CON TARIFA ────────────────────────────────

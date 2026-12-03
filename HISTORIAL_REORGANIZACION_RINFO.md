@@ -1980,6 +1980,19 @@ Víctor, con una captura (FUNGIBLES 7 ISLAS SL): «cuando se crean materiales nu
 
 ---
 
+## 116. La Consola no se oculta al terminar un RINFO (3 dic 2026, próxima compilación: v10.4.28) — PR en GitHub
+
+Víctor, con la v10.4.26 publicada: «cuando termina de crear RINFO por cualquiera de los cauces existentes, la ventana de la Consola se minimiza; necesito que esta ventana continúe en su estado y no cambie, la ventana de finalización encima de la ventana de la Consola».
+
+- Causa: desde «Purchasing encontrado» (generar desde el Purchasing o comenzar desde cero), `CreadorRINFO` y `GeneradorDesdeExistente` reciben **la ventana principal** como padre (`self._app_root`), y al acabar —y también al cancelar o al fallar— hacían `self._parent.withdraw()`: la Consola desaparecía hasta cerrar la confirmación (su `_cerrar` la volvía a enseñar con `deiconify`). En los demás caminos se ocultaba una ventana del flujo y Windows podía pasar el primer plano a otro programa.
+- `comun_rinfo._ocultar_sin_tocar_la_consola` sustituye esos `withdraw` (nunca oculta la `tk.Tk`). La confirmación se crea siempre sobre la Consola (`self._parent._root()`).
+- `comun_rinfo._encima_de_la_consola` en `VentanaConfirmacionRINFO`, `VentanaConfirmacionGenerado` y `VentanaMaterialesParaReactivar`: si la Consola estaba minimizada u oculta, vuelve a verse; la ventana queda `transient` de la Consola, delante y con el foco.
+- RINFO exprés: al pulsar «Generar», la Consola se queda delante al cerrarse la ventana del exprés.
+- **Pruebas:** `tests/test_rinfo_consola_visible.py` (fallan sin el cambio). Total: 480.
+- **No probado:** en Windows (el foco y el primer plano solo se ven allí).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
