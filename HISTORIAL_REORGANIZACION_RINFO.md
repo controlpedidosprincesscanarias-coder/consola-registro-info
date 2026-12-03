@@ -2030,6 +2030,20 @@ Víctor, con una captura de «Códigos SAP faltantes» (pulseras, cada DALI dos 
 
 ---
 
+## 120. La columna «Conversión DALI - SAP» se junta con la de la web (3 dic 2026, próxima compilación: v10.4.38) — PR en GitHub
+
+Víctor: «como regenera el Excel catálogo completo en cualquier PC cuando se instala la Consola, esta última columna también la debería actualizar, complementando la info existente en la web con la del Excel y al contrario». Decisión de Víctor: si un artículo tiene un valor distinto en cada lado, **manda la web**.
+
+- Antes: al regenerar, la Consola conservaba la columna del archivo anterior y nunca la mandaba a la web ni la traía de ella (la del Excel y la de la web podían ser distintas).
+- Ahora, en cada envío a la web (después de bajar lo que gana la web), `_sincronizar_equivalencias`: lee las de la web (`GET /admin/catalogo/equivalencias`, Catálogo Asignaciones v1.20.89), escribe en el Excel las que tiene la web y son distintas o faltan (`catalogo_local.escribir_campos`, bajo `_catalogo_lock`; con el Excel abierto, la próxima vez) y sube las que solo tiene el Excel (`POST /admin/catalogo/equivalencias/completar`, que solo rellena las vacías). Un vacío no borra nada.
+- Lógica sin tkinter en `app/comun/equivalencias_web.py` (`normalizar` como la web, `para_excel`, `leer_locales`, `fusionar`).
+- Nunca para el envío de lo demás: con la web anterior (404) no hace nada; sin conexión o con un fallo, lo dice en la consola y sigue.
+- Texto del manual actualizado en `docs/manuales_fuente/manual_usuario.js` («Columna Conversión DALI - SAP»). **El PDF no se ha regenerado**: en el entorno de trabajo las capturas no salen (el tkinter disponible se cuelga en Xvfb). Hay que regenerarlo («Regenerar») y copiarlo a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_equivalencias_web.py` (8, con una web falsa y un catálogo inventado). Total: 501, con Python 3.12 y tkinter en Xvfb.
+- **No probado:** en Windows ni con la web real (hace falta Catálogo Asignaciones v1.20.89 desplegado).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
