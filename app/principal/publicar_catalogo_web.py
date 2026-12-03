@@ -23,6 +23,7 @@ from contextlib import nullcontext
 
 from app.comun import catalogo_local
 from app.comun import catalogo_web as W
+from app.comun import equivalencias_web
 from app.comun import estado_web
 from app.comun import renombres_proveedor
 from app.comun.credenciales import borrar_credenciales_dali
@@ -197,6 +198,58 @@ class PublicarCatalogoWeb:
         W.acordar(cache, local)
         return local, fus
 
+    def _sincronizar_equivalencias(self, cliente, ruta_local):
+        """(v10.4.32, petición y decisión de Víctor, 3 dic 2026) Junta la columna «Conversión DALI - SAP» del catálogo
+        con la de Catálogo Asignaciones: lo de la web baja al Excel (manda la web) y lo que solo tiene el Excel sube
+        (la web solo rellena las vacías). Nunca para el envío: si algo falla, se dice en la consola y se sigue."""
+        log = self.log_consola
+        try:
+            web = equivalencias_web.de_la_web(cliente.equivalencias())
+        except W.ErrorWeb as e:
+            if e.codigo == 404:
+                return                                  # web anterior a la v1.20.89: todavía no lo tiene
+            log(f"  ⚠ Equivalencias: no se han podido leer las de la web ({e}); se intentará la próxima vez.", "WARN")
+            return
+        except Exception as e:  # noqa: BLE001 — nunca para el envío de lo demás
+            log(f"  ⚠ Equivalencias: fallo inesperado al leer las de la web ({e}).", "WARN")
+            return
+        with self._catalogo_lock:
+            try:
+                locales = equivalencias_web.leer_locales(ruta_local)
+            except Exception as e:  # noqa: BLE001
+                log(f"  ⚠ Equivalencias: no se ha podido leer el catálogo local ({e}).", "WARN")
+                return
+            if locales is None:
+                log("  ℹ Equivalencias: el catálogo local no tiene la columna «Conversión DALI - SAP» "
+                    "(se añadirá al regenerarlo).", "INFO")
+                return
+            bajar, subir = equivalencias_web.fusionar(locales, web)
+            if bajar:
+                try:
+                    escritas, no_estan = catalogo_local.escribir_campos(
+                        ruta_local, {d: {"conversion": equivalencias_web.para_excel(v)} for d, v in bajar.items()})
+                    if escritas:
+                        log(f"  ⬇ Equivalencias: {escritas} traída(s) de Catálogo Asignaciones al catálogo "
+                            "(manda la web).", "OK")
+                except PermissionError:
+                    log("  ⚠ Equivalencias: catalogo-dali-completo.xlsx está abierto en Excel; las de la web se "
+                        "traerán la próxima vez.", "WARN")
+                except Exception as e:  # noqa: BLE001
+                    log(f"  ⚠ Equivalencias: no se han podido escribir en el catálogo ({e}).", "WARN")
+        if subir:
+            try:
+                r = cliente.completar_equivalencias(subir)
+            except W.ErrorWeb as e:
+                log(f"  ⚠ Equivalencias: no se han podido enviar las del Excel ({e}); se intentará la próxima vez.",
+                    "WARN")
+                return
+            except Exception as e:  # noqa: BLE001
+                log(f"  ⚠ Equivalencias: fallo inesperado al enviar las del Excel ({e}).", "WARN")
+                return
+            if r.get("completadas"):
+                log(f"  ⬆ Equivalencias: {r['completadas']} del Excel completada(s) en Catálogo Asignaciones "
+                    "(estaban vacías en la web).", "OK")
+
     def _quedarse_codigo_de_la_web(self, ruta_local, rechazados, local):
         """(19 nov 2026, petición de Víctor) La web no cambia un código de proveedor que ya tiene guardado y es
         distinto (irregular «codigo_proveedor_distinto»). Antes, el del Excel se volvía a enviar en cada envío y el
@@ -280,6 +333,8 @@ class PublicarCatalogoWeb:
 
             # (13 nov 2026) Lo que gana la web baja antes al Excel: lo que queda distinto es lo que sube
             local, fus = self._bajar_de_la_web(cache, ruta_local)
+            # (v10.4.32) La columna «Conversión DALI - SAP»: se junta con la de la web (manda la web).
+            self._sincronizar_equivalencias(cliente, ruta_local)
             dif = W.calcular_diferencias(local, cache.articulos, cache.publicado_hasta, cache.protegidos)
             W.quitar_campos(dif, fus["bajar"])  # no bajó (Excel abierto): tampoco se sube, para no pisar la web
             if not any(dif.values()):

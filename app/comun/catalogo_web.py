@@ -477,6 +477,14 @@ class ClienteCatalogo:
             q["desde"] = desde
         return self._peticion("GET", "/admin/catalogo/cambios?" + urlencode(q))
 
+    def equivalencias(self):
+        """(v10.4.32, web v1.20.89) Equivalencias «Conversión DALI - SAP» de la web (solo las que tienen valor)."""
+        return self._peticion("GET", "/admin/catalogo/equivalencias", timeout=120)
+
+    def completar_equivalencias(self, filas):
+        """(v10.4.32, web v1.20.89) Rellena en la web solo las equivalencias que allí están vacías."""
+        return self._peticion("POST", "/admin/catalogo/equivalencias/completar", {"filas": filas}, timeout=120)
+
     def lote(self, origen, filas, simular, proveedor_tarifa=None, archivo=None, sincronizado_desde=None,
              renombres_proveedor=None):
         cuerpo = {"origen": origen, "simular": bool(simular), "filas": filas}
