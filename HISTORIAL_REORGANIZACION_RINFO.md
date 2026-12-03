@@ -2017,6 +2017,19 @@ Víctor, con una captura del RINFO exprés: «necesito que en las fechas salga e
 
 ---
 
+## 119. «Códigos SAP faltantes» con DALI repetidos: cada fila con su casilla y su formato (3 dic 2026, próxima compilación: v10.4.36) — PR en GitHub
+
+Víctor, con una captura de «Códigos SAP faltantes» (pulseras, cada DALI dos veces): «¿por qué se duplican los códigos?… en caso de dejar los duplicados y poder poner a cada uno su formato correspondiente, yo pondría el código SAP en la línea que me interese y el código repetido que no ponga código SAP se eliminaría de la tarifa final, solo los duplicados; y si no pongo código en ninguno de los dos no se borra ninguno».
+
+- Causa: la tabla sale de las filas de la tarifa (un DALI que el proveedor trae dos veces sale dos veces), pero las filas del mismo DALI **compartían la casilla** (lo escrito salía en todas) y la descripción y el formato eran los de la última fila leída (diccionario por DALI).
+- `app/comun/sap_faltantes.py` (sin tkinter): `resolver` (un SAP por DALI; en qué filas se escribe; qué filas de un DALI repetido se quitan: las que quedan sin código si otra lo tiene; sin código en ninguna, nada; dos SAP distintos en el mismo DALI no se acepta), `quitar_filas` (de abajo arriba) y `duplicados` (se vuelven a contar en la tarifa tras quitar filas).
+- `VentanaSAPFaltantes`: una casilla por fila, `descripciones_fila` (descripción y formato de cada fila; lo pasan la Acción 3 y la reinscripción de la Acción 4), texto de ayuda para los DALI repetidos, `filas_quitadas` y `quedan_duplicados`. `escritos_en_tarifa` cuenta también las filas quitadas, así que la tarifa pierde [INCOMPLETO] si queda completa y sin duplicados.
+- Manual regenerado (captura con un DALI repetido y texto) y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_sap_faltantes_duplicados.py` (regla y guardado de punta a punta con una tarifa y un catálogo inventados; la de punta a punta falla sin el cambio). Total: 493.
+- **No probado:** en Windows con la tarifa real.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

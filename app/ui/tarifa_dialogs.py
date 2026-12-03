@@ -385,7 +385,8 @@ class VentanaSAPFaltantes(tk.Toplevel):
     """
 
     def __init__(self, parent, faltantes, ruta_listado, consola_fn=None,
-                 descripciones=None, ruta_tarifa=None, catalogo_refresh_fn=None):
+                 descripciones=None, ruta_tarifa=None, catalogo_refresh_fn=None,
+                 descripciones_fila=None):
         """
         faltantes    : lista de (fila_xlsx_tarifa, codigo_dali)
         ruta_listado : ruta al catálogo completo (RECURSOS/catalogo-dali-completo.xlsx;
@@ -394,6 +395,8 @@ class VentanaSAPFaltantes(tk.Toplevel):
         descripciones: dict {codigo_dali: descripcion_str} opcional
         ruta_tarifa  : ruta al archivo .xlsx de tarifa recién generado
                        (para escribir también los SAP en col A)
+        descripciones_fila: dict {fila_xlsx_tarifa: (descripcion, formato)} opcional (v10.4.36): la
+                       descripción y el formato de cada fila, para que un DALI repetido enseñe los suyos
         catalogo_refresh_fn: función opcional (lista_codigos_dali) -> None,
                        llamada tras guardar con los DALI cuyo SAP ha cambiado
                        (escritos o borrados por duplicado); en la app envía los
@@ -414,6 +417,9 @@ class VentanaSAPFaltantes(tk.Toplevel):
         self._guardado     = False
         self._entradas     = {}               # {fila_xlsx: (cod_dali, tk.StringVar)}
         self._descripciones = descripciones or {}
+        self._descripciones_fila = descripciones_fila or {}
+        self._filas_quitadas = 0              # (v10.4.36) filas de DALI repetidos quitadas de la tarifa
+        self._quedan_duplicados = None        # (v10.4.36) ¿quedan SAP o DALI repetidos en la tarifa al guardar?
         self._escritos_en_tarifa = 0          # cuántos SAP se volcaron al xlsx tarifa
         self._nuevos_sap = {}                 # {dali: sap} guardados en el catálogo
 
@@ -450,8 +456,12 @@ class VentanaSAPFaltantes(tk.Toplevel):
         # ── Instrucción ───────────────────────────────────────
         tk.Label(self,
                  text="Introduce el código SAP para cada código DALI listado.\n"
-                      "Deja en blanco los que no quieras actualizar ahora.",
-                 font=FONT_LABEL, fg=C_TEXT_LIGHT, bg=C_MID,
+                      "Deja en blanco los que no quieras actualizar ahora."
+                      + ("\nDALI repetido: pon el código SAP en la fila que quieras conservar; las filas del mismo "
+                         "DALI que queden sin código se quitarán de la tarifa (si no pones código en ninguna, "
+                         "no se quita ninguna)."
+                         if len({d for _f, d in self._faltantes}) < len(self._faltantes) else ""),
+                 font=FONT_LABEL, fg=C_TEXT_LIGHT, bg=C_MID, wraplength=1000,
                  justify="left").pack(anchor="w", padx=14, pady=(8, 4))
 
         # ── Botones (se empaquetan ANTES de frm_tabla para que Tkinter los
@@ -516,7 +526,6 @@ class VentanaSAPFaltantes(tk.Toplevel):
                 row=0, column=ci, padx=1, pady=1, sticky="nsew")
 
         # Filas de datos
-        _vistos_dali = {}   # {cod_dali: StringVar} — comparte var entre filas del mismo DALI
         for idx, (fila_xlsx, cod_dali) in enumerate(self._faltantes, start=1):
             bg = C_PANEL if idx % 2 == 0 else "#EFF3F8"
 
@@ -533,7 +542,8 @@ class VentanaSAPFaltantes(tk.Toplevel):
             ent_dali.grid(row=idx, column=0, padx=1, pady=1, sticky="nsew")
 
             # Col 1 — DESCRIPCIÓN (seleccionable/copiable)
-            _desc_tuple = self._descripciones.get(cod_dali, ("", ""))
+            # (v10.4.36) la descripción y el formato de esta fila; si no vienen, los del DALI
+            _desc_tuple = self._descripciones_fila.get(fila_xlsx) or self._descripciones.get(cod_dali, ("", ""))
             _desc   = _desc_tuple[0] if isinstance(_desc_tuple, tuple) else str(_desc_tuple)
             _format = _desc_tuple[1] if isinstance(_desc_tuple, tuple) else ""
             ent_desc = tk.Entry(frm_inner,
@@ -559,13 +569,9 @@ class VentanaSAPFaltantes(tk.Toplevel):
             ent_fmt.grid(row=idx, column=2, padx=1, pady=1, sticky="nsew")
 
             # Col 3 — ENTRADA código SAP
-            # Si este cod_dali ya apareció antes, reutilizar su StringVar
-            # para que todas sus filas compartan el mismo valor introducido.
-            if cod_dali in _vistos_dali:
-                var = _vistos_dali[cod_dali]
-            else:
-                var = tk.StringVar()
-                _vistos_dali[cod_dali] = var
+            # (v10.4.36, petición de Víctor) cada fila tiene su casilla, también las de un DALI repetido: se pone
+            # el código en la que se quiere conservar y las demás se quitan de la tarifa (sap_faltantes.resolver)
+            var = tk.StringVar()
             self._entradas[fila_xlsx] = (cod_dali, var)
             ent = tk.Entry(frm_inner, textvariable=var,
                            font=FONT_LABEL, fg=C_TEXT, bg=bg,
@@ -609,24 +615,18 @@ class VentanaSAPFaltantes(tk.Toplevel):
         en un hilo secundario para no bloquear la UI.
         """
         # ── Validar entradas en el hilo principal (UI) ────────
-        # _entradas: {fila_xlsx: (cod_dali, StringVar)}
-        # Un mismo cod_dali puede aparecer en varias filas; todas comparten
-        # la misma StringVar, así que consolidamos por cod_dali.
-        nuevos = {}   # {cod_dali: cod_sap}
-        for fila_xlsx, (cod_dali, var) in self._entradas.items():
-            if cod_dali in nuevos:
-                continue   # ya procesado (filas duplicadas del mismo DALI)
-            txt = var.get().strip()
-            if txt:
-                try:
-                    nuevos[cod_dali] = int(txt)
-                except ValueError:
-                    from tkinter import messagebox
-                    messagebox.showwarning(
-                        "Valor no válido",
-                        f"El código SAP para DALI {str(cod_dali).zfill(6)} debe ser un número entero.\n"
-                        f"Valor introducido: '{txt}'")
-                    return
+        # (v10.4.36) Cada fila tiene su casilla. sap_faltantes.resolver: un SAP por DALI, en qué filas de la
+        # tarifa se escribe y qué filas de un DALI repetido se quitan (las que quedan sin código).
+        from app.comun import sap_faltantes
+        _res = sap_faltantes.resolver(
+            [(fila_xlsx, cod_dali, var.get()) for fila_xlsx, (cod_dali, var) in self._entradas.items()])
+        if _res["errores"]:
+            from tkinter import messagebox
+            messagebox.showwarning("Valor no válido", "\n\n".join(_res["errores"]), parent=self)
+            return
+        nuevos = _res["nuevos"]                 # {cod_dali: cod_sap}
+        _escribir_tarifa = _res["escribir"]     # {fila_xlsx: cod_sap}
+        _quitar_tarifa = _res["quitar"]         # [fila_xlsx] de DALI repetidos que quedan sin código
 
         if not nuevos:
             # (20 nov 2026, petición de Víctor) Sin ventana «Sin cambios»: queda en la consola
@@ -786,13 +786,28 @@ class VentanaSAPFaltantes(tk.Toplevel):
                         # Desproteger si está protegida
                         ws_tar.protection.sheet   = False
                         ws_tar.protection.enabled = False
-                        for fila_xlsx, cod_dali in self._faltantes:
-                            if cod_dali in nuevos:
-                                ws_tar.cell(fila_xlsx, 1).value = nuevos[cod_dali]
-                                _escritos_tarifa += 1
-                                self._log(
-                                    f"  ✔ TARIFA fila {fila_xlsx}: "
-                                    f"DALI {cod_dali:06d} → SAP {nuevos[cod_dali]}", "OK")
+                        _dali_de = dict(self._faltantes)
+                        for fila_xlsx in sorted(_escribir_tarifa):
+                            # el SAP que quedó para su DALI (puede haber cambiado al resolver un duplicado)
+                            _cd = _dali_de.get(fila_xlsx)
+                            if _cd not in nuevos:
+                                continue
+                            ws_tar.cell(fila_xlsx, 1).value = nuevos[_cd]
+                            _escritos_tarifa += 1
+                            self._log(
+                                f"  ✔ TARIFA fila {fila_xlsx}: "
+                                f"DALI {_cd:06d} → SAP {nuevos[_cd]}", "OK")
+                        # (v10.4.36) filas de un DALI repetido que se quedaron sin código: fuera de la tarifa
+                        _quitar = [f for f in _quitar_tarifa if _dali_de.get(f) in nuevos]
+                        if _quitar:
+                            from app.comun import sap_faltantes as _sf
+                            _sf.quitar_filas(ws_tar, _quitar)
+                            self._filas_quitadas = len(_quitar)
+                            self._log(f"  🗑 {len(_quitar)} fila(s) de DALI repetidos sin código SAP quitadas "
+                                      "de la tarifa: " + ", ".join(
+                                          f"fila {f} (DALI {_dali_de[f]:06d})" for f in _quitar), "OK")
+                            _ds, _dd = _sf.duplicados(ws_tar)
+                            self._quedan_duplicados = bool(_ds or _dd)
                         wb_tar.save(self._ruta_tarifa)
                         wb_tar.close()
                         self._log(
@@ -800,7 +815,8 @@ class VentanaSAPFaltantes(tk.Toplevel):
                     except Exception as _e_tar:
                         self._log(
                             f"  ✘ No se pudo actualizar la tarifa: {_e_tar}", "WARN")
-                self._escritos_en_tarifa = _escritos_tarifa
+                # (v10.4.36) las filas quitadas también quedan resueltas
+                self._escritos_en_tarifa = _escritos_tarifa + self._filas_quitadas
 
                 # ── Notificar en el hilo principal ────────────
                 def _fin_ok(e=escritos, nf=no_encontrados,
@@ -864,6 +880,16 @@ class VentanaSAPFaltantes(tk.Toplevel):
     @property
     def escritos_en_tarifa(self):
         return self._escritos_en_tarifa
+
+    @property
+    def filas_quitadas(self):
+        """(v10.4.36) Filas de DALI repetidos quitadas de la tarifa al guardar."""
+        return self._filas_quitadas
+
+    @property
+    def quedan_duplicados(self):
+        """(v10.4.36) Tras quitar filas: ¿quedan SAP o DALI repetidos en la tarifa? None si no se quitó ninguna."""
+        return self._quedan_duplicados
 
     @property
     def nuevos_sap(self):
