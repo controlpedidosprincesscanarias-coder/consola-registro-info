@@ -2005,6 +2005,18 @@ Víctor: «prefiero que si de origen llega a precio 0 la línea se elimina y no 
 
 ---
 
+## 118. Calendario para las fechas del RINFO exprés (3 dic 2026, próxima compilación: v10.4.32) — PR en GitHub
+
+Víctor, con una captura del RINFO exprés: «necesito que en las fechas salga el tipo calendario para seleccionar las mismas».
+
+- `selector_fecha` (el calendario de «Fechas de validez del Registro Info», 13 nov 2026): `abrir_calendario(anclaje, var, formato)`, `boton_calendario(…, formato=)` y `campo_con_calendario(entry, var, formato)` (al pulsar en la casilla se abre el calendario; con «Cancelar» o Esc se cierra y se puede escribir a mano). `formato` por defecto «dd.mm.aaaa», como antes.
+- `ventana_rinfo_expres`: botón 📅 junto a «Desde» y «hasta» y calendario al pulsar en las casillas, con el formato de esa ventana («dd/mm/aaaa», `RX.fmt_fecha`). Los atajos siguen.
+- Manual regenerado (captura y texto del RINFO exprés) y copiado a `docs/` y `assets/`. En Linux el 📅 sale como un recuadro (no hay fuente de emoticonos); en Windows se ve como en la ventana de fechas del RINFO.
+- **Pruebas:** `tests/test_expres_calendario.py` (fallan sin el cambio). Total: 485.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

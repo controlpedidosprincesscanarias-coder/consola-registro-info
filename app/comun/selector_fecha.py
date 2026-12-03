@@ -131,12 +131,25 @@ class Calendario(tk.Toplevel):
         self.destroy()
 
 
-def boton_calendario(parent, var, **opciones):
-    """Botón 📅 que abre el calendario y escribe la fecha elegida en `var` («dd.mm.aaaa»)."""
-    boton = tk.Button(parent, text="📅", relief="flat", cursor="hand2", **opciones)
+def abrir_calendario(anclaje, var, formato=None):
+    """Abre el calendario debajo de `anclaje` con la fecha de `var` (o hoy) y escribe la elegida en `var`.
+    `formato` (date → texto) por defecto «dd.mm.aaaa»; el RINFO exprés usa «dd/mm/aaaa» (3 dic 2026)."""
+    formato = formato or formatear
+    return Calendario(anclaje.winfo_toplevel(), leer(var.get(), date.today()), lambda d: var.set(formato(d)),
+                      anclaje=anclaje)
 
-    def _abrir():
-        Calendario(boton.winfo_toplevel(), leer(var.get(), date.today()), lambda d: var.set(formatear(d)),
-                   anclaje=boton)
-    boton.configure(command=_abrir)
+
+def boton_calendario(parent, var, formato=None, **opciones):
+    """Botón 📅 que abre el calendario y escribe la fecha elegida en `var` («dd.mm.aaaa» o `formato`)."""
+    boton = tk.Button(parent, text="📅", relief="flat", cursor="hand2", **opciones)
+    boton.configure(command=lambda: abrir_calendario(boton, var, formato))
     return boton
+
+
+def campo_con_calendario(entry, var, formato=None):
+    """(3 dic 2026, petición de Víctor: «en las fechas, que salga el tipo calendario para seleccionarlas») Al pulsar
+    en la casilla se abre el calendario; con «Cancelar» o Esc se cierra y se puede escribir a mano."""
+    def _pulsar(_e):
+        entry.after(10, lambda: abrir_calendario(entry, var, formato))
+    entry.bind("<Button-1>", _pulsar, add="+")
+    entry.configure(cursor="hand2")
