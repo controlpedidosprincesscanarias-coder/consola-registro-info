@@ -23,6 +23,7 @@ import threading
 import tkinter as tk
 
 from app.comun import rinfo_expres as RX
+from app.comun.selector_fecha import boton_calendario, campo_con_calendario  # (3 dic 2026) calendario de las fechas
 from app.comun.datos_tarifa import CENTROS_TARIFA
 from app.comun.tarifa_constants import (
     C_ACCENT, C_BG, C_DARK, C_ERROR, C_SUCCESS, C_TEXT, FONT_BOLD, FONT_LABEL, FONT_SMALL, FONT_SUB,
@@ -157,10 +158,17 @@ class VentanaRinfoExpres(tk.Toplevel):
         ff.pack(fill="x")
         tk.Label(ff, text="Desde", bg=C_BG, font=FONT_BOLD).pack(side="left")
         self._ent_ini = tk.Entry(ff, textvariable=self._var_ini, width=11, font=("Segoe UI", 10), justify="center")
-        self._ent_ini.pack(side="left", padx=(4, 8))
+        self._ent_ini.pack(side="left", padx=(4, 0))
+        # (v10.4.32, petición de Víctor, 3 dic 2026) calendario para elegir las fechas: 📅 o pulsando en la casilla
+        self._btn_cal_ini = boton_calendario(ff, self._var_ini, formato=RX.fmt_fecha, bg=C_BG, font=("Segoe UI", 11))
+        self._btn_cal_ini.pack(side="left", padx=(0, 8))
         tk.Label(ff, text="hasta", bg=C_BG, font=FONT_BOLD).pack(side="left")
         self._ent_fin = tk.Entry(ff, textvariable=self._var_fin, width=11, font=("Segoe UI", 10), justify="center")
-        self._ent_fin.pack(side="left", padx=(4, 12))
+        self._ent_fin.pack(side="left", padx=(4, 0))
+        self._btn_cal_fin = boton_calendario(ff, self._var_fin, formato=RX.fmt_fecha, bg=C_BG, font=("Segoe UI", 11))
+        self._btn_cal_fin.pack(side="left", padx=(0, 12))
+        campo_con_calendario(self._ent_ini, self._var_ini, formato=RX.fmt_fecha)
+        campo_con_calendario(self._ent_fin, self._var_fin, formato=RX.fmt_fecha)
         for texto, fn in (("Hoy → fin de mes", self._atajo_mes), ("Mes que viene", self._atajo_mes_siguiente),
                           ("Hasta fin de año", self._atajo_anio)):
             tk.Button(ff, text=texto, font=FONT_SMALL, relief="flat", bg="#E2E8F0", padx=6, cursor="hand2",

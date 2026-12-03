@@ -728,6 +728,7 @@ class AccionesTarifa:
                     # Leer descripcion y formato de cada fila faltante desde el xlsx generado
                     # Estructura del xlsx: A=SAP, B=COD_DALI, C=COD_PROV, D=DESCRIPCION, E=FORMATO
                     _descripciones = {}   # {cod_dali: (descripcion_str, formato_str)}
+                    _desc_fila = {}       # (v10.4.36) {fila: (descripcion_str, formato_str)}
                     try:
                         from openpyxl import load_workbook as _lw
                         _wb_tmp = _lw(ruta_salida, read_only=True, data_only=True)
@@ -739,6 +740,7 @@ class AccionesTarifa:
                                 str(_desc_val).strip()   if _desc_val   else "",
                                 str(_format_val).strip() if _format_val else ""
                             )
+                            _desc_fila[_frow] = _descripciones[_dcod]
                         _wb_tmp.close()
                     except Exception as _e_desc:
                         self.log_consola(f"  [INFO] No se pudo leer descripciones: {_e_desc}", "INFO")
@@ -769,7 +771,7 @@ class AccionesTarifa:
                         def _mostrar_dialogo_sap(
                                 falt=_falt_sap, rl=_ruta_listado, msg=_msg_falt,
                                 descs=_descripciones, rs=ruta_salida,
-                                dups=bool(_dup_sap or _dup_dali)):
+                                dups=bool(_dup_sap or _dup_dali), descs_fila=_desc_fila):
                             from tkinter import messagebox
                             resp = messagebox.askyesnocancel(
                                 "C\xf3digos SAP faltantes",
@@ -784,6 +786,7 @@ class AccionesTarifa:
                                     self, falt, rl,
                                     consola_fn=self.log_consola,
                                     descripciones=descs,
+                                    descripciones_fila=descs_fila,
                                     ruta_tarifa=rs,
                                     # (18 nov 2026) como la Acción 8: completa también los datos SAP
                                     catalogo_refresh_fn=self._completar_datos_sap_tras_asignar)
@@ -795,7 +798,9 @@ class AccionesTarifa:
                                 #    se completaron todos y no hay duplicados
                                 if ven.guardado:
                                     _todos_completados = (ven.escritos_en_tarifa == len(falt))
-                                    _sin_duplicados    = not dups
+                                    # (v10.4.36) si se quitaron filas repetidas, los duplicados se vuelven a contar
+                                    _sin_duplicados    = (not dups if ven.quedan_duplicados is None
+                                                          else not ven.quedan_duplicados)
                                     if _todos_completados and _sin_duplicados:
                                         # Renombrar eliminando [INCOMPLETO]
                                         try:
@@ -1356,6 +1361,7 @@ class AccionesTarifa:
 
             # Leer descripciones para el diálogo
             _descripciones = {}
+            _desc_fila_inc = {}   # (v10.4.36) {fila: (descripcion, formato)}
             try:
                 wb_d2 = _lw(ruta_inc, read_only=True, data_only=True)
                 ws_d2 = wb_d2.active
@@ -1364,6 +1370,7 @@ class AccionesTarifa:
                         str(ws_d2.cell(_frow, 4).value or "").strip(),
                         str(ws_d2.cell(_frow, 5).value or "").strip(),
                     )
+                    _desc_fila_inc[_frow] = _descripciones[_dcod]
                 wb_d2.close()
             except Exception:
                 pass
@@ -1371,7 +1378,7 @@ class AccionesTarifa:
             def _mostrar_dialogo_inc(
                     falt=_sin_sap, rl=_ruta_listado,
                     descs=_descripciones, ri=ruta_inc,
-                    dups=_hay_dups, n_act=_actualizados):
+                    dups=_hay_dups, n_act=_actualizados, descs_fila=_desc_fila_inc):
 
                 _msg = (
                     f"✔  {n_act} código(s) SAP aplicados correctamente.\n\n"
@@ -1396,6 +1403,7 @@ class AccionesTarifa:
                         self, falt, rl,
                         consola_fn=self.log_consola,
                         descripciones=descs,
+                        descripciones_fila=descs_fila,
                         ruta_tarifa=ri,
                         # (18 nov 2026) como la Acción 8: completa también los datos SAP
                         catalogo_refresh_fn=self._completar_datos_sap_tras_asignar)
@@ -1405,6 +1413,8 @@ class AccionesTarifa:
 
                     if ven.guardado and ven.escritos_en_tarifa >= 1:
                         _todos = (ven.escritos_en_tarifa == len(falt))
+                        if ven.quedan_duplicados is not None:   # (v10.4.36) se quitaron filas repetidas
+                            dups = ven.quedan_duplicados
                         try:
                             import re as _re2
                             _dir  = os.path.dirname(ri)

@@ -2005,7 +2005,32 @@ Víctor: «prefiero que si de origen llega a precio 0 la línea se elimina y no 
 
 ---
 
-## 118. La columna «Conversión DALI - SAP» se junta con la de la web (3 dic 2026, próxima compilación: v10.4.32) — PR en GitHub
+## 118. Calendario para las fechas del RINFO exprés (3 dic 2026, próxima compilación: v10.4.32) — PR en GitHub
+
+Víctor, con una captura del RINFO exprés: «necesito que en las fechas salga el tipo calendario para seleccionar las mismas».
+
+- `selector_fecha` (el calendario de «Fechas de validez del Registro Info», 13 nov 2026): `abrir_calendario(anclaje, var, formato)`, `boton_calendario(…, formato=)` y `campo_con_calendario(entry, var, formato)` (al pulsar en la casilla se abre el calendario; con «Cancelar» o Esc se cierra y se puede escribir a mano). `formato` por defecto «dd.mm.aaaa», como antes.
+- `ventana_rinfo_expres`: botón 📅 junto a «Desde» y «hasta» y calendario al pulsar en las casillas, con el formato de esa ventana («dd/mm/aaaa», `RX.fmt_fecha`). Los atajos siguen.
+- Manual regenerado (captura y texto del RINFO exprés) y copiado a `docs/` y `assets/`. En Linux el 📅 sale como un recuadro (no hay fuente de emoticonos); en Windows se ve como en la ventana de fechas del RINFO.
+- **Pruebas:** `tests/test_expres_calendario.py` (fallan sin el cambio). Total: 485.
+- **No probado:** en Windows.
+
+---
+
+## 119. «Códigos SAP faltantes» con DALI repetidos: cada fila con su casilla y su formato (3 dic 2026, próxima compilación: v10.4.36) — PR en GitHub
+
+Víctor, con una captura de «Códigos SAP faltantes» (pulseras, cada DALI dos veces): «¿por qué se duplican los códigos?… en caso de dejar los duplicados y poder poner a cada uno su formato correspondiente, yo pondría el código SAP en la línea que me interese y el código repetido que no ponga código SAP se eliminaría de la tarifa final, solo los duplicados; y si no pongo código en ninguno de los dos no se borra ninguno».
+
+- Causa: la tabla sale de las filas de la tarifa (un DALI que el proveedor trae dos veces sale dos veces), pero las filas del mismo DALI **compartían la casilla** (lo escrito salía en todas) y la descripción y el formato eran los de la última fila leída (diccionario por DALI).
+- `app/comun/sap_faltantes.py` (sin tkinter): `resolver` (un SAP por DALI; en qué filas se escribe; qué filas de un DALI repetido se quitan: las que quedan sin código si otra lo tiene; sin código en ninguna, nada; dos SAP distintos en el mismo DALI no se acepta), `quitar_filas` (de abajo arriba) y `duplicados` (se vuelven a contar en la tarifa tras quitar filas).
+- `VentanaSAPFaltantes`: una casilla por fila, `descripciones_fila` (descripción y formato de cada fila; lo pasan la Acción 3 y la reinscripción de la Acción 4), texto de ayuda para los DALI repetidos, `filas_quitadas` y `quedan_duplicados`. `escritos_en_tarifa` cuenta también las filas quitadas, así que la tarifa pierde [INCOMPLETO] si queda completa y sin duplicados.
+- Manual regenerado (captura con un DALI repetido y texto) y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_sap_faltantes_duplicados.py` (regla y guardado de punta a punta con una tarifa y un catálogo inventados; la de punta a punta falla sin el cambio). Total: 493.
+- **No probado:** en Windows con la tarifa real.
+
+---
+
+## 120. La columna «Conversión DALI - SAP» se junta con la de la web (3 dic 2026, próxima compilación: v10.4.38) — PR en GitHub
 
 Víctor: «como regenera el Excel catálogo completo en cualquier PC cuando se instala la Consola, esta última columna también la debería actualizar, complementando la info existente en la web con la del Excel y al contrario». Decisión de Víctor: si un artículo tiene un valor distinto en cada lado, **manda la web**.
 
@@ -2014,7 +2039,7 @@ Víctor: «como regenera el Excel catálogo completo en cualquier PC cuando se i
 - Lógica sin tkinter en `app/comun/equivalencias_web.py` (`normalizar` como la web, `para_excel`, `leer_locales`, `fusionar`).
 - Nunca para el envío de lo demás: con la web anterior (404) no hace nada; sin conexión o con un fallo, lo dice en la consola y sigue.
 - Texto del manual actualizado en `docs/manuales_fuente/manual_usuario.js` («Columna Conversión DALI - SAP»). **El PDF no se ha regenerado**: en el entorno de trabajo las capturas no salen (el tkinter disponible se cuelga en Xvfb). Hay que regenerarlo («Regenerar») y copiarlo a `docs/` y `assets/`.
-- **Pruebas:** `tests/test_equivalencias_web.py` (8, con una web falsa y un catálogo inventado). Total: 491, con Python 3.12 y tkinter en Xvfb.
+- **Pruebas:** `tests/test_equivalencias_web.py` (8, con una web falsa y un catálogo inventado). Total: 501, con Python 3.12 y tkinter en Xvfb.
 - **No probado:** en Windows ni con la web real (hace falta Catálogo Asignaciones v1.20.89 desplegado).
 
 ---
