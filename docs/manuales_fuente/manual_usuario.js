@@ -191,7 +191,7 @@ s.push(...recuadro("nota", "Si los dejas en blanco", ["No pasa nada: al crear el
 s.push(h2("Códigos SAP faltantes"));
 s.push(p("Si algún código DALI de la tarifa no tiene SAP en el catálogo, se abre esta ventana para escribirlo. Lo que guardes se escribe a la vez en el catálogo y en la tarifa, se **completan sus datos SAP** (descripción, unidad de medida, grupos y categoría de valoración, con Productos.xlsx y Listas de productos.xlsx, igual que en la Acción 5) y se envía a Catálogo Asignaciones. Si algún código no está todavía en Productos.xlsx, después te guía para descargar los listados de SAP (capítulo 5). Para los artículos sin SAP que no son de esta tarifa, usa la **Acción 5** (capítulo 5)."));
 s.push(...imagen("c_sap_faltantes", 16, "Códigos DALI sin SAP asignado (datos de ejemplo)."));
-s.push(...leyenda([[1, "Código DALI, descripción y formato de cada artículo sin SAP."], [2, "Escribe aquí su **código SAP**. Deja en blanco los que no quieras completar ahora."], [3, "**Guardar en el catálogo**."]]));
+s.push(...leyenda([[1, "Código DALI, descripción y formato de cada artículo sin SAP."], [2, "Escribe aquí su **código SAP**. Deja en blanco los que no quieras completar ahora. Si un DALI sale **repetido** (la tarifa del proveedor lo trae dos veces, cada una con su formato), pon el código en la fila que quieras conservar: las filas de ese DALI que queden sin código **se quitan de la tarifa**; si no lo pones en ninguna, no se quita ninguna."], [3, "**Guardar en el catálogo**."]]));
 s.push(h2("Códigos SAP duplicados"));
 s.push(p("Si el código SAP que escribes ya está asignado a otro DALI (o lo has escrito dos veces), la consola te pide cuál es el correcto."));
 s.push(...imagen("c_sap_duplicados", 15, "Resolver un código SAP duplicado."));
