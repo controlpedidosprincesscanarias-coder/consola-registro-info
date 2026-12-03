@@ -176,7 +176,7 @@ s.push(h1("6. Generar la TARIFA (Acciones 3 y 4)"));
 s.push(h2("Acción 3 — Generar TARIFA final"));
 s.push(...pasos(["Deja la tarifa del proveedor (el **.xls** que envía) en **TARIFAS** y pulsa **Buscar** (o la Acción 3).",
   "Si no se llama TARIFA.xls, la consola te deja elegirla de la lista y la renombra.",
-  "Pulsa **3 · Generar TARIFA final**. La consola copia los artículos, cruza cada código DALI con el catálogo para poner su código SAP, calcula los precios con los descuentos y marca duplicados.",
+  "Pulsa **3 · Generar TARIFA final**. La consola copia los artículos, cruza cada código DALI con el catálogo para poner su código SAP, calcula los precios con los descuentos y marca duplicados. Las líneas que el proveedor trae con **precio 0** no pasan a la TARIFA final (la consola las lista en naranja); las que quedan a 0 por un descuento sí, con el precio en rojo.",
   "Resultado en TARIFAS: «**PROVEEDOR [dd-mm-aaaa].xlsx**» si está completa, o «**PROVEEDOR [INCOMPLETO] [dd-mm-aaaa].xlsx**» si faltan códigos SAP o hay duplicados. El .xls de origen se borra."]));
 s.push(...imagen("c_seleccion_xls", 11, "Elegir la tarifa del proveedor."));
 s.push(...leyenda([[1, "Los **.xls** que hay en TARIFAS."], [2, "**Usar este archivo**: lo renombra a TARIFA.xls y sigue."]]));

@@ -82,7 +82,7 @@
   {
    "capitulo": "6. Generar la TARIFA (Acciones 3 y 4)",
    "titulo": "Acción 3 — Generar TARIFA final",
-   "texto": "1. Deja la tarifa del proveedor (el .xls que envía) en TARIFAS y pulsa Buscar (o la Acción 3).\n2. Si no se llama TARIFA.xls, la consola te deja elegirla de la lista y la renombra.\n3. Pulsa 3 · Generar TARIFA final. La consola copia los artículos, cruza cada código DALI con el catálogo para poner su código SAP, calcula los precios con los descuentos y marca duplicados.\n4. Resultado en TARIFAS: «PROVEEDOR [dd-mm-aaaa].xlsx» si está completa, o «PROVEEDOR [INCOMPLETO] [dd-mm-aaaa].xlsx» si faltan códigos SAP o hay duplicados. El .xls de origen se borra.\n(1) Los .xls que hay en TARIFAS.\n(2) Usar este archivo: lo renombra a TARIFA.xls y sigue.",
+   "texto": "1. Deja la tarifa del proveedor (el .xls que envía) en TARIFAS y pulsa Buscar (o la Acción 3).\n2. Si no se llama TARIFA.xls, la consola te deja elegirla de la lista y la renombra.\n3. Pulsa 3 · Generar TARIFA final. La consola copia los artículos, cruza cada código DALI con el catálogo para poner su código SAP, calcula los precios con los descuentos y marca duplicados. Las líneas que el proveedor trae con precio 0 no pasan a la TARIFA final (la consola las lista en naranja); las que quedan a 0 por un descuento sí, con el precio en rojo.\n4. Resultado en TARIFAS: «PROVEEDOR [dd-mm-aaaa].xlsx» si está completa, o «PROVEEDOR [INCOMPLETO] [dd-mm-aaaa].xlsx» si faltan códigos SAP o hay duplicados. El .xls de origen se borra.\n(1) Los .xls que hay en TARIFAS.\n(2) Usar este archivo: lo renombra a TARIFA.xls y sigue.",
    "pagina": 18
   },
   {

@@ -511,6 +511,29 @@ def _rellenar_registros_info(ws, ultima, nombre_proveedor, registros_info, log_f
     return n
 
 
+def _quitar_precio_cero_de_origen(ws, log_fn=None):
+    """Quita de la TARIFA las líneas que el proveedor trae con precio 0 (v10.4.30, petición de Víctor, 3 dic 2026:
+    «si de origen llega a precio 0 la línea se elimina y no se aplica a la nueva tarifa, pero cuando se genera por
+    descuento sí»).
+
+    Se llama después de copiar las filas y **antes** de aplicar los descuentos (paso 29b): en la columna F está aún el
+    precio del origen. Un precio que queda a 0 por un descuento no se toca (sale en rojo, como siempre). Un precio
+    vacío tampoco: solo el 0. Devuelve las líneas quitadas [(código DALI, descripción)]."""
+    quitadas = []
+    for fila in range(ws.max_row, 7, -1):
+        precio = _to_float(ws.cell(fila, 6).value)
+        if precio is not None and round(precio, 2) == 0.0:
+            quitadas.append((ws.cell(fila, 2).value, ws.cell(fila, 4).value))
+            ws.delete_rows(fila)
+    quitadas.reverse()
+    if quitadas:
+        _log(log_fn, f"Paso 23b: {len(quitadas)} línea(s) con precio 0 en la tarifa del proveedor: no pasan a la "
+                     "nueva tarifa.", "WARN")
+        for dali, desc in quitadas:
+            _log(log_fn, f"    DALI {dali} — {desc}", "WARN")
+    return quitadas
+
+
 def _finalizar_y_guardar(wb, ws, ultima, ruta_xls, nombre_base,
                           sin_desc_und, log_fn=None):
     """
@@ -923,6 +946,9 @@ def transformar(ruta_xls: str, log_fn=None, registros_info=None) -> str:
             elim += 1
         fila -= 1
     _log(log_fn, f"  └ {elim} filas eliminadas.", "OK")
+
+    # ── PASO 23b: QUITAR LAS LÍNEAS CON PRECIO 0 EN EL ORIGEN (v10.4.30) ──
+    _quitar_precio_cero_de_origen(ws, log_fn)
 
     # Última fila real después de limpieza
     ultima = _ultima_fila(ws, desde=8)
