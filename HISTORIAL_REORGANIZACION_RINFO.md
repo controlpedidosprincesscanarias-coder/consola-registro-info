@@ -1993,6 +1993,18 @@ Víctor, con la v10.4.26 publicada: «cuando termina de crear RINFO por cualquie
 
 ---
 
+## 117. Las líneas con precio 0 en la tarifa del proveedor no pasan a la TARIFA final (3 dic 2026, próxima compilación: v10.4.30) — PR en GitHub
+
+Víctor: «prefiero que si de origen llega a precio 0 la línea se elimina y no se aplica a la nueva tarifa, pero cuando se genera por descuento sí».
+
+- Antes, en `transformar_tarifa` solo se quitaban las filas sin descripción o de subcabecera (paso 23): una línea con precio 0 pasaba a la TARIFA final (y después al RINFO con precio 0).
+- Paso 23b nuevo, `_quitar_precio_cero_de_origen(ws, log_fn)`: después de copiar las filas y **antes** de los descuentos (paso 29b), quita las líneas con precio 0 (también «0,00») y las lista en la consola en WARN («DALI … — descripción»). Un precio que queda a 0 por un descuento sigue (en rojo, como siempre). Un precio **vacío** no se toca: solo el 0.
+- Manual regenerado (texto de la Acción 3; las capturas no cambian) y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_precio_cero_origen.py` (de punta a punta con un `.xls` inventado; fallan sin el cambio). Total: 483.
+- **No probado:** en Windows con una tarifa real.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
