@@ -1001,6 +1001,35 @@ class _LogPorMaterial:
             self._filas = 0
 
 
+def _ocultar_sin_tocar_la_consola(ventana):
+    """Oculta la ventana del flujo del RINFO, pero nunca la principal de la Consola.
+
+    (v10.4.28, petición de Víctor, 3 dic 2026: «cuando termina de crear RINFO por cualquiera de los cauces, la
+    ventana de la Consola se minimiza; necesito que continúe en su estado y no cambie»). Desde «Purchasing
+    encontrado», el Creador y el Generador reciben la ventana principal como padre y al acabar (o al cancelar o
+    fallar) la ocultaban con withdraw(): la Consola desaparecía hasta cerrar la confirmación."""
+    try:
+        if ventana is not None and not isinstance(ventana, tk.Tk) and ventana.winfo_exists():
+            ventana.withdraw()
+    except tk.TclError:
+        pass
+
+
+def _encima_de_la_consola(ventana):
+    """Pone una ventana del RINFO (confirmación final, materiales a reactivar…) encima de la Consola, con la
+    Consola en su estado normal debajo (v10.4.28). Si la Consola estaba minimizada u oculta, vuelve a verse."""
+    try:
+        consola = ventana._root()
+        if consola.state() in ("iconic", "withdrawn"):
+            consola.deiconify()
+        if ventana is not consola:
+            ventana.transient(consola)
+        ventana.lift()
+        ventana.focus_force()
+    except tk.TclError:
+        pass
+
+
 def _safe_after(widget, fn, delay: int = 0):
     """
     Llama widget.after(delay, fn) solo si el widget todavía existe.

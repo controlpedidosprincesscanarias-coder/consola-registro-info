@@ -29,6 +29,7 @@ from app.comun import fechas_tarifa as FT  # (13 nov 2026) fechas propuestas seg
 # también pueda importarla test_crear_registro_info.py sin arrastrar
 # la UI. Ver ese fichero para la implementación y el porqué.
 from app.rinfo.comun_rinfo import (  # noqa: F401
+    _encima_de_la_consola,
     URL_SAP,
     _CENTROS_LIST,
     _fila_valor,
@@ -454,6 +455,7 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
 
         self._construir_ui()
         self._ajustar_geometria()
+        _encima_de_la_consola(self)   # (v10.4.28) encima de la Consola, que no cambia
         self.grab_set()
 
     def _ajustar_geometria(self):
@@ -619,6 +621,7 @@ class VentanaConfirmacionGenerado(tk.Toplevel):
         self._construir_ui(nombre_nuevo, ruta_nuevo, nombre_sap, codigo_sap,
                             n_existentes, n_insertados, nombre_purchasing_base)
         self._ajustar_geometria()
+        _encima_de_la_consola(self)   # (v10.4.28) encima de la Consola, que no cambia
         self.grab_set()
 
     def _ajustar_geometria(self):
@@ -1475,6 +1478,7 @@ class VentanaConfirmacionRINFO(tk.Toplevel):
         self._construir_ui(nombre_nuevo, ruta_nuevo, nombre_sap, codigo_sap,
                             hojas_vaciadas, articulos_copiados)
         self._ajustar_geometria()
+        _encima_de_la_consola(self)   # (v10.4.28) encima de la Consola, que no cambia
         self.grab_set()
 
     def _ajustar_geometria(self):

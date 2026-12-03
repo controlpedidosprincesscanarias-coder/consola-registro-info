@@ -751,5 +751,11 @@ class VentanaRinfoExpres(tk.Toplevel):
         if errores:
             self._actualizar_resumen()
             return
+        consola = self._root()
         self.destroy()
+        try:                     # (v10.4.28) la Consola se queda delante, en su estado, al cerrar esta ventana
+            consola.lift()
+            consola.focus_force()
+        except tk.TclError:
+            pass
         self._generar(pet)
