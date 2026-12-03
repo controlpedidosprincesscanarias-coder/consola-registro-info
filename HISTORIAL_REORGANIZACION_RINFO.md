@@ -2038,9 +2038,22 @@ Víctor: «como regenera el Excel catálogo completo en cualquier PC cuando se i
 - Ahora, en cada envío a la web (después de bajar lo que gana la web), `_sincronizar_equivalencias`: lee las de la web (`GET /admin/catalogo/equivalencias`, Catálogo Asignaciones v1.20.89), escribe en el Excel las que tiene la web y son distintas o faltan (`catalogo_local.escribir_campos`, bajo `_catalogo_lock`; con el Excel abierto, la próxima vez) y sube las que solo tiene el Excel (`POST /admin/catalogo/equivalencias/completar`, que solo rellena las vacías). Un vacío no borra nada.
 - Lógica sin tkinter en `app/comun/equivalencias_web.py` (`normalizar` como la web, `para_excel`, `leer_locales`, `fusionar`).
 - Nunca para el envío de lo demás: con la web anterior (404) no hace nada; sin conexión o con un fallo, lo dice en la consola y sigue.
-- Texto del manual actualizado en `docs/manuales_fuente/manual_usuario.js` («Columna Conversión DALI - SAP»). **El PDF no se ha regenerado**: en el entorno de trabajo las capturas no salen (el tkinter disponible se cuelga en Xvfb). Hay que regenerarlo («Regenerar») y copiarlo a `docs/` y `assets/`.
+- Texto del manual actualizado en `docs/manuales_fuente/manual_usuario.js` («Columna Conversión DALI - SAP»). ~~El PDF no se ha regenerado~~: regenerado en la sección 121.
 - **Pruebas:** `tests/test_equivalencias_web.py` (8, con una web falsa y un catálogo inventado). Total: 501, con Python 3.12 y tkinter en Xvfb.
 - **No probado:** en Windows ni con la web real (hace falta Catálogo Asignaciones v1.20.89 desplegado).
+
+---
+
+## 121. Manual regenerado con las capturas al día (3 dic 2026, próxima compilación: v10.4.40) — PR en GitHub
+
+Víctor: «regenerar» (el pendiente de la sección 120: el texto de «Columna Conversión DALI - SAP» estaba corregido, pero el PDF no se había podido regenerar porque en aquel entorno las capturas no salían).
+
+- Entorno: faltaba tkinter en el Python 3.12 del contenedor; con `python3-tk` (Tk 8.6) la Consola arranca en Xvfb sin colgarse y salen **las 32 capturas** (`capturas.sh` con `PYTHON=/usr/bin/python3.12`), todas con los datos inventados del generador (DEMO / EJEMPLO / MODELO).
+- Revisión del manual frente al código de `main`: acciones 1 a 7 con la numeración nueva, sesión que caduca cada día, varias Consolas a la vez, aviso de actualización por delante, Purchasing al día, calendario del RINFO exprés, DALI repetidos en «Códigos SAP faltantes», precio 0 de origen y la columna de equivalencias ya estaban. Añadido: en «Resultado» del capítulo 7, que la ventana principal se queda como estaba y la ventana final sale encima (v10.4.28).
+- `capturas.py` y `manual_usuario.js`: versión del manual **v 10.4.40** (la última Release creada es el borrador v10.4.38); el aviso de versión nueva de ejemplo pasa de «10.4.02» a «10.4.42» (salía más antigua que la instalada).
+- PDF (43 páginas) revisado página a página: sin capturas vacías ni cortadas; el índice de la consulta (33 apartados con página) coincide con las páginas reales. Copiados el `.docx` y el `.pdf` a `docs/` y el `.pdf` y `manual_indice.json` a `assets/`. La consulta encuentra lo nuevo («conversión DALI SAP equivalencias» → capítulo 5, página 11).
+- **Pruebas:** `tests/test_manual.py` y la batería completa con Python 3.12 y tkinter en Xvfb (501).
+- **No probado:** abrir el manual desde el `.exe` en Windows (llega con la próxima compilación).
 
 ---
 

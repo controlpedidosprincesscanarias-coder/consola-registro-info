@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.22";
+const V = process.env.VERSION || "v 10.4.40";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -262,6 +262,7 @@ s.push(...imagen("c_rinfo_generado", 10, "Registro Info generado desde un Purcha
 s.push(...leyenda([[1, "Resumen: materiales que ya existían y nuevos añadidos."], [2, "**Sí, abrir ahora** para revisarlo en Excel."]]));
 s.push(...imagen("c_rinfo_creado", 10, "Registro Info creado desde cero."));
 s.push(...leyenda([[1, "Valores escritos: proveedor SAP, código y artículos copiados."], [2, "**Sí, abrir ahora**."]]));
+s.push(p("La ventana principal de la consola **se queda como estaba**, con su registro a la vista: la ventana del resultado sale encima y, al cerrarla, sigues donde estabas."));
 s.push(...recuadro("importante", "Antes de importarlo en SAP", ["Mira el **resumen de validación** de la consola: si dice «Sin incidencias detectadas», el archivo puede importarse.",
   "Importa cada RINFO **una sola vez**. Si necesitas repetir la carga, vuelve a descargar el Purchasing de SAP y genera el RINFO otra vez: un Purchasing antiguo ya no refleja lo que hay en SAP."]));
 
