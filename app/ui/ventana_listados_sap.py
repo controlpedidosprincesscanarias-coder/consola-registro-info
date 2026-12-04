@@ -109,9 +109,10 @@ class VentanaListadosSap(tk.Toplevel):
         guia = tk.Frame(canvas, bg=C_CARD, padx=14, pady=10)
         canvas.create_window((0, 0), window=guia, anchor="nw")
         guia.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.bind("<Enter>", lambda _e: self.bind_all(
-            "<MouseWheel>", lambda ev: canvas.yview_scroll(int(-ev.delta / 120) or 1, "units")))
-        canvas.bind("<Leave>", lambda _e: self.unbind_all("<MouseWheel>"))
+        # (v10.4.60) La rueda, en cualquier sitio de la ventana (antes se quitaba al pasar por encima de la guía y
+        # con `or 1` solo bajaba)
+        from app.ui import rueda_raton
+        rueda_raton.activar(self, canvas)
         self._guia = guia
 
         def titulo(texto):

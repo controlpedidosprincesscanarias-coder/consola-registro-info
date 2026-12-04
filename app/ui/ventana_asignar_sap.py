@@ -147,8 +147,9 @@ class VentanaAsignarSap(tk.Toplevel):
         for col, (_c, _t, ancho, estira) in enumerate(COLUMNAS):
             self._rejilla.columnconfigure(col, weight=1 if estira else 0, minsize=ancho * 7)
         # Rueda del ratón sobre la tabla
-        self._canvas.bind("<Enter>", lambda _e: self.bind_all("<MouseWheel>", self._rueda))
-        self._canvas.bind("<Leave>", lambda _e: self.unbind_all("<MouseWheel>"))
+        # (v10.4.60) La rueda, en cualquier sitio de la ventana: antes se quitaba al pasar por encima de una fila
+        from app.ui import rueda_raton
+        rueda_raton.activar(self, self._canvas)
 
         self._menu = tk.Menu(self, tearoff=0)
         for clave, titulo in (("dali", "Código DALI"), ("descripcion", "Descripción"), ("unidad", "Formato"),
@@ -157,9 +158,6 @@ class VentanaAsignarSap(tk.Toplevel):
                                    command=lambda c=clave, t=titulo: self._copiar_campo(c, t))
         self._menu.add_separator()
         self._menu.add_command(label="Copiar la fila entera", command=self._copiar_fila)
-
-    def _rueda(self, evento):
-        self._canvas.yview_scroll(int(-evento.delta / 120) or (-1 if evento.delta > 0 else 1), "units")
 
     # ── Datos en pantalla ────────────────────────────────────────────────────────────────────────────
     def _texto_productos(self, sap):

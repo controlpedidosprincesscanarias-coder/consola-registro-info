@@ -135,11 +135,8 @@ class VentanaEquivalencias(tk.Toplevel):
         self._canvas.bind("<Configure>", lambda e: self._canvas.itemconfig(vent, width=e.width))
         for col, (_c, _t, ancho, estira) in enumerate(COLUMNAS):
             self._rejilla.columnconfigure(col, weight=1 if estira else 0, minsize=ancho)
-        self._canvas.bind("<Enter>", lambda _e: self.bind_all("<MouseWheel>", self._rueda))
-        self._canvas.bind("<Leave>", lambda _e: self.unbind_all("<MouseWheel>"))
-
-    def _rueda(self, evento):
-        self._canvas.yview_scroll(int(-evento.delta / 120) or (-1 if evento.delta > 0 else 1), "units")
+        from app.ui import rueda_raton
+        rueda_raton.activar(self, self._canvas)      # (v10.4.60) en cualquier sitio de la ventana
 
     # ── Tabla ─────────────────────────────────────────────────────────────────────────────────────────────────
     def _visibles(self):
@@ -326,7 +323,6 @@ class VentanaEquivalencias(tk.Toplevel):
 
     def _cerrar(self):
         try:
-            self.unbind_all("<MouseWheel>")
             self.grab_release()
         except tk.TclError:
             pass
