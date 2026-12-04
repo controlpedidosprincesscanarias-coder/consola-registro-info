@@ -240,6 +240,47 @@ def leer_detalle(ruta, materiales):
     return det
 
 
+def leer_bajas(ruta, materiales):
+    """(v10.4.48, petición de Víctor, 4 dic 2026: «¿podría indicar también el reg. info para poder trabajar sobre él en
+    SAP y quitar el bloqueo?») De los materiales pedidos que están dados de baja en SAP en todos sus hoteles (H1 AJ =
+    X, o todos sus centros con H2 AN = X): {material: {"registro", "texto", "centros": [centros bloqueados en orden],
+    "entero": bool (el Registro Info entero marcado)}}. Los que tienen algún hotel activo no salen."""
+    import openpyxl
+    quiero = set(materiales)
+    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        h1 = list(wb[HOJA_1].iter_rows(min_row=2, values_only=True)) if HOJA_1 in wb.sheetnames else []
+        h2 = list(wb[HOJA_2].iter_rows(min_row=2, values_only=True)) if HOJA_2 in wb.sheetnames else []
+    finally:
+        wb.close()
+    info = OrderedDict()
+    for f in h1:
+        mat = _txt(_celda(f, 5))
+        if mat not in quiero:
+            continue
+        d = info.setdefault(mat, {"registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6)), "entero": False,
+                                  "activos": set(), "marcados": []})
+        d["entero"] = d["entero"] or _marcado(_celda(f, 36))
+    for f in h2:
+        mat, centro = _txt(_celda(f, 10)), _txt(_celda(f, 6))
+        if mat not in info or not centro:
+            continue
+        if _marcado(_celda(f, 40)):
+            if centro not in info[mat]["marcados"]:
+                info[mat]["marcados"].append(centro)
+        else:
+            info[mat]["activos"].add(centro)
+    salida = OrderedDict()
+    for mat in materiales:
+        d = info.get(mat)
+        if not d or (d["activos"] and not d["entero"]):
+            continue
+        centros = sorted(set(d["marcados"]) | (d["activos"] if d["entero"] else set()),
+                         key=lambda c: ORDEN_CENTRO.get(c, 99))
+        salida[mat] = {"registro": d["registro"], "texto": d["texto"], "centros": centros, "entero": d["entero"]}
+    return salida
+
+
 # ── Fechas y precios ──────────────────────────────────────────────────────────────────────────────────────────────
 
 _RE_FECHA = re.compile(r"^\s*(\d{1,2})[-./, ]?(\d{1,2})[-./, ]?(\d{4})\s*$")

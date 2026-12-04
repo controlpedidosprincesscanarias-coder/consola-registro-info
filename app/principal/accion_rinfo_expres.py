@@ -34,7 +34,7 @@ class AccionRinfoExpres:
         self._rx_carpeta = carpeta          # la búsqueda va en un hilo: sin leer variables de Tk desde él
         self.log_consola("Acción 7 — RINFO exprés: escribe los códigos SAP en la ventana.", "INFO")
         VentanaRinfoExpres(self, buscar=self._rx_buscar, generar=self._rx_generar, descargar=self._rx_descargar,
-                           telefono=self._rx_telefono_de)
+                           telefono=self._rx_telefono_de, reactivar=self._rx_reactivar)
 
     # ── Buscar (en un hilo, lo llama la ventana) ──────────────────────────────────────────────────────────────
     def _rx_buscar(self, codigos):
@@ -48,7 +48,14 @@ class AccionRinfoExpres:
         if loc["purchasing"]:
             det = RX.leer_detalle(loc["purchasing"][0], list(loc["encontrados"]))
             datos["con_escalas"] = [m for m, d in det.items() if d["escalas"]]
-            datos["de_baja"] = [m for m, d in det.items() if not d["escalas"] and not d["centros"]]
+            # (v10.4.48) Dados de baja en todos sus hoteles: también los que tienen el Registro Info entero marcado
+            # (H1 AJ), que leer_detalle no devuelve; con su número de Registro Info y los hoteles bloqueados.
+            try:
+                datos["bajas"] = RX.leer_bajas(loc["purchasing"][0], list(loc["encontrados"]))
+            except Exception:  # noqa: BLE001 — sin el detalle, el aviso de siempre
+                datos["bajas"] = {}
+            datos["de_baja"] = [m for m in loc["encontrados"]
+                                if m in datos["bajas"] or (m in det and not det[m]["escalas"] and not det[m]["centros"])]
             datos["detalle"] = {m: d for m, d in det.items() if not d["escalas"] and d["centros"]}
             datos["avisos_purchasing"] = self._rx_avisos_purchasing(tarifas, loc)
         if not datos["detalle"] and loc["sin_registro"]:
@@ -187,6 +194,16 @@ class AccionRinfoExpres:
             if tel:
                 return tel, os.path.basename(ultima)
         return "", ""
+
+    def _rx_reactivar(self, parent, bajas, proveedor):
+        """(v10.4.48) La guía de SAP para quitar la marca de borrado (la del RINFO completo), con los Registros Info."""
+        from app.rinfo.ventanas_rinfo import VentanaMaterialesParaReactivar
+        self.log_consola("RINFO exprés: cómo quitar la marca de borrado en SAP de "
+                         + ", ".join(f"{m} (Registro Info {b['registro'] or '?'})" for m, b in bajas.items()) + ".",
+                         "INFO")
+        return VentanaMaterialesParaReactivar(parent, {m: b["registro"] for m, b in bajas.items()},
+                                              {m: b["texto"] for m, b in bajas.items()},
+                                              {m: b["centros"] for m, b in bajas.items()}, proveedor=proveedor)
 
     def _rx_descargar(self, nombre_proveedor):
         from app.rinfo.ventanas_rinfo import VentanaInstruccionesSAP
