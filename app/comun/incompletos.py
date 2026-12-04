@@ -66,3 +66,14 @@ def contar_por_generar(carpeta_tarifas: str) -> int:
                        and not e.name.startswith("~$"))
     except (OSError, TypeError):
         return 0
+
+
+def contar_por_renombrar(carpeta_tarifas: str) -> int:
+    """(v10.4.52, petición de Víctor, 4 dic 2026) Los .xls de TARIFAS que aún no se llaman TARIFA.xls: el número azul
+    del recuadro «Estado de TARIFA.xls»."""
+    try:
+        with os.scandir(carpeta_tarifas) as it:
+            return sum(1 for e in it if e.is_file() and e.name.lower().endswith(".xls")
+                       and not e.name.startswith("~$") and e.name.lower() != "tarifa.xls")
+    except (OSError, TypeError):
+        return 0
