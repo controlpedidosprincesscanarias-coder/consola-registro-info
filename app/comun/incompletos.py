@@ -77,3 +77,14 @@ def contar_por_renombrar(carpeta_tarifas: str) -> int:
                        and not e.name.startswith("~$") and e.name.lower() != "tarifa.xls")
     except (OSError, TypeError):
         return 0
+
+
+def contar_tarifa_xls(carpeta_tarifas: str) -> int:
+    """(v10.4.56, petición de Víctor, 4 dic 2026: «en la Acción 3 solo se debe indicar cuando exista una tarifa inicial
+    para generar… el Excel TARIFA.xls; en otro color, no en rojo») 1 si en TARIFAS está TARIFA.xls, si no 0: el número
+    verde del botón 3."""
+    try:
+        with os.scandir(carpeta_tarifas) as it:
+            return int(any(e.is_file() and e.name.lower() == "tarifa.xls" for e in it))
+    except (OSError, TypeError):
+        return 0

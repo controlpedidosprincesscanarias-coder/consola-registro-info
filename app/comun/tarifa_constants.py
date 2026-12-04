@@ -453,3 +453,5 @@ TABLA_IGIC_GRUPO_COMPRAS = {
 # [INCOMPLETO] (rojo, el mismo en los dos botones para saber cuál es cuál).
 C_N_POR_GENERAR = "#1E6FD9"
 C_N_INCOMPLETAS = "#D32F2F"
+# (v10.4.56) Botón 3: TARIFA.xls lista para generar (verde, distinto del rojo de las [INCOMPLETO])
+C_N_TARIFA_XLS = "#2E8B57"
