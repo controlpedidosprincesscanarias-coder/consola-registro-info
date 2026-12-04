@@ -509,6 +509,11 @@ class ClienteCatalogo:
         """(v10.4.32, web v1.20.89) Rellena en la web solo las equivalencias que allí están vacías."""
         return self._peticion("POST", "/admin/catalogo/equivalencias/completar", {"filas": filas}, timeout=120)
 
+    def fijar_equivalencias(self, filas):
+        """(v10.4.56, web v1.20.94) Guarda las equivalencias revisadas al terminar una tarifa: sobrescribe la de la web
+        y un valor vacío (None) la borra."""
+        return self._peticion("POST", "/admin/catalogo/equivalencias/fijar", {"filas": filas}, timeout=120)
+
     def lote(self, origen, filas, simular, proveedor_tarifa=None, archivo=None, sincronizado_desde=None,
              renombres_proveedor=None):
         cuerpo = {"origen": origen, "simular": bool(simular), "filas": filas}

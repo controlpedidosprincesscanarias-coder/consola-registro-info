@@ -203,6 +203,8 @@ class PublicarCatalogoWeb:
         con la de Catálogo Asignaciones: lo de la web baja al Excel (manda la web) y lo que solo tiene el Excel sube
         (la web solo rellena las vacías). Nunca para el envío: si algo falla, se dice en la consola y se sigue."""
         log = self.log_consola
+        # (v10.4.56) Primero, las equivalencias revisadas en la ventana de la tarifa que no llegaron a la web.
+        pendientes = self._enviar_equivalencias_pendientes(os.path.dirname(ruta_local), cliente)
         try:
             web = equivalencias_web.de_la_web(cliente.equivalencias())
         except W.ErrorWeb as e:
@@ -224,6 +226,11 @@ class PublicarCatalogoWeb:
                     "(se añadirá al regenerarlo).", "INFO")
                 return
             bajar, subir = equivalencias_web.fusionar(locales, web)
+            # (v10.4.56) Las revisadas al terminar una tarifa que aún no han llegado a la web no se pisan con lo de
+            # la web ni se «completan»: van con /fijar en cuanto se pueda.
+            for d in pendientes:
+                bajar.pop(d, None)
+            subir = [f for f in subir if f["codigo_dali"] not in pendientes]
             if bajar:
                 try:
                     escritas, no_estan = catalogo_local.escribir_campos(
@@ -249,6 +256,40 @@ class PublicarCatalogoWeb:
             if r.get("completadas"):
                 log(f"  ⬆ Equivalencias: {r['completadas']} del Excel completada(s) en Catálogo Asignaciones "
                     "(estaban vacías en la web).", "OK")
+
+    def _enviar_equivalencias_pendientes(self, carpeta_recursos, cliente=None):
+        """(v10.4.56) Envía a Catálogo Asignaciones (POST /admin/catalogo/equivalencias/fijar) las equivalencias
+        guardadas en el Excel desde la ventana «Equivalencias DALI → SAP» que aún no han llegado. Devuelve los códigos
+        DALI que siguen pendientes. Nunca lanza: si falla, se dice en la consola y se reintenta la próxima vez."""
+        from app.comun import equivalencias_tarifa as EQ
+        log = self.log_consola
+        pendientes = EQ.leer_pendientes(carpeta_recursos)
+        if not pendientes:
+            return set()
+        if cliente is None:
+            cliente = self._conectar_catalogo_web("guardar las equivalencias en Catálogo Asignaciones")
+            if cliente is None:
+                log(f"  ⚠ Equivalencias: {len(pendientes)} pendiente(s) de enviar a Catálogo Asignaciones; se "
+                    "enviarán con el próximo envío.", "WARN")
+                return set(pendientes)
+        try:
+            r = cliente.fijar_equivalencias(EQ.para_web(pendientes))
+        except W.ErrorWeb as e:
+            if e.codigo == 404:
+                log("  ⚠ Equivalencias: Catálogo Asignaciones todavía no admite guardarlas desde la Consola (necesita "
+                    "la web v1.20.94). Quedan en el Excel y se enviarán cuando se actualice.", "WARN")
+            else:
+                log(f"  ⚠ Equivalencias: no se han podido enviar a Catálogo Asignaciones ({e}); se enviarán con el "
+                    "próximo envío.", "WARN")
+            return set(pendientes)
+        except Exception as e:  # noqa: BLE001
+            log(f"  ⚠ Equivalencias: fallo inesperado al enviarlas a Catálogo Asignaciones ({e}).", "WARN")
+            return set(pendientes)
+        quedan = EQ.quitar_pendientes(carpeta_recursos, pendientes)
+        n_no = int(r.get("no_encontrados_total") or 0)
+        log(f"  ⬆ Equivalencias: {len(pendientes) - n_no} guardada(s) en Catálogo Asignaciones"
+            + (f"; {n_no} código(s) DALI no están en la web." if n_no else "."), "OK")
+        return set(quedan)
 
     def _quedarse_codigo_de_la_web(self, ruta_local, rechazados, local):
         """(19 nov 2026, petición de Víctor) La web no cambia un código de proveedor que ya tiene guardado y es

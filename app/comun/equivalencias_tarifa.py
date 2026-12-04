@@ -1,0 +1,197 @@
+# -*- coding: utf-8 -*-
+"""
+equivalencias_tarifa.py — (v10.4.56) Revisar las equivalencias («Conversión DALI - SAP») de los artículos de una
+tarifa al terminarla, antes de crear el Registro Info. Sin tkinter: la ventana está en app/ui/ventana_equivalencias.py
+y la orquesta App._revisar_equivalencias_tarifa (app/principal/accion_tarifa.py).
+
+Petición de Víctor (4 dic 2026): «una vez limpiada por completo la nueva tarifa y eliminado [INCOMPLETO] del nombre,
+antes de darla por buena para crear RINFO, aparezca una ventana muy curiosa, funcional y profesional en la cual nos
+indique código DALI - nombre DALI - código SAP - nombre SAP y por último la equivalencia… siempre la posibilidad de
+cambiarla», y «también la unidad de medida de ambos, para saber exactamente la equivalencia correcta». Decisión de
+Víctor: la ventana sale siempre. Lo guardado va a catalogo-dali-completo.xlsx y a Catálogo Asignaciones
+(POST /admin/catalogo/equivalencias/fijar, web v1.20.94), que ya no tiene agente ni «Pegar equivalencias».
+
+Si la web no se alcanza (o es anterior a la v1.20.94), lo guardado queda apuntado en
+RECURSOS/consola_equivalencias_pendientes.json y se vuelve a enviar antes de la sincronización de cada envío: si no,
+esa sincronización (en la que manda la web) devolvería al Excel el valor antiguo.
+
+Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de
+Víctor Alejandro Martín Andrade (VAMA).
+"""
+import json
+import os
+import re
+
+from app.comun import equivalencias_web as EW
+
+FILA_PRIMERA_TARIFA = 8          # la tabla de la TARIFA final empieza en la fila 8 (cabecera en la 7)
+NOMBRE_PENDIENTES = "consola_equivalencias_pendientes.json"
+_NUMERO = re.compile(r"^\d+([.,]\d+)?$")
+
+
+def _texto(v):
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return " ".join(str(v).split())
+
+
+def codigos_de_tarifa(ruta):
+    """[(dali, sap, descripción, formato)] de la TARIFA final (A = SAP, B = DALI, D = descripción, E = formato) desde
+    la fila 8, sin repetir el DALI y en el orden de la tarifa."""
+    import openpyxl
+    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        ws = wb["TARIFA"] if "TARIFA" in wb.sheetnames else wb.active
+        vistos, salida = set(), []
+        for fila in ws.iter_rows(min_row=FILA_PRIMERA_TARIFA, values_only=True):
+            if not fila or len(fila) < 2:
+                continue
+            dali = EW.codigo_dali(fila[1])
+            if dali is None or dali in vistos:
+                continue
+            vistos.add(dali)
+            sap = _texto(fila[0])
+            salida.append((dali, sap, _texto(fila[3]) if len(fila) > 3 else "",
+                           _texto(fila[4]) if len(fila) > 4 else ""))
+        return salida
+    finally:
+        wb.close()
+
+
+def filas_ventana(codigos, catalogo):
+    """Una fila por artículo de la tarifa con los datos del catálogo ({dali: datos} de catalogo_local.leer_catalogo):
+    {dali, nombre_dali, ud_dali, sap, nombre_sap, ud_sap, conversion, en_catalogo}. Lo que no esté en el catálogo
+    sale con lo de la tarifa (descripción y formato) y no se puede guardar."""
+    filas = []
+    for dali, sap, desc, formato in codigos:
+        d = catalogo.get(dali)
+        if d:
+            sap_cat = _texto(d.get("cod_sap"))
+            filas.append({"dali": dali, "nombre_dali": _texto(d.get("descripcion")) or desc,
+                          "ud_dali": _texto(d.get("unidad")) or formato, "sap": sap_cat or sap,
+                          "nombre_sap": _texto(d.get("desc_sap")), "ud_sap": _texto(d.get("unidad_sap")),
+                          "conversion": EW.normalizar(d.get("conversion")), "en_catalogo": True})
+        else:
+            filas.append({"dali": dali, "nombre_dali": desc, "ud_dali": formato, "sap": sap, "nombre_sap": "",
+                          "ud_sap": "", "conversion": None, "en_catalogo": False})
+    return filas
+
+
+def mostrar(valor):
+    """Cómo se ve una equivalencia en la ventana: con coma decimal (0,7) y «NO»; vacía → ""."""
+    v = EW.normalizar(valor)
+    return "" if v is None else v.replace(".", ",")
+
+
+def validar(texto):
+    """Lo que se escribe en la casilla: vacío (sin equivalencia), un número mayor que 0 (1, 1000, 0,7) o «NO».
+    Devuelve el valor normalizado (como la web) o None si está vacío; ValueError si no vale."""
+    t = (texto or "").strip()
+    if not t:
+        return None
+    if t.upper() == "NO":
+        return "NO"
+    if not _NUMERO.match(t) or float(t.replace(",", ".")) <= 0:
+        raise ValueError("escribe un número mayor que 0 (1, 1000, 0,7…) o NO")
+    return EW.normalizar(t)
+
+
+def misma_unidad(fila):
+    """True si la unidad DALI y la SAP son la misma (KG y KG, UN y UN…): la equivalencia suele ser 1."""
+    a, b = _texto(fila.get("ud_dali")).upper(), _texto(fila.get("ud_sap")).upper()
+    return bool(a) and a == b
+
+
+def cambios(filas, escritos):
+    """{dali: valor normalizado o None (borrarla)} de lo escrito ({dali: texto}) que es distinto de lo que había.
+    Solo artículos del catálogo; lo que no vale (ValueError) no entra (la ventana no deja guardar con errores)."""
+    salida = {}
+    por_dali = {f["dali"]: f for f in filas}
+    for dali, texto in escritos.items():
+        fila = por_dali.get(dali)
+        if not fila or not fila["en_catalogo"]:
+            continue
+        try:
+            valor = validar(texto)
+        except ValueError:
+            continue
+        if valor != fila["conversion"]:
+            salida[dali] = valor
+    return salida
+
+
+def errores(escritos):
+    """{dali: mensaje} de lo escrito que no vale."""
+    malos = {}
+    for dali, texto in escritos.items():
+        try:
+            validar(texto)
+        except ValueError as e:
+            malos[dali] = str(e)
+    return malos
+
+
+def resumen(filas):
+    """(total, con equivalencia, sin equivalencia, misma unidad sin equivalencia)."""
+    con = sum(1 for f in filas if f["conversion"] is not None)
+    sin_misma = sum(1 for f in filas if f["conversion"] is None and misma_unidad(f))
+    return len(filas), con, len(filas) - con, sin_misma
+
+
+def para_web(cambios_):
+    """[{codigo_dali, valor}] para POST /admin/catalogo/equivalencias/fijar (None borra)."""
+    return [{"codigo_dali": d, "valor": v} for d, v in sorted(cambios_.items())]
+
+
+# ── Pendientes de enviar a la web ─────────────────────────────────────────────────────────────────────────────
+def ruta_pendientes(carpeta_recursos):
+    return os.path.join(carpeta_recursos, NOMBRE_PENDIENTES)
+
+
+def leer_pendientes(carpeta_recursos):
+    """{dali: valor o None} guardados en el Excel que aún no han llegado a la web."""
+    try:
+        with open(ruta_pendientes(carpeta_recursos), encoding="utf-8") as f:
+            datos = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    salida = {}
+    for k, v in (datos.get("pendientes") or {}).items():
+        dali = EW.codigo_dali(k)
+        if dali is not None:
+            salida[dali] = EW.normalizar(v)
+    return salida
+
+
+def anotar_pendientes(carpeta_recursos, cambios_):
+    """Junta `cambios_` con los que ya estaban pendientes (el último manda)."""
+    todos = leer_pendientes(carpeta_recursos)
+    todos.update(cambios_)
+    _escribir_pendientes(carpeta_recursos, todos)
+    return todos
+
+
+def quitar_pendientes(carpeta_recursos, enviados):
+    """Quita los que ya han llegado a la web (si no han cambiado mientras tanto)."""
+    todos = leer_pendientes(carpeta_recursos)
+    for dali, valor in enviados.items():
+        if dali in todos and todos[dali] == valor:
+            del todos[dali]
+    _escribir_pendientes(carpeta_recursos, todos)
+    return todos
+
+
+def _escribir_pendientes(carpeta_recursos, todos):
+    ruta = ruta_pendientes(carpeta_recursos)
+    if not todos:
+        try:
+            os.remove(ruta)
+        except OSError:
+            pass
+        return
+    tmp = ruta + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"pendientes": {str(d): v for d, v in sorted(todos.items())}}, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, ruta)

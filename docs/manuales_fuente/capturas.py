@@ -108,7 +108,7 @@ import tarifa_app  # noqa: E402
 # El inicio de sesión de Catálogo Asignaciones (sin red) se fotografía aparte (c_login); aquí se entra sin él.
 tarifa_app.App._iniciar_sesion_consola = lambda self: (self.deiconify(), self._tras_iniciar_sesion())
 # La versión que se enseña es la del .exe que llevará este manual (en el código fuente, APP_VERSION es la antigua).
-tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.54")
+tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.56")
 _crear_catalogo_demo()
 
 
@@ -352,6 +352,10 @@ def pasos(app):
         ("c_rinfo_expres", lambda: _rinfo_expres_demo(app), lambda v: [
             (v._ent_codigos, 1, "b"), (v._btn_modo["oferta"].master, 2, "r"), (v._frm_material, 3, "r"),
             (v._cv, 4, "l"), (v._btn_generar, 5, "t")]),
+        ("c_equivalencias", lambda: _equivalencias_demo(app), lambda v: [
+            (v._chips["total"].master.master, 1, "l"), (caja(v, v._var_solo_sin_cb), 2, "r"), (v._btn_uno, 3, "l"),
+            (v._rejilla.grid_slaves(row=0, column=2)[0], 4, "l"),
+            (caja(v, v._celdas[30196], v._celdas[30999]), 5, "b"), (caja(v, v._btn_guardar), 6, "t")]),
         ("c_rinfo_sustituir", lambda: _sustituir_demo(app), lambda v: [
             (caja(v, v._filas_salen[0], v._filas_salen[-1]), 1, "r"),
             (v._ent_precio["10509021"], 2, "l"), (v._ent_ini, 3, "b"), (v._frm_hoteles, 4, "r"),
@@ -374,7 +378,7 @@ def pasos(app):
          lambda v: [(B(v, "Valores escritos").master, 1, "ir"), (boton(v, "Sí, abrir ahora"), 2, "t")]),
         ("c_consulta_manual", lambda: VentanaConsultaManual(app, "códigos SAP faltantes", app.log_consola),
          lambda v: [(de_clase(v, "Entry"), 1, "ir"), (de_clase(v, "Canvas"), 2, "ir"), (boton(v, "Abrir el manual"), 3, "tr"), (boton(v, "Guardar una copia"), 4, "tl")]),
-        ("c_actualizacion", lambda: VentanaActualizacion(app, {"version": "10.4.56", "notas": "## What's Changed\n* Mejoras en la "
+        ("c_actualizacion", lambda: VentanaActualizacion(app, {"version": "10.4.58", "notas": "## What's Changed\n* Mejoras en la "
                                                          "consulta del manual by @x in #12\n* Correcciones menores by @x in #13",
                                                          "url_exe": "", "url_sha": ""}, tarifa_app.APP_VERSION, app.log_consola),
          lambda v: [(de_clase(v, "Text"), 1, "ir"), (boton(v, "Actualizar ahora"), 2, "t"), (boton(v, "Más tarde"), 3, "t")]),
@@ -422,6 +426,27 @@ def _rinfo_expres_demo(app):
     v._precio["10509011"].set("1,85")
     v.update()
     v._refrescar()
+    return v
+
+
+def _equivalencias_demo(app):
+    """(v10.4.56) «Equivalencias DALI → SAP» al terminar una tarifa (datos inventados, sin archivos)."""
+    from app.ui.ventana_equivalencias import VentanaEquivalencias
+    datos = [(30196, "ACEITE OLIVA VIRGEN EXTRA 5L DEMO", "GARRAFA", "10509101", "ACEITE OLIVA V.E.", "L", None),
+             (30168, "LECHUGA ICEBERG DEMO", "KG", "10509102", "LECHUGA ICEBERG", "KG", "1"),
+             (30200, "SAL FINA 1KG DEMO", "UN", "10509103", "SAL FINA", "UN", None),
+             (30210, "LECHE ENTERA BRIK 1L DEMO", "CAJA", "10509104", "LECHE ENTERA", "L", "6"),
+             (30222, "HUEVOS M DEMO", "DOCENA", "10509105", "HUEVO M", "UN", "12"),
+             (30230, "TOMATE PERA DEMO", "KG", "10509106", "TOMATE PERA", "KG", "1"),
+             (30245, "AGUA MINERAL 0,5L DEMO", "PACK", "10509107", "AGUA MINERAL 0,5L", "UN", "NO"),
+             (30250, "QUESO TIERNO DEMO", "PIEZA", "10509108", "QUESO TIERNO", "KG", "0.7"),
+             (30999, "ARTICULO NUEVO DEMO", "CAJA", "", "", "", None)]
+    filas = [{"dali": d, "nombre_dali": n, "ud_dali": u, "sap": s, "nombre_sap": ns, "ud_sap": us, "conversion": c,
+              "en_catalogo": bool(s)} for d, n, u, s, ns, us, c in datos]
+    v = VentanaEquivalencias(app, filas, ruta_tarifa=os.path.join(TARIFAS, "SUMINISTROS DEMO SL [04-12-2026].xlsx"))
+    v.geometry("1240x600")
+    v._vars[30196].set("5")
+    v.update()
     return v
 
 
