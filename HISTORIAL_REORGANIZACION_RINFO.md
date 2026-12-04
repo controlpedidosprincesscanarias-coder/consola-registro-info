@@ -2149,6 +2149,19 @@ Víctor, con una captura (4 .xls en TARIFAS y un «4» azul en el botón 3): «e
 
 ---
 
+## 129. «Seleccionar proveedor SAP»: no respondía (error de geometría) y el 100 % se elige solo (4 dic 2026, próxima compilación: v10.4.54) — PR en GitHub
+
+Víctor, con una captura de «Seleccione el proveedor SAP correcto» (BIMBO DONUTS CANARIAS SLU al 100 % y tres DEL - BIMBO al 95 %) y «Crear Registro Info» abierto dos veces: «¿no debería coger directamente el 100 % y omitir el resto? En caso de tener que ser así, ¿por qué no funciona cuando pulso el primero? Se queda parado».
+
+- **Error que ya estaba (commit propio):** `_dialogo_seleccion_proveedor` colocaba la ventana con `geometry("560+360+204")`, que no es válida (falta el alto). Tk lanzaba un error justo después de pintar los botones y antes de esperar la respuesta: la ventana se quedaba a la vista, pero lo que se pulsara ya no lo esperaba nadie. Ahora «560x<alto>+x+y». Probado pulsando de verdad el primer proveedor en Xvfb (la prueba fallaba con el error de geometría).
+- **Una sola coincidencia al 100 %:** se elige sin preguntar y la consola lo dice («coincidencia exacta (100 %), sin preguntar»). Con dos al 100 % o ninguna, se pregunta como siempre.
+- **Sin dos «Crear Registro Info» a la vez:** si la ventana de elegir tarifa (o su diálogo del proveedor) se ve, volver a pulsar el acceso rápido la trae delante en vez de abrir otra, que se quedaba con el control. El diálogo pide el control cuando ya se ve.
+- Manual: texto de «Continuar» en el capítulo 7; regenerado y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_proveedor_exacto.py` (5). Total: 532.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

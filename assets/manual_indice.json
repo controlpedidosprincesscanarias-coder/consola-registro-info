@@ -118,7 +118,7 @@
   {
    "capitulo": "7. Crear el Registro Info (RINFO)",
    "titulo": "7. Crear el Registro Info (RINFO)",
-   "texto": "Con la TARIFA ya completa (sin [INCOMPLETO]), pulsa el acceso rápido Crear / Actualizar Registro Info SAP.\n(1) TARIFAS finales disponibles (no salen las [INCOMPLETO] ni los RINFO).\n(2) Continuar: la consola busca el proveedor en Proveedores.xlsx y un Purchasing compatible en TARIFAS.",
+   "texto": "Con la TARIFA ya completa (sin [INCOMPLETO]), pulsa el acceso rápido Crear / Actualizar Registro Info SAP.\n(1) TARIFAS finales disponibles (no salen las [INCOMPLETO] ni los RINFO).\n(2) Continuar: la consola busca el proveedor en Proveedores.xlsx y un Purchasing compatible en TARIFAS. Si hay varios proveedores parecidos y solo uno coincide al 100 %, lo elige sin preguntar; si no, te deja elegir el bueno. Si ya tienes abierta esta ventana y vuelves a pulsar el acceso rápido, la consola te trae delante la que está abierta en vez de abrir otra.",
    "pagina": 23
   },
   {

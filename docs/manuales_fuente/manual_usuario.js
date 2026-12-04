@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.50";
+const V = process.env.VERSION || "v 10.4.52";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -213,7 +213,7 @@ s.push(...recuadro("nota", "Catálogo DALI completo", ["Al completar una TARIFA,
 s.push(h1("7. Crear el Registro Info (RINFO)"));
 s.push(p("Con la TARIFA ya completa (sin [INCOMPLETO]), pulsa el acceso rápido **Crear / Actualizar Registro Info SAP**."));
 s.push(...imagen("c_rinfo_tarifa", 12, "Elegir la TARIFA."));
-s.push(...leyenda([[1, "TARIFAS finales disponibles (no salen las [INCOMPLETO] ni los RINFO)."], [2, "**Continuar**: la consola busca el proveedor en Proveedores.xlsx y un Purchasing compatible en TARIFAS."]]));
+s.push(...leyenda([[1, "TARIFAS finales disponibles (no salen las [INCOMPLETO] ni los RINFO)."], [2, "**Continuar**: la consola busca el proveedor en Proveedores.xlsx y un Purchasing compatible en TARIFAS. Si hay varios proveedores parecidos y **solo uno coincide al 100 %**, lo elige sin preguntar; si no, te deja elegir el bueno. Si ya tienes abierta esta ventana y vuelves a pulsar el acceso rápido, la consola te trae delante la que está abierta en vez de abrir otra."]]));
 s.push(h2("Si el proveedor ya tiene Registros Info en SAP (Purchasing encontrado)"));
 s.push(p("Si en TARIFAS hay un **Purchasing Info Records.xlsx** de ese proveedor (descargado de SAP), la consola lo usa como base: conserva los registros que ya existen, actualiza precios y fechas y añade los materiales nuevos de la tarifa."));
 s.push(...recuadro("importante", "Descarga el Purchasing después de cada importación", ["El Purchasing tiene que estar **descargado después de importar en SAP el RINFO anterior** de ese proveedor. Con uno de antes, los materiales que ese RINFO ya creó salen otra vez como nuevos y SAP contesta **«Ya existe el registro Info de compras…»**.",
