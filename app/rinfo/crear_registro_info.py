@@ -188,8 +188,55 @@ def iniciar_crear_registro_info(app, carpeta_proyecto: str):
             f"📁  Carpeta revisada:\n   {carpeta_tarifas}")
         return
 
+    # (v10.4.54, caso real del 4 dic 2026) Si ya hay un «Crear Registro Info» abierto, se trae delante en vez de
+    # abrir otro: la segunda ventana se quedaba con el control (grab) y la del proveedor SAP de la primera dejaba
+    # de responder («se queda parado»).
+    # Solo cuenta si se ve (ella o su ventana hija): después de elegir la tarifa se oculta y el flujo sigue en otras
+    # ventanas; oculta, se abre otra como siempre.
+    abierta = getattr(app, "_ventana_crear_registro_info", None)
+    if _se_ve(abierta):
+        _log(app, "Crear Registro Info ya está abierto: se trae delante.", "INFO")
+        _traer_delante(abierta)
+        return
     ventana = VentanaSeleccionTarifa(app, archivos, carpeta_tarifas)
+    app._ventana_crear_registro_info = ventana
     app.wait_window(ventana)
+
+
+def _se_ve(ventana):
+    """True si la ventana existe y se ve, o tiene abierta una ventana hija que se ve."""
+    try:
+        if ventana is None or not ventana.winfo_exists():
+            return False
+        return bool(ventana.winfo_viewable()) or any(
+            isinstance(w, tk.Toplevel) and w.winfo_viewable() for w in ventana.winfo_children())
+    except tk.TclError:
+        return False
+
+
+def _traer_delante(ventana):
+    """Trae delante la ventana y, si tiene una ventana hija abierta (p. ej. «Seleccionar proveedor SAP»), esa."""
+    hijas = [w for w in ventana.winfo_children() if isinstance(w, tk.Toplevel) and w.winfo_viewable()]
+    destino = hijas[-1] if hijas else ventana
+    try:
+        if not ventana.winfo_viewable() and not hijas:
+            ventana.deiconify()
+        destino.lift()
+        destino.focus_force()
+    except tk.TclError:
+        pass
+
+
+def _al_frente_con_control(dlg):
+    """(v10.4.54) Muestra el diálogo delante, le da el foco y el control (grab) cuando ya es visible."""
+    try:
+        dlg.deiconify()
+        dlg.lift()
+        dlg.update()                 # que ya se vea (sin wait_visibility, que se colgaría si no llegara a verse)
+        dlg.grab_set()
+        dlg.focus_force()
+    except tk.TclError:
+        pass
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  PASO 1 — VENTANA DE SELECCIÓN DE TARIFA
@@ -341,10 +388,14 @@ class VentanaSeleccionTarifa(tk.Toplevel):
                  f"Proveedores.xlsx — {len(candidatos)} coincidencia(s) (≥{UMBRAL_SIMILITUD}%).",
                  "INFO")
 
-            if len(candidatos) == 1:
-                _, nombre_sap, codigo_sap = candidatos[0]
+            exactos = [c for c in candidatos if c[0] >= 100]
+            if len(candidatos) == 1 or len(exactos) == 1:
+                # (v10.4.54, petición de Víctor, 4 dic 2026: «¿no debería coger directamente el 100 % y omitir el
+                # resto?») Una sola coincidencia exacta: se elige sin preguntar.
+                _, nombre_sap, codigo_sap = (candidatos if len(candidatos) == 1 else exactos)[0]
                 _log(self._parent,
-                     f"Proveedor SAP: «{nombre_sap}» [cód. {codigo_sap}]", "OK")
+                     f"Proveedor SAP: «{nombre_sap}» [cód. {codigo_sap}]"
+                     + (" — coincidencia exacta (100 %), sin preguntar." if len(candidatos) > 1 else ""), "OK")
             elif len(candidatos) > 1:
                 nombre_sap, codigo_sap = self._dialogo_seleccion_proveedor(
                     nombre_proveedor_tarifa, candidatos)
@@ -418,7 +469,6 @@ class VentanaSeleccionTarifa(tk.Toplevel):
         dlg.title("Seleccionar proveedor SAP")
         dlg.configure(bg=C_BG)
         dlg.resizable(False, False)
-        dlg.grab_set()
         dlg.transient(self)
 
         hdr_d = tk.Frame(dlg, bg="#285FA8", pady=10, padx=16)
@@ -474,6 +524,9 @@ class VentanaSeleccionTarifa(tk.Toplevel):
         # error aquí, después de pintar los botones y antes de esperar la respuesta, así que pulsar un proveedor no
         # hacía nada: «se queda parado»)
         dlg.geometry(f"{w}x{dlg.winfo_reqheight()}+{(sw - w) // 2}+{dlg.winfo_screenheight() // 5}")
+        # (v10.4.54, caso real: la ventana quedaba sin responder) Delante, con el foco y con el control (grab) ya
+        # visible: antes el grab se pedía con la ventana aún sin mostrar.
+        _al_frente_con_control(dlg)
         self.wait_window(dlg)
 
         return (resultado[0], resultado[1])
