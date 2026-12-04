@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.40";
+const V = process.env.VERSION || "v 10.4.42";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -313,7 +313,7 @@ s.push(...pasos(["Si un dato (datos SAP, precio o código de proveedor) solo ha 
   "Si solo ha cambiado en la consola, se envía a la web.",
   "Si ha cambiado en los dos sitios, **gana la última modificación**. La consola lo dice en la ventana de la consola («gana la web» o «gana la Consola»)."]));
 s.push(...recuadro("importante", "Con el catálogo abierto en Excel", ["Si tienes **catalogo-dali-completo.xlsx** abierto, la consola no puede copiar lo de la web y lo avisa. Mientras tanto, esos datos tampoco se envían, para no pisar los de la web; se copiarán la próxima vez, con el archivo cerrado."]));
-s.push(...recuadro("nota", "Al terminar", ["La consola dice si la web y tu catálogo coinciden. Si quedan diferencias (artículos irregulares que la web no aplica), te dice cuántas.",
+s.push(...recuadro("nota", "Al terminar", ["La consola dice si la web y tu catálogo coinciden. Si quedan diferencias (artículos irregulares que la web no aplica), te dice cuántas y, debajo, **cuáles**: una línea por artículo con el código DALI, el dato y su valor en la web y en tu Excel (por ejemplo, «DALI 1234 (Datos DALI): proveedor web «BTV SL» · Excel «BTV SL (PERSEO)»»), hasta 20. Revísalos en DALI o en la web.",
   "En la web nunca se borra nada desde la consola, y un precio o un código de proveedor vacío en tu catálogo no borra el de la web."]));
 s.push(...recuadro("nota", "Si cambias el proveedor asignado", ["Cuando un artículo pasa a otro **proveedor asignado** en DALI, su **precio** y su **código de proveedor** se vacían en tu catálogo y en la web, porque eran del proveedor anterior. Los rellena la próxima TARIFA del proveedor nuevo (Acción 3).",
   "Si el proveedor asignado lo puso un **presupuesto de Activo Operacional**, manda el presupuesto: la consola no lo vuelve al de DALI ni vacía su precio."]));
