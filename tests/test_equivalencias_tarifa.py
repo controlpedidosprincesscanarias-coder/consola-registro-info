@@ -359,3 +359,52 @@ class TestEsperaDatosSap(unittest.TestCase):
         app._eq_barra_terminar()
         self.assertEqual(b.ocupados, 0)
         self.assertEqual(b.eventos[-2], ("completado", "TARIFA preparada para crear el Registro Info"))
+
+
+@unittest.skipUnless(HAY_TK, "sin tkinter")
+class TestScrollVentana(unittest.TestCase):
+    """(v10.4.60, caso real de Víctor) La rueda no movía la tabla, al bajar con el cursor la tabla no le seguía y la
+    ventana salía primero pequeña arriba a la izquierda."""
+
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.geometry("200x100+0+0")       # visible, como la Consola (la ventana es transient de ella)
+        filas = [{"dali": 30000 + i, "nombre_dali": f"ARTICULO DEMO {i}", "ud_dali": "KG", "sap": str(10500000 + i),
+                  "nombre_sap": f"MATERIAL DEMO {i}", "ud_sap": "KG", "conversion": "1", "en_catalogo": True}
+                 for i in range(80)]
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+        self.v = VentanaEquivalencias(self.root, filas)
+        self.v.geometry("900x400")
+        self.v.update()
+
+    def tearDown(self):
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
+        gc.collect()
+
+    def test_pasos_de_la_rueda(self):
+        from app.ui.rueda_raton import pasos
+        self.assertEqual([pasos(-120), pasos(120), pasos(-240), pasos(-30), pasos(30), pasos(0)], [1, -1, 2, 1, -1, 0])
+
+    def test_la_rueda_sobre_una_fila_mueve_la_tabla(self):
+        celda = self.v._celdas[30005]
+        self.assertEqual(self.v._canvas.yview()[0], 0.0)
+        celda.event_generate("<MouseWheel>", delta=-120 * 5, x=5, y=5)
+        self.v.update()
+        self.assertGreater(self.v._canvas.yview()[0], 0.0)
+
+    def test_al_bajar_con_intro_la_tabla_acompana(self):
+        orden = self.v._filas_visibles()
+        for dali in orden[:-1]:
+            self.v._siguiente(dali, 1)
+        self.v.update()
+        ultima = self.v._celdas[orden[-1]]
+        y_ultima = ultima.winfo_rooty() - self.v._canvas.winfo_rooty()
+        self.assertGreater(self.v._canvas.yview()[0], 0.5)
+        self.assertLessEqual(y_ultima + ultima.winfo_height(), self.v._canvas.winfo_height() + 1)   # se ve entera
+
+    def test_sale_ya_con_su_tamano(self):
+        self.assertEqual(self.v.state(), "normal")
+        self.assertGreater(self.v.winfo_width(), 300)
