@@ -54,12 +54,16 @@ def estado_boton(boton, activo, color):
 
 
 class VentanaRinfoExpres(tk.Toplevel):
-    def __init__(self, parent, buscar, generar, descargar=None, hoy=None, texto_inicial="", telefono=None):
+    def __init__(self, parent, buscar, generar, descargar=None, hoy=None, texto_inicial="", telefono=None,
+                 reactivar=None):
         super().__init__(parent)
         self.title(TITULO)
         self.configure(bg=C_BG)
         cargar_icono_ventana(self)
         self._buscar, self._generar, self._descargar = buscar, generar, descargar
+        # (v10.4.48) reactivar(parent, bajas, (código, nombre del proveedor)): la guía de SAP para quitar la marca de
+        # borrado de los dados de baja
+        self._reactivar = reactivar
         # (2 dic 2026, petición de Víctor) telefono(nombre_sap, codigo_sap) → (teléfono, de dónde sale): se llama en un
         # hilo cada vez que cambia el proveedor elegido desde cero
         self._buscar_telefono = telefono
@@ -270,8 +274,19 @@ class VentanaRinfoExpres(tk.Toplevel):
             self._etiqueta(f"✘ {cod}  es de otro proveedor ({otro}): no se puede mezclar", False)
         for cod in self._datos.get("fuera", []):
             self._etiqueta(f"✘ {cod}  no está en el Purchasing elegido: descarga uno más reciente", False)
+        bajas = self._datos.get("bajas") or {}
         for cod in self._datos.get("de_baja", []):
-            self._etiqueta(f"✘ {cod}  dado de baja en SAP en todos los hoteles: reactívalo antes en SAP", False)
+            if cod in bajas:
+                self._etiqueta_baja(cod, bajas[cod])
+            else:
+                self._etiqueta(f"✘ {cod}  dado de baja en SAP en todos los hoteles: reactívalo antes en SAP", False)
+        if bajas and self._reactivar:
+            self._btn_reactivar = tk.Button(
+                self._frm_etiquetas, text="🔧  Cómo quitar la marca de borrado en SAP", font=FONT_BOLD,
+                relief="flat", padx=10, bg="#8B1E14", fg="white", cursor="hand2",
+                command=lambda b=dict(bajas): self._reactivar(
+                    self, b, (self._datos.get("proveedor", ""), self._datos.get("nombre", ""))))
+            self._btn_reactivar.pack(anchor="w", pady=(2, 4))
         for cod in self._datos.get("con_escalas", []):
             self._etiqueta(f"✘ {cod}  tiene escalado de precio en SAP: hazlo con el RINFO completo", False)
         sin = self._datos.get("sin_registro", [])
@@ -399,6 +414,27 @@ class VentanaRinfoExpres(tk.Toplevel):
         tk.Label(self._frm_etiquetas, text=texto, bg=C_ETIQ_OK if ok else C_ETIQ_MAL,
                  fg="#1E5631" if ok else "#8B1E14", font=FONT_SMALL, padx=8, pady=2, anchor="w").pack(
             fill="x", pady=1)
+
+    def _etiqueta_baja(self, cod, baja):
+        """(v10.4.48, petición de Víctor) El material dado de baja con su Registro Info (en un campo de solo lectura:
+        el botón derecho lo copia) y los hoteles donde está bloqueado, para quitar la marca en SAP."""
+        fila = tk.Frame(self._frm_etiquetas, bg=C_ETIQ_MAL, padx=8, pady=2)
+        fila.pack(fill="x", pady=1)
+        que = "Registro Info marcado para borrado" if baja.get("entero") else "dado de baja en todos los hoteles"
+        tk.Label(fila, text=f"✘ {cod}  {baja.get('texto', '')} — {que} · Registro Info", bg=C_ETIQ_MAL,
+                 fg="#8B1E14", font=FONT_SMALL).pack(side="left")
+        var = tk.StringVar(value=baja.get("registro") or "?")
+        ent = tk.Entry(fila, textvariable=var, width=max(len(var.get()) + 2, 8), font=("Segoe UI", 9, "bold"),
+                       state="readonly", readonlybackground="white", fg="#8B1E14", relief="flat", justify="center")
+        ent.pack(side="left", padx=(4, 4))
+        ent._var = var
+        centros = baja.get("centros") or []
+        if centros:
+            sigla = {c: s for s, c, _n in CENTROS_TARIFA}
+            tk.Label(fila, text="hoteles " + ", ".join(f"{sigla.get(c, c)} ({c})" for c in centros), bg=C_ETIQ_MAL,
+                     fg="#8B1E14", font=FONT_SMALL).pack(side="left")
+        self._ent_registros = getattr(self, "_ent_registros", {})
+        self._ent_registros[cod] = ent
 
     def _aviso_sin_purchasing(self):
         """Lo mismo que al crear un RINFO sin Purchasing: descargarlo de SAP o crear el Registro Info desde cero."""

@@ -114,7 +114,10 @@ def purchasings_de(carpeta):
 
 
 def materiales_de_purchasing(ruta):
-    """{material: {"proveedor", "nombre", "registro", "texto"}} de la hoja 1 (sin los marcados para borrar)."""
+    """{material: {"proveedor", "nombre", "registro", "texto", "borrado"}} de la hoja 1. (v10.4.48) También los que
+    tienen el Registro Info marcado para borrar (H1 AJ, `borrado` = True; si hay otra fila sin marcar, manda esa):
+    antes se saltaban y el exprés decía «sin Registro Info en ningún Purchasing» y ofrecía crearlo desde cero, que
+    SAP rechaza porque el Registro Info existe. Ahora salen como dados de baja, con su número (leer_bajas)."""
     import openpyxl
     wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
     try:
@@ -123,10 +126,11 @@ def materiales_de_purchasing(ruta):
         salida = {}
         for f in wb[HOJA_1].iter_rows(min_row=2, values_only=True):
             mat = _txt(_celda(f, 5))
-            if not mat or _marcado(_celda(f, 36)) or mat in salida:
+            borrado = _marcado(_celda(f, 36))
+            if not mat or (mat in salida and (borrado or not salida[mat]["borrado"])):
                 continue
             salida[mat] = {"proveedor": _txt(_celda(f, 3)), "nombre": _txt(_celda(f, 4)),
-                           "registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6))}
+                           "registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6)), "borrado": borrado}
         return salida
     finally:
         wb.close()
@@ -234,6 +238,47 @@ def leer_detalle(ruta, materiales):
         for lista in d["periodos"].values():
             lista.sort(key=lambda p: (p["inicio"] or SIN_INICIO, p["fin"] or SIN_FIN))
     return det
+
+
+def leer_bajas(ruta, materiales):
+    """(v10.4.48, petición de Víctor, 4 dic 2026: «¿podría indicar también el reg. info para poder trabajar sobre él en
+    SAP y quitar el bloqueo?») De los materiales pedidos que están dados de baja en SAP en todos sus hoteles (H1 AJ =
+    X, o todos sus centros con H2 AN = X): {material: {"registro", "texto", "centros": [centros bloqueados en orden],
+    "entero": bool (el Registro Info entero marcado)}}. Los que tienen algún hotel activo no salen."""
+    import openpyxl
+    quiero = set(materiales)
+    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        h1 = list(wb[HOJA_1].iter_rows(min_row=2, values_only=True)) if HOJA_1 in wb.sheetnames else []
+        h2 = list(wb[HOJA_2].iter_rows(min_row=2, values_only=True)) if HOJA_2 in wb.sheetnames else []
+    finally:
+        wb.close()
+    info = OrderedDict()
+    for f in h1:
+        mat = _txt(_celda(f, 5))
+        if mat not in quiero:
+            continue
+        d = info.setdefault(mat, {"registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6)), "entero": False,
+                                  "activos": set(), "marcados": []})
+        d["entero"] = d["entero"] or _marcado(_celda(f, 36))
+    for f in h2:
+        mat, centro = _txt(_celda(f, 10)), _txt(_celda(f, 6))
+        if mat not in info or not centro:
+            continue
+        if _marcado(_celda(f, 40)):
+            if centro not in info[mat]["marcados"]:
+                info[mat]["marcados"].append(centro)
+        else:
+            info[mat]["activos"].add(centro)
+    salida = OrderedDict()
+    for mat in materiales:
+        d = info.get(mat)
+        if not d or (d["activos"] and not d["entero"]):
+            continue
+        centros = sorted(set(d["marcados"]) | (d["activos"] if d["entero"] else set()),
+                         key=lambda c: ORDEN_CENTRO.get(c, 99))
+        salida[mat] = {"registro": d["registro"], "texto": d["texto"], "centros": centros, "entero": d["entero"]}
+    return salida
 
 
 # ── Fechas y precios ──────────────────────────────────────────────────────────────────────────────────────────────

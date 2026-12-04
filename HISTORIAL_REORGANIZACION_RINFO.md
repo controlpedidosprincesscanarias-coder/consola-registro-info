@@ -2110,6 +2110,20 @@ Víctor, con una captura de la ventana principal: «la Acción 3 debería estar 
 
 ---
 
+## 126. RINFO exprés: los dados de baja con su Registro Info y la guía para quitar la marca en SAP (4 dic 2026, próxima compilación: v10.4.48) — PR en GitHub
+
+Víctor, con una captura del exprés (10103365 de MILO CANARIAS ALIMENTACION SL: «dado de baja en SAP en todos los hoteles: reactívalo antes en SAP»): «¿podría indicar también el reg. info para poder trabajar sobre él en SAP y quitar el bloqueo (baja)?».
+
+- `RX.leer_bajas`: de los materiales dados de baja en todos sus hoteles (H1 AJ = X o todos sus centros con H2 AN = X), el número de Registro Info (H1 A), el texto, los hoteles bloqueados y si es el registro entero.
+- La línea del exprés dice ahora «✘ 10103365 QUESO… — dado de baja en todos los hoteles · Registro Info [5300…] hoteles GY (0110), …»; el número va en un campo de solo lectura que se copia con el botón derecho. Debajo, «🔧 Cómo quitar la marca de borrado en SAP» abre la guía de siempre (`VentanaMaterialesParaReactivar`, la del RINFO completo) con esos materiales, sus Registros Info, hoteles y el proveedor.
+- **Error que ya estaba (commit propio):** un material con el Registro Info entero marcado para borrar (H1 AJ) no se leía del Purchasing, así que el exprés decía «sin Registro Info en ningún Purchasing» y dejaba crearlo desde cero (o sustituirlo), que SAP rechaza con «Ya existe el registro Info de compras». `materiales_de_purchasing` ya los incluye (`borrado`), y salen como dados de baja con su número.
+- Manual: texto en el apartado del RINFO exprés; regenerado y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_expres_baja_registro.py` (3: lectura, búsqueda de punta a punta con los dos tipos de baja —la de H1 AJ falla sin el arreglo— y la ventana con el campo copiable y el botón). Total: 525.
+- **No probado:** en Windows con el Purchasing real de MILO.
+- Va encima de la PR de la sección 125 (#87).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
