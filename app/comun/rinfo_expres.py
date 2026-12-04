@@ -114,7 +114,10 @@ def purchasings_de(carpeta):
 
 
 def materiales_de_purchasing(ruta):
-    """{material: {"proveedor", "nombre", "registro", "texto"}} de la hoja 1 (sin los marcados para borrar)."""
+    """{material: {"proveedor", "nombre", "registro", "texto", "borrado"}} de la hoja 1. (v10.4.48) También los que
+    tienen el Registro Info marcado para borrar (H1 AJ, `borrado` = True; si hay otra fila sin marcar, manda esa):
+    antes se saltaban y el exprés decía «sin Registro Info en ningún Purchasing» y ofrecía crearlo desde cero, que
+    SAP rechaza porque el Registro Info existe. Ahora salen como dados de baja, con su número (leer_bajas)."""
     import openpyxl
     wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
     try:
@@ -123,10 +126,11 @@ def materiales_de_purchasing(ruta):
         salida = {}
         for f in wb[HOJA_1].iter_rows(min_row=2, values_only=True):
             mat = _txt(_celda(f, 5))
-            if not mat or _marcado(_celda(f, 36)) or mat in salida:
+            borrado = _marcado(_celda(f, 36))
+            if not mat or (mat in salida and (borrado or not salida[mat]["borrado"])):
                 continue
             salida[mat] = {"proveedor": _txt(_celda(f, 3)), "nombre": _txt(_celda(f, 4)),
-                           "registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6))}
+                           "registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6)), "borrado": borrado}
         return salida
     finally:
         wb.close()
