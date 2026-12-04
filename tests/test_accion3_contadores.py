@@ -27,6 +27,12 @@ class _Var:
 
 
 class Contar(unittest.TestCase):
+    def test_por_renombrar_sin_tarifa_xls(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("TARIFA.xls", "BIMBO DEMO.xls", "CAVAS DEMO.XLS", "~$abierto.xls"):
+                open(os.path.join(d, n), "w").close()
+            self.assertEqual(incompletos.contar_por_renombrar(d), 2)
+
     def test_por_generar_son_los_xls(self):
         with tempfile.TemporaryDirectory() as d:
             for n in ("TARIFA.xls", "MEDIA DEMO.XLS", "~$abierto.xls", "A [INCOMPLETO] [01-12-2026].xlsx",
@@ -56,7 +62,7 @@ class Botones(unittest.TestCase):
         app._btn_incompletos = app._boton_accion(self.root, "4", "Actualizar manualmente", "💾",
                                                  app._crear_registro_sap, state="disabled")
         app._btn_incompletos.pack()
-        app._lbl_n_por_generar = tk.Label(app._btn_procesar, bg=C_N_POR_GENERAR)
+        app._lbl_por_renombrar = tk.Label(self.root, bg=C_N_POR_GENERAR)   # (v10.4.52) en «Estado de TARIFA.xls»
         app._lbl_n_inc_procesar = tk.Label(app._btn_procesar, bg=C_N_INCOMPLETAS)
         app._lbl_n_incompletos = tk.Label(app._btn_incompletos, bg=C_N_INCOMPLETAS)
 
@@ -75,7 +81,7 @@ class Botones(unittest.TestCase):
         """Los números que se ven, de izquierda a derecha. Por el orden de colocación (side="right": el primero que se
         coloca queda a la derecha), no por la posición en pantalla, que sin ventana visible (Windows en GitHub) es 0."""
         lbls = [w for w in self.app._btn_procesar.pack_slaves()
-                if w in (self.app._lbl_n_por_generar, self.app._lbl_n_inc_procesar)]
+                if w is self.app._lbl_n_inc_procesar]
         return [(w.cget("text"), w.cget("bg").upper()) for w in reversed(lbls)]
 
     def test_sin_tarifas_sombreada_y_sin_numeros(self):
@@ -89,7 +95,10 @@ class Botones(unittest.TestCase):
         self._crear("A [INCOMPLETO] [01-12-2026].xlsx")
         self.app._refrescar_btn_incompletos()
         self.assertTrue(self.app._btn_procesar._enabled)
-        self.assertEqual(self._visibles(), [("2", C_N_POR_GENERAR.upper()), ("1", C_N_INCOMPLETAS.upper())])
+        # (v10.4.52, petición de Víctor) En el botón 3 solo el rojo; los .xls por renombrar, en «Estado de TARIFA.xls»
+        self.assertEqual(self._visibles(), [("1", C_N_INCOMPLETAS.upper())])
+        self.assertEqual(self.app._lbl_por_renombrar.cget("text"), "1 por renombrar")   # TARIFA.xls no cuenta
+        self.assertTrue(self.app._lbl_por_renombrar.winfo_manager())
         self.assertEqual(self.app._lbl_n_incompletos.cget("text"), "1")          # el mismo número en el 4
         self.assertEqual(self.app._lbl_n_incompletos.cget("bg"), self.app._lbl_n_inc_procesar.cget("bg"))
 
@@ -109,3 +118,4 @@ class Botones(unittest.TestCase):
         self.app._refrescar_btn_procesar()
         self.assertFalse(self.app._btn_procesar._enabled)
         self.assertEqual(self._visibles(), [])
+        self.assertFalse(self.app._lbl_por_renombrar.winfo_manager())

@@ -2137,6 +2137,18 @@ Víctor, con una captura (10100154 «dado de baja en todos los hoteles», 101041
 
 ---
 
+## 128. Los .xls por renombrar, en «Estado de TARIFA.xls»; en el botón 3, solo las incompletas (4 dic 2026, próxima compilación: v10.4.52) — PR en GitHub
+
+Víctor, con una captura (4 .xls en TARIFAS y un «4» azul en el botón 3): «el 4 se corresponde a las pendientes de pasar a nombre TARIFA.xls; donde ahora dice 4 deberían ser los que aparecen INC delante del nombre del archivo». Decisión de Víctor (entre tres opciones): mover el azul al recuadro «Estado de TARIFA.xls» y dejar en el botón 3 solo el rojo de las INC / [INCOMPLETO].
+
+- Botón 3: solo el número rojo de las [INCOMPLETO] (el mismo que el botón 4). Se sigue encendiendo si hay `.xls` o [INCOMPLETO].
+- Recuadro «Estado de TARIFA.xls»: «N por renombrar» en azul (`incompletos.contar_por_renombrar`: los `.xls` que no son TARIFA.xls); pulsarlo es como «Buscar». Oculto si no hay ninguno.
+- Manual: leyenda de la ventana principal (4 y 6), Acción 3 y captura (datos inventados: 2 por renombrar, 2 incompletas). Regenerado y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_accion3_contadores.py` al día (y una nueva del recuento). Total: 527.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

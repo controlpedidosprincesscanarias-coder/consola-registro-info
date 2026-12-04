@@ -190,6 +190,11 @@ class InterfazApp:
             font=("Segoe UI", 7), anchor="w",
             wraplength=130, justify="left")
         self._lbl_ruta_resultado.pack(fill="x")
+        # (v10.4.52, petición de Víctor) Cuántos .xls de TARIFAS faltan por renombrar a TARIFA.xls, en azul (antes iba
+        # junto al botón 3). Pulsarlo es como «Buscar». Oculto si no hay ninguno (_refrescar_btn_procesar).
+        self._lbl_por_renombrar = tk.Label(frm_est_txt, text="", bg=C_N_POR_GENERAR, fg="white",
+                                           font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
+        self._lbl_por_renombrar.bind("<Button-1>", lambda e: self._buscar())
 
         # Separador vertical
         tk.Frame(frm_status, bg=C_BORDER, width=1).pack(
@@ -247,16 +252,14 @@ class InterfazApp:
             self._procesar, strip_color=C_ACCENT, state="normal"
         )
         self._btn_procesar.pack(fill="x", pady=(0, 2))
-        # (v10.4.46, petición de Víctor, 4 dic 2026) Sombreado mientras no haya tarifas que tratar, y a la derecha dos
-        # números: en azul las tarifas por generar (.xls de TARIFAS) y en rojo las [INCOMPLETO] (el mismo número y el
-        # mismo color que el botón 4). Ver _refrescar_btn_procesar.
-        self._lbl_n_por_generar = tk.Label(self._btn_procesar, text="", bg=C_N_POR_GENERAR, fg="white",
-                                           font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
+        # (v10.4.46, petición de Víctor, 4 dic 2026) Sombreado mientras no haya tarifas que tratar. A la derecha, en
+        # rojo, las [INCOMPLETO] (el mismo número y el mismo color que el botón 4). (v10.4.52) Los .xls por renombrar
+        # ya no van aquí, sino en el recuadro «Estado de TARIFA.xls» (_lbl_por_renombrar). Ver _refrescar_btn_procesar.
         self._lbl_n_inc_procesar = tk.Label(self._btn_procesar, text="", bg=C_N_INCOMPLETAS, fg="white",
                                             font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
-        for _lbl in (self._lbl_n_por_generar, self._lbl_n_inc_procesar):
-            _lbl.bind("<Button-1>", lambda e: (self._con_sesion(self._btn_procesar._cmd)
-                                               if getattr(self._btn_procesar, "_enabled", False) else None))
+        self._lbl_n_inc_procesar.bind("<Button-1>", lambda e: (self._con_sesion(self._btn_procesar._cmd)
+                                                               if getattr(self._btn_procesar, "_enabled", False)
+                                                               else None))
 
         # Sombreado mientras no haya tarifas [INCOMPLETO] en TARIFAS (_refrescar_btn_incompletos)
         self._btn_incompletos = self._boton_accion(
@@ -828,14 +831,29 @@ class InterfazApp:
         tarifas = os.path.join(carpeta, FOLDER_TARIFAS) if carpeta else ""
         n_xls = incompletos.contar_por_generar(tarifas) if carpeta else 0
         n_inc = incompletos.contar(tarifas) if carpeta else 0
-        self._poner_contadores(btn, ((self._lbl_n_por_generar, n_xls, "por generar"),
-                                     (self._lbl_n_inc_procesar, n_inc, "incompleta(s)")))
+        self._poner_contadores(btn, ((self._lbl_n_inc_procesar, n_inc, "incompleta(s)"),))
+        self._poner_por_renombrar(incompletos.contar_por_renombrar(tarifas) if carpeta else 0)
         activo = (n_xls + n_inc) > 0 and not getattr(self, "_tarifa_en_marcha", False)
         if activo != getattr(btn, "_enabled", None):
             try:
                 self._set_boton_estado(btn, activo, self._procesar if activo else None)
             except tk.TclError:
                 pass
+
+    def _poner_por_renombrar(self, n):
+        """(v10.4.52, petición de Víctor) «N por renombrar» en azul en el recuadro «Estado de TARIFA.xls»."""
+        lbl = getattr(self, "_lbl_por_renombrar", None)
+        if lbl is None:
+            return
+        try:
+            if n > 0:
+                lbl.config(text=f"{n} por renombrar" if n < 100 else "99+ por renombrar")
+                if not lbl.winfo_manager():
+                    lbl.pack(anchor="w", pady=(3, 0))
+            elif lbl.winfo_manager():
+                lbl.pack_forget()
+        except tk.TclError:
+            pass
 
     def _poner_contadores(self, btn, contadores):
         """Los recuadros de números a la derecha de un botón de acción, en el orden dado (ocultos los que valen 0).
