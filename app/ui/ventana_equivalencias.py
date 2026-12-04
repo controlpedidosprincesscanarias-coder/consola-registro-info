@@ -41,6 +41,9 @@ C_APAGADO_BG, C_APAGADO_FG = "#D5DBE3", "#4A5563"
 class VentanaEquivalencias(tk.Toplevel):
     def __init__(self, parent, filas, ruta_tarifa="", al_cerrar=None):
         super().__init__(parent)
+        # (v10.4.60, caso real: «sale primero una mini ventanita arriba a la izquierda… y después de unos segundos se
+        # abre completamente») Oculta mientras se construye; sale ya con su tamaño y en el centro.
+        self.withdraw()
         self.title(f"{TITULO} — revisar antes del Registro Info")
         self.configure(bg=C_BG)
         cargar_icono_ventana(self)
@@ -62,6 +65,7 @@ class VentanaEquivalencias(tk.Toplevel):
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         w, h = min(1240, sw - 40), min(760, sh - 80)
         self.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(5, (sh - h) // 4)}")
+        self.deiconify()
         try:
             self.transient(parent)
             self.lift()
@@ -135,11 +139,8 @@ class VentanaEquivalencias(tk.Toplevel):
         self._canvas.bind("<Configure>", lambda e: self._canvas.itemconfig(vent, width=e.width))
         for col, (_c, _t, ancho, estira) in enumerate(COLUMNAS):
             self._rejilla.columnconfigure(col, weight=1 if estira else 0, minsize=ancho)
-        self._canvas.bind("<Enter>", lambda _e: self.bind_all("<MouseWheel>", self._rueda))
-        self._canvas.bind("<Leave>", lambda _e: self.unbind_all("<MouseWheel>"))
-
-    def _rueda(self, evento):
-        self._canvas.yview_scroll(int(-evento.delta / 120) or (-1 if evento.delta > 0 else 1), "units")
+        from app.ui import rueda_raton
+        rueda_raton.activar(self, self._canvas)      # (v10.4.60) en cualquier sitio de la ventana
 
     # ── Tabla ─────────────────────────────────────────────────────────────────────────────────────────────────
     def _visibles(self):
@@ -197,6 +198,7 @@ class VentanaEquivalencias(tk.Toplevel):
                 ent.configure(state="disabled")
             for tecla, paso in (("<Return>", 1), ("<KP_Enter>", 1), ("<Down>", 1), ("<Up>", -1)):
                 ent.bind(tecla, lambda _e, d=dali, s=paso: self._siguiente(d, s))
+            ent.bind("<FocusIn>", lambda _e, w=ent: self._ver_fila(w), add="+")   # también con Tab
             self._celdas[dali] = ent
             self._orden.append(dali)
             self._pintar(dali)
@@ -222,7 +224,17 @@ class VentanaEquivalencias(tk.Toplevel):
             celda = self._celdas[self._orden[i]]
             celda.focus_set()
             celda.select_range(0, "end")
+            self._ver_fila(celda)
         return "break"
+
+    def _ver_fila(self, celda):
+        """(v10.4.60, caso real: «cuando llego al final de abajo de la ventana no se mueven las líneas y el cursor se
+        pierde») La tabla acompaña a la casilla con el foco."""
+        from app.ui import rueda_raton
+        try:
+            rueda_raton.mantener_visible(self._canvas, self._rejilla, celda)
+        except tk.TclError:
+            pass
 
     # ── Escribir ──────────────────────────────────────────────────────────────────────────────────────────────
     def _escritos(self):
@@ -326,7 +338,6 @@ class VentanaEquivalencias(tk.Toplevel):
 
     def _cerrar(self):
         try:
-            self.unbind_all("<MouseWheel>")
             self.grab_release()
         except tk.TclError:
             pass

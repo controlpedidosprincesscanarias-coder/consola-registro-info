@@ -4049,7 +4049,8 @@ class GeneradorDesdeExistente:
                     parent_root, _materiales_bloqueados,
                     getattr(self, "_materiales_registro_a_renumerar_desc", None),
                     getattr(self, "_materiales_centros_borrado", None),
-                    proveedor=(c_sap, n_sap))
+                    proveedor=(c_sap, n_sap),
+                    purchasing=(self._purchasing or {}).get("ruta"))   # (v10.4.60) su fecha
 
         _safe_after(self._parent, lambda: _ocultar_sin_tocar_la_consola(self._parent))
         _safe_after(self._parent, _mostrar, 80)

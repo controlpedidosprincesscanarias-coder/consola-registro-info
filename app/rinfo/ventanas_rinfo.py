@@ -409,6 +409,21 @@ def _ventana_sin_tarifa(parent, pendientes: list) -> list:
 
     return resultado
 
+def texto_fecha_purchasing(ruta):
+    """(v10.4.60) «Centros según el Purchasing descargado el dd/mm/aaaa a las hh:mm…» con la fecha del archivo (la pone
+    la unidad donde está, nunca la hora del PC). "" si no hay archivo."""
+    import datetime as _dt
+    if not ruta:
+        return ""
+    try:
+        cuando = _dt.datetime.fromtimestamp(os.path.getmtime(ruta))
+    except OSError:
+        return ""
+    return (f"ℹ  Centros según el Purchasing descargado el {cuando:%d/%m/%Y} a las {cuando:%H:%M} "
+            f"(«{os.path.basename(ruta)}»). Si ya has desmarcado algún centro en SAP después, aquí sigue saliendo "
+            "hasta que descargues un Purchasing nuevo.")
+
+
 class VentanaMaterialesParaReactivar(tk.Toplevel):
     """
     Aviso final (2026-09-30, caso real MELOCOTON/FRAN Y CHEMI): se muestra
@@ -430,7 +445,7 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
     """
 
     def __init__(self, parent, materiales: dict, descripciones: dict = None,
-                 centros: dict = None, proveedor: tuple = None):
+                 centros: dict = None, proveedor: tuple = None, purchasing: str = None):
         """
         materiales: {codigo_sap: registro_info_antiguo} -- ver
         self._materiales_registro_a_renumerar en GeneradorDesdeExistente.
@@ -452,6 +467,9 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
         self._centros       = centros or {}
         # (2 dic 2026) (código SAP, nombre) del proveedor: es lo que se escribe en la primera pantalla de SAP
         self._proveedor     = proveedor
+        # (v10.4.60, caso real ALCRUZ CANARIAS SL: los centros ya desmarcados en SAP seguían saliendo porque el
+        # Purchasing era de antes) La fecha del Purchasing del que salen los centros.
+        self._texto_fecha   = texto_fecha_purchasing(purchasing)
 
         self._construir_ui()
         self._ajustar_geometria()
@@ -530,6 +548,11 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
                          font=FONT_LABEL, wraplength=420, justify="left").pack(side="left", padx=(8, 0))
         tk.Label(cuerpo, text="Clic derecho sobre un código o un registro info para copiarlo.",
                  bg=C_BG, fg="#666", font=("Segoe UI", 8, "italic")).pack(anchor="w")
+        if self._texto_fecha:
+            self.lbl_fecha_purchasing = tk.Label(cuerpo, text=self._texto_fecha, bg="#EAF2FB", fg="#1F4E79",
+                                                 font=("Segoe UI", 9), wraplength=850, justify="left", padx=8,
+                                                 pady=4)
+            self.lbl_fecha_purchasing.pack(anchor="w", fill="x", pady=(4, 0))
 
         if self._proveedor and self._proveedor[0]:
             fp = tk.Frame(cuerpo, bg=C_BG)

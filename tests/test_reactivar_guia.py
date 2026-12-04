@@ -87,3 +87,41 @@ class Ventana(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FechaPurchasing(unittest.TestCase):
+    """(v10.4.60, caso real ALCRUZ CANARIAS SL) Los centros salen del Purchasing: la ventana dice de qué fecha es, para
+    que se vea que lo ya desmarcado en SAP después no se refleja hasta descargar uno nuevo."""
+
+    def test_texto_con_la_fecha_del_archivo(self):
+        import datetime as dt
+        import tempfile
+        from app.rinfo.ventanas_rinfo import texto_fecha_purchasing
+        self.assertEqual(texto_fecha_purchasing(None), "")
+        self.assertEqual(texto_fecha_purchasing("/no/existe.xlsx"), "")
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "Purchasing Info Records.xlsx")
+            open(ruta, "wb").close()
+            t = dt.datetime(2026, 12, 4, 21, 21).timestamp()
+            os.utime(ruta, (t, t))
+            texto = texto_fecha_purchasing(ruta)
+        self.assertIn("04/12/2026 a las 21:21", texto)
+        self.assertIn("Purchasing nuevo", texto)
+
+    @unittest.skipUnless(_hay_pantalla(), "sin pantalla")
+    def test_la_ventana_la_ensena(self):
+        import tempfile
+        import tkinter as tk
+        from app.rinfo.ventanas_rinfo import VentanaMaterialesParaReactivar
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                ruta = os.path.join(d, "Purchasing Info Records.xlsx")
+                open(ruta, "wb").close()
+                v = VentanaMaterialesParaReactivar(root, {"10509003": "5300009991"}, None, {"10509003": ["0110"]},
+                                                   purchasing=ruta)
+                self.assertIn("Centros según el Purchasing descargado", v.lbl_fecha_purchasing.cget("text"))
+                v.destroy()
+        finally:
+            root.destroy()

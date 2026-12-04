@@ -46,6 +46,7 @@ class AccionRinfoExpres:
                  "otro_proveedor": loc["otro_proveedor"], "sin_registro": loc["sin_registro"],
                  "fuera": loc["fuera"], "detalle": {}, "con_escalas": [], "de_baja": [], "avisos_purchasing": []}
         if loc["purchasing"]:
+            self._rx_ultimo_purchasing = loc["purchasing"][0]     # (v10.4.60) su fecha, en la guía de reactivar
             det = RX.leer_detalle(loc["purchasing"][0], list(loc["encontrados"]))
             datos["con_escalas"] = [m for m, d in det.items() if d["escalas"]]
             # (v10.4.48) Dados de baja en todos sus hoteles: también los que tienen el Registro Info entero marcado
@@ -203,7 +204,8 @@ class AccionRinfoExpres:
                          "INFO")
         return VentanaMaterialesParaReactivar(parent, {m: b["registro"] for m, b in bajas.items()},
                                               {m: b["texto"] for m, b in bajas.items()},
-                                              {m: b["centros"] for m, b in bajas.items()}, proveedor=proveedor)
+                                              {m: b["centros"] for m, b in bajas.items()}, proveedor=proveedor,
+                                              purchasing=getattr(self, "_rx_ultimo_purchasing", None))
 
     def _rx_descargar(self, nombre_proveedor):
         from app.rinfo.ventanas_rinfo import VentanaInstruccionesSAP
