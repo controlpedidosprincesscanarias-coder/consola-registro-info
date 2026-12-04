@@ -520,6 +520,12 @@ class CanvasProgressBar(tk.Frame):
         else:
             self.reset(final[1])
 
+    def rotular(self, estado):
+        """(v10.4.58) Cambia el texto de un trabajo en segundo plano que sigue en marcha (sin contar otro)."""
+        if self._ocupados:
+            self._texto_ocupado = estado
+            self.indeterminate(estado)
+
     @property
     def ocupada(self):
         return self._ocupados > 0

@@ -14,6 +14,8 @@ import os
 from tkinter import messagebox
 from datetime import datetime
 import threading
+
+from app.principal import datos_sap_en_marcha
 import time
 from app.comun.tarifa_constants import (
     TABLA_SUBFAMILIA_GRUPO_COMPRAS, TABLA_IGIC_GRUPO_COMPRAS,
@@ -607,7 +609,15 @@ class AccionListadoSap:
             self.log_consola("Listados de SAP actualizados en RECURSOS: se lanza la Acción 2 para completar los "
                              "datos SAP y enviarlo todo a Catálogo Asignaciones de una vez.", "INFO")
             # (23 nov 2026, petición de Víctor) Sin «Confirmar actualización SAP»: ya se ha confirmado aquí.
-            self.after(300, lambda: self._actualizar_listado_sap(confirmar=False))
+            # (v10.4.58) Reservado ya: la ventana de equivalencias no sale en estos 300 ms antes de que empiece.
+            datos_sap_en_marcha.inicio(self)
+
+            def _lanzar():
+                try:
+                    self._actualizar_listado_sap(confirmar=False)
+                finally:
+                    datos_sap_en_marcha.fin(self)
+            self.after(300, _lanzar)
         else:
             self.log_consola("  ⚠  " + listados_sap.AVISO_PARCIAL, "WARN")
             self._enviar_sap_en_espera()
@@ -690,6 +700,18 @@ class AccionListadoSap:
         self._actualizar_listado_sap(confirmar=False, traer_web=False)
 
     def _actualizar_listado_sap(self, confirmar=True, traer_web=True):
+        """(v10.4.58) Mientras completa los datos SAP, la ventana de equivalencias de la tarifa espera
+        (app/principal/datos_sap_en_marcha.py) para salir con los datos completos."""
+        datos_sap_en_marcha.inicio(self)
+        lanzado = False
+        try:
+            lanzado = self._actualizar_listado_sap_cuerpo(confirmar=confirmar, traer_web=traer_web)
+        finally:
+            if not lanzado:
+                datos_sap_en_marcha.fin(self)
+        return lanzado
+
+    def _actualizar_listado_sap_cuerpo(self, confirmar=True, traer_web=True):
         """
         PUNTO 3 — Actualizar listado materiales SAP.
 
@@ -886,4 +908,10 @@ class AccionListadoSap:
                     f"Detalle:\n{err}\n\n"
                     "Revise la ventana de log para más información."))
 
-        threading.Thread(target=proceso, daemon=True).start()
+        def proceso_y_avisar():
+            try:
+                proceso()
+            finally:
+                datos_sap_en_marcha.fin(self)      # (v10.4.58) la ventana de equivalencias que esperaba puede salir
+        threading.Thread(target=proceso_y_avisar, daemon=True).start()
+        return True
