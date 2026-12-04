@@ -717,6 +717,9 @@ class AccionesTarifa:
                         "  ⚠  En el archivo, los duplicados van en ROJO y los artículos sin descripción ni unidad SAP "
                         "en AMARILLO. Se corrige con la Acción 4 (o la ventana de SAP faltantes) y volviendo a pasar "
                         "la Acción 3.", "WARN")
+                # (v10.4.56, petición de Víctor) Lista a la primera (sin [INCOMPLETO]): revisar las equivalencias
+                if not _falt_sap and "[INCOMPLETO]" not in os.path.basename(ruta_salida).upper():
+                    self._revisar_equivalencias_tarifa(ruta_salida)
 
                 # ── SAP faltantes → preguntar al usuario ─────
                 if _falt_sap:
@@ -837,6 +840,7 @@ class AccionesTarifa:
                                                 # (20 nov 2026) Sin ventana «Tarifa completada»: a la consola
                                                 self.log_consola("  ✔ Todos los códigos SAP completados y sin duplicados.", "OK")
                                                 self.log_consola("  ✔ TARIFA PREPARADA PARA CREAR O MODIFICAR REGISTRO INFO SAP.", "OK")
+                                                self._revisar_equivalencias_tarifa(_ruta_nueva)   # (v10.4.56)
                                         except Exception as _e_ren:
                                             self.log_consola(
                                                 f"  ✘ Error al renombrar: {_e_ren}", "WARN")
@@ -1455,6 +1459,7 @@ class AccionesTarifa:
                                 # tiene su propia ventana).
                                 self.log_consola("  ✔ Todos los códigos SAP completados y sin duplicados.", "OK")
                                 self.log_consola("  ✔ TARIFA PREPARADA PARA CREAR O MODIFICAR REGISTRO INFO SAP.", "OK")
+                                self._revisar_equivalencias_tarifa(_ruta_nueva)   # (v10.4.56)
                             else:
                                 # Aún quedan duplicados o códigos sin completar:
                                 # el catálogo NO se toca todavía (no está lista),
@@ -1542,10 +1547,12 @@ class AccionesTarifa:
                         )
                         if self._catalogo_reciente_o_confirmar():
                             self._actualizar_codigo_proveedor_catalogo(_ruta_sf)
+                        self._revisar_equivalencias_tarifa(_ruta_sf)   # (v10.4.56)
                     else:
                         _msg_fin += "\n✔  TARIFA PREPARADA PARA CREAR O MODIFICAR REGISTRO INFO SAP."
                         if self._catalogo_reciente_o_confirmar():
                             self._actualizar_codigo_proveedor_catalogo(ruta_inc)
+                        self._revisar_equivalencias_tarifa(ruta_inc)   # (v10.4.56)
                 except Exception as _e_ren_sf:
                     self.log_consola(
                         f"  ✘ Error al renombrar: {_e_ren_sf}", "WARN")
@@ -1680,3 +1687,83 @@ class AccionesTarifa:
                 self.after(0, lambda: self._btn_buscar.config(state="normal"))
 
         threading.Thread(target=proceso, daemon=True).start()
+
+    # ── (v10.4.56, petición de Víctor, 4 dic 2026) Equivalencias DALI → SAP al terminar la tarifa ─────────────────
+    def _revisar_equivalencias_tarifa(self, ruta_tarifa):
+        """Al quedar la TARIFA lista (sin [INCOMPLETO]) y antes de crear el Registro Info, enseña siempre la ventana
+        «Equivalencias DALI → SAP» (decisión de Víctor) con código, nombre y unidad de DALI y de SAP y la
+        «Conversión DALI - SAP», que se puede cambiar. Se puede llamar desde cualquier hilo: lee los archivos en uno
+        propio y abre la ventana en el principal."""
+        if not ruta_tarifa:
+            return
+
+        def leer():
+            from app.comun import catalogo_local, equivalencias_tarifa as EQ
+            try:
+                ruta_cat = catalogo_local.localizar_catalogo(self._carpeta_proyecto_txt or None,
+                                                             os.path.dirname(os.path.abspath(ruta_tarifa)))
+                if not ruta_cat:
+                    self.log_consola("  ⚠ Equivalencias: no se ha encontrado RECURSOS/catalogo-dali-completo.xlsx; "
+                                     "no se pueden revisar.", "WARN")
+                    return
+                codigos = EQ.codigos_de_tarifa(ruta_tarifa)
+                if not codigos:
+                    return
+                with self._catalogo_lock:
+                    catalogo = dict(catalogo_local.leer_catalogo(ruta_cat))
+                filas = EQ.filas_ventana(codigos, catalogo)
+            except Exception as e:  # noqa: BLE001 — la tarifa ya está lista: esto nunca la para
+                self.log_consola(f"  ⚠ Equivalencias: no se han podido leer ({e}).", "WARN")
+                return
+            total, con, sin, _ = EQ.resumen(filas)
+            self.log_consola(f"  ⚖ Equivalencias de la tarifa: {total} artículo(s), {con} con equivalencia y {sin} "
+                             "sin ella. Revísalas en la ventana «Equivalencias DALI → SAP».", "INFO")
+            self.after(0, lambda: self._abrir_ventana_equivalencias(filas, ruta_tarifa, ruta_cat))
+
+        threading.Thread(target=leer, daemon=True).start()
+
+    def _abrir_ventana_equivalencias(self, filas, ruta_tarifa, ruta_cat):
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+
+        def al_cerrar(cambios):
+            self._ventana_equivalencias = None
+            if not cambios:
+                self.log_consola("  ✔ Equivalencias revisadas, sin cambios.", "OK")
+                return
+            threading.Thread(target=lambda: self._guardar_equivalencias_tarifa(ruta_cat, cambios),
+                             daemon=True).start()
+
+        self._ventana_equivalencias = VentanaEquivalencias(self, filas, ruta_tarifa=ruta_tarifa, al_cerrar=al_cerrar)
+
+    def _guardar_equivalencias_tarifa(self, ruta_cat, cambios):
+        """(En un hilo) Escribe las equivalencias cambiadas en el catálogo y las fija en Catálogo Asignaciones. Si la
+        web no se alcanza, quedan pendientes y se envían antes de la próxima sincronización."""
+        from app.comun import catalogo_local, equivalencias_tarifa as EQ, equivalencias_web as EW
+        log = self.log_consola
+        recursos = os.path.dirname(ruta_cat)
+        with self._lock_cache_web():          # que la sincronización de un envío no las pise mientras tanto
+            while True:
+                try:
+                    with self._catalogo_lock:
+                        escritas, no_estan = catalogo_local.escribir_campos(
+                            ruta_cat, {d: {"conversion": EW.para_excel(v)} for d, v in cambios.items()})
+                    break
+                except PermissionError:
+                    otra = self._ejecutar_en_hilo_principal_y_esperar(lambda: messagebox.askretrycancel(
+                        "Equivalencias DALI → SAP",
+                        "catalogo-dali-completo.xlsx está abierto en Excel y no se pueden guardar las "
+                        f"{len(cambios)} equivalencia(s).\n\nCiérralo y pulsa «Reintentar».", icon="warning"))
+                    if not otra:
+                        log(f"  ⚠ Equivalencias: no se han guardado {len(cambios)} cambio(s) (catálogo abierto en "
+                            "Excel).", "WARN")
+                        return
+                except Exception as e:  # noqa: BLE001
+                    log(f"  ✘ Equivalencias: no se han podido guardar en el catálogo ({e}).", "ERROR")
+                    return
+            for d in no_estan:
+                cambios.pop(d, None)
+            log(f"  ✔ Equivalencias: {escritas} guardada(s) en catalogo-dali-completo.xlsx.", "OK")
+            for d, v in sorted(cambios.items()):
+                log(f"      DALI {str(d).zfill(6)} → {EQ.mostrar(v) or '(vacía)'}", "INFO")
+            EQ.anotar_pendientes(recursos, cambios)
+            self._enviar_equivalencias_pendientes(recursos)

@@ -1,0 +1,287 @@
+# -*- coding: utf-8 -*-
+"""Pruebas de la ventana «Equivalencias DALI → SAP» al terminar una tarifa (v10.4.56): la lógica
+(app/comun/equivalencias_tarifa.py), la ventana (app/ui/ventana_equivalencias.py), el guardado en el catálogo y en
+la web (AccionesTarifa._guardar_equivalencias_tarifa, PublicarCatalogoWeb._enviar_equivalencias_pendientes) y que la
+ventana se pide en los cuatro sitios donde la tarifa queda lista. Web falsa y datos inventados, sin red.
+
+Petición de Víctor (4 dic 2026): al quedar la tarifa sin [INCOMPLETO], antes de crear el Registro Info, una ventana
+con código, nombre y unidad de DALI y de SAP y la equivalencia, que siempre se pueda cambiar. Decisión: siempre.
+
+Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas,
+son de Víctor Alejandro Martín Andrade (VAMA).
+"""
+import gc
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from contextlib import nullcontext
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from app.comun import catalogo_web as W  # noqa: E402
+from app.comun import equivalencias_tarifa as EQ  # noqa: E402
+from app.comun.sap_helpers import CATALOGO_COLUMNAS, CATALOGO_FILA_CABECERA  # noqa: E402
+from tests.test_equivalencias_web import WebFalsa, _columna, _excel  # noqa: E402
+
+try:
+    import tkinter as tk
+    _r = tk.Tk()
+    _r.destroy()
+    HAY_TK = True
+except Exception:  # noqa: BLE001
+    HAY_TK = False
+
+CATALOGO = [
+    {"Código DALI": 30168, "Descripción - DALI": "LECHUGA ICEBERG DEMO", "Unidad - DALI": "KG", "Código SAP": 10100001,
+     "Descripción SAP": "LECHUGA ICEBERG", "Unidad SAP": "KG", "Conversión DALI - SAP": 1},
+    {"Código DALI": 30196, "Descripción - DALI": "ACEITE OLIVA 5L DEMO", "Unidad - DALI": "GARRAFA",
+     "Código SAP": 10100002, "Descripción SAP": "ACEITE OLIVA", "Unidad SAP": "L"},
+    {"Código DALI": 30200, "Descripción - DALI": "SAL FINA DEMO", "Unidad - DALI": "UN", "Código SAP": 10100003,
+     "Descripción SAP": "SAL FINA", "Unidad SAP": "UN"},
+]
+
+
+def _tarifa(ruta, filas):
+    """TARIFA final inventada: cabecera en la fila 7 y datos desde la 8 (A SAP, B DALI, D descripción, E formato)."""
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "TARIFA"
+    for i, t in enumerate(("CÓDIGO SAP", "CÓDIGO DALI", "CÓD. PROV.", "DESCRIPCIÓN", "FORMATO", "PRECIO"), 1):
+        ws.cell(row=7, column=i, value=t)
+    for n, (sap, dali, desc, fmt) in enumerate(filas, start=8):
+        ws.cell(row=n, column=1, value=sap)
+        ws.cell(row=n, column=2, value=dali)
+        ws.cell(row=n, column=4, value=desc)
+        ws.cell(row=n, column=5, value=fmt)
+        ws.cell(row=n, column=6, value=1.5)
+    wb.save(ruta)
+
+
+class TestLogica(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.tarifa = os.path.join(self.dir.name, "TARIFA DEMO.xlsx")
+        self.cat = os.path.join(self.dir.name, "catalogo-dali-completo.xlsx")
+        _excel(self.cat, CATALOGO)
+        _tarifa(self.tarifa, [(10100002, 30196, "ACEITE", "GARRAFA"), (10100001, 30168, "LECHUGA", "KG"),
+                              (10100002, 30196, "ACEITE (repetido)", "GARRAFA"), (None, 99999, "NUEVO", "CAJA"),
+                              ("", None, "", "")])
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def _filas(self):
+        from app.comun import catalogo_local
+        return EQ.filas_ventana(EQ.codigos_de_tarifa(self.tarifa), dict(catalogo_local.leer_catalogo(self.cat)))
+
+    def test_una_fila_por_dali_en_el_orden_de_la_tarifa_con_los_datos_del_catalogo(self):
+        filas = self._filas()
+        self.assertEqual([f["dali"] for f in filas], [30196, 30168, 99999])
+        f = filas[0]
+        self.assertEqual((f["nombre_dali"], f["ud_dali"], f["sap"], f["nombre_sap"], f["ud_sap"], f["conversion"]),
+                         ("ACEITE OLIVA 5L DEMO", "GARRAFA", "10100002", "ACEITE OLIVA", "L", None))
+        self.assertEqual(filas[1]["conversion"], "1")
+        self.assertFalse(filas[2]["en_catalogo"])           # no está en el catálogo: con lo de la tarifa
+        self.assertEqual((filas[2]["nombre_dali"], filas[2]["ud_dali"]), ("NUEVO", "CAJA"))
+        self.assertEqual(EQ.resumen(filas), (3, 1, 2, 0))
+
+    def test_validar_y_mostrar(self):
+        self.assertEqual([EQ.validar(t) for t in ("", " 1 ", "0,7", "1000", "no", "5.5")],
+                         [None, "1", "0.7", "1000", "NO", "5.5"])
+        for malo in ("abc", "0", "-1", "1,2,3"):
+            with self.assertRaises(ValueError):
+                EQ.validar(malo)
+        self.assertEqual([EQ.mostrar(v) for v in ("0.7", 1000, None, "NO")], ["0,7", "1000", "", "NO"])
+
+    def test_cambios_solo_lo_distinto_y_del_catalogo(self):
+        filas = self._filas()
+        escritos = {30196: "4,5", 30168: "1", 99999: "3"}
+        self.assertEqual(EQ.cambios(filas, escritos), {30196: "4.5"})
+        self.assertEqual(EQ.cambios(filas, {30168: ""}), {30168: None})        # vaciarla = borrarla
+        self.assertEqual(EQ.cambios(filas, {30196: "x"}), {})
+        self.assertEqual(set(EQ.errores({30196: "x", 30168: "1"})), {30196})
+        self.assertEqual(EQ.para_web({30168: None, 30196: "4.5"}),
+                         [{"codigo_dali": 30168, "valor": None}, {"codigo_dali": 30196, "valor": "4.5"}])
+
+    def test_misma_unidad(self):
+        self.assertTrue(EQ.misma_unidad({"ud_dali": "kg", "ud_sap": "KG"}))
+        self.assertFalse(EQ.misma_unidad({"ud_dali": "GARRAFA", "ud_sap": "L"}))
+        self.assertFalse(EQ.misma_unidad({"ud_dali": "", "ud_sap": ""}))
+
+    def test_pendientes(self):
+        r = self.dir.name
+        self.assertEqual(EQ.leer_pendientes(r), {})
+        EQ.anotar_pendientes(r, {1: "2", 3: None})
+        EQ.anotar_pendientes(r, {1: "5"})
+        self.assertEqual(EQ.leer_pendientes(r), {1: "5", 3: None})
+        EQ.quitar_pendientes(r, {1: "2", 3: None})           # el 1 cambió mientras tanto: se queda
+        self.assertEqual(EQ.leer_pendientes(r), {1: "5"})
+        EQ.quitar_pendientes(r, {1: "5"})
+        self.assertFalse(os.path.exists(EQ.ruta_pendientes(r)))
+
+
+class WebConFijar(WebFalsa):
+    def __init__(self, equivalencias, error=None, error_fijar=None):
+        super().__init__(equivalencias, error)
+        self.error_fijar = error_fijar
+        self.fijadas = []
+
+    def fijar_equivalencias(self, filas):
+        if self.error_fijar:
+            raise self.error_fijar
+        self.fijadas.extend(filas)
+        for f in filas:
+            if f["valor"] is None:
+                self.eq.pop(f["codigo_dali"], None)
+            else:
+                self.eq[f["codigo_dali"]] = f["valor"]
+        return {"ok": True, "recibidas": len(filas), "cambiadas": len(filas), "no_encontrados_total": 0}
+
+
+def _app(web):
+    from app.principal.accion_tarifa import AccionesTarifa
+    from app.principal.publicar_catalogo_web import PublicarCatalogoWeb
+
+    class AppPrueba(AccionesTarifa, PublicarCatalogoWeb):
+        pass
+    app = object.__new__(AppPrueba)
+    app.logs = []
+    app.log_consola = lambda m, n=">>": app.logs.append((n, m))
+    app._catalogo_lock = threading.Lock()
+    app._lock_cache_web = lambda: nullcontext()
+    app._conectar_catalogo_web = lambda que="": web
+    app._ejecutar_en_hilo_principal_y_esperar = lambda f: f()
+    return app
+
+
+class TestGuardar(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.cat = os.path.join(self.dir.name, "catalogo-dali-completo.xlsx")
+        _excel(self.cat, CATALOGO)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_guarda_en_el_excel_y_en_la_web(self):
+        web = WebConFijar({30168: "1"})
+        app = _app(web)
+        app._guardar_equivalencias_tarifa(self.cat, {30196: "5", 30168: None})
+        col = _columna(self.cat)
+        self.assertEqual((col[30196], col[30168]), (5, None))
+        self.assertEqual(web.fijadas, [{"codigo_dali": 30168, "valor": None}, {"codigo_dali": 30196, "valor": "5"}])
+        self.assertEqual(EQ.leer_pendientes(self.dir.name), {})
+        self.assertTrue(any("guardada(s) en Catálogo Asignaciones" in m for _n, m in app.logs))
+
+    def test_web_sin_la_ruta_quedan_pendientes_y_la_sincronizacion_no_las_pisa(self):
+        web = WebConFijar({30168: "1"}, error_fijar=W.ErrorWeb("HTTP 404", 404))
+        app = _app(web)
+        app._guardar_equivalencias_tarifa(self.cat, {30168: "2"})
+        self.assertEqual(_columna(self.cat)[30168], 2)
+        self.assertEqual(EQ.leer_pendientes(self.dir.name), {30168: "2"})
+        self.assertTrue(any("v1.20.94" in m for _n, m in app.logs))
+        # Sincronización de un envío (manda la web): la pendiente no se baja con el valor antiguo
+        app._sincronizar_equivalencias(web, self.cat)
+        self.assertEqual(_columna(self.cat)[30168], 2)
+        # Cuando la web ya lo admite, se envía antes de sincronizar y deja de estar pendiente
+        web.error_fijar = None
+        app._sincronizar_equivalencias(web, self.cat)
+        self.assertEqual(web.eq[30168], "2")
+        self.assertEqual(EQ.leer_pendientes(self.dir.name), {})
+
+    def test_catalogo_abierto_en_excel_pregunta_y_si_se_cancela_no_guarda(self):
+        from unittest import mock
+        web = WebConFijar({})
+        app = _app(web)
+        with mock.patch("app.comun.catalogo_local.escribir_campos", side_effect=PermissionError), \
+                mock.patch("app.principal.accion_tarifa.messagebox.askretrycancel", return_value=False) as preg:
+            app._guardar_equivalencias_tarifa(self.cat, {30196: "5"})
+        preg.assert_called_once()
+        self.assertEqual(web.fijadas, [])
+        self.assertTrue(any("abierto en Excel" in m for _n, m in app.logs))
+
+
+@unittest.skipUnless(HAY_TK, "sin tkinter")
+class TestVentana(unittest.TestCase):
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.filas = [
+            {"dali": 30196, "nombre_dali": "ACEITE OLIVA 5L DEMO", "ud_dali": "GARRAFA", "sap": "10100002",
+             "nombre_sap": "ACEITE OLIVA", "ud_sap": "L", "conversion": None, "en_catalogo": True},
+            {"dali": 30168, "nombre_dali": "LECHUGA ICEBERG DEMO", "ud_dali": "KG", "sap": "10100001",
+             "nombre_sap": "LECHUGA ICEBERG", "ud_sap": "KG", "conversion": "1", "en_catalogo": True},
+            {"dali": 30200, "nombre_dali": "SAL FINA DEMO", "ud_dali": "UN", "sap": "10100003",
+             "nombre_sap": "SAL FINA", "ud_sap": "UN", "conversion": None, "en_catalogo": True},
+            {"dali": 99999, "nombre_dali": "NUEVO", "ud_dali": "CAJA", "sap": "", "nombre_sap": "", "ud_sap": "",
+             "conversion": None, "en_catalogo": False},
+        ]
+        self.cerrado = []
+
+    def tearDown(self):
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
+        gc.collect()
+
+    def _ventana(self):
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+        v = VentanaEquivalencias(self.root, self.filas, ruta_tarifa="TARIFA DEMO.xlsx",
+                                 al_cerrar=lambda c: self.cerrado.append(c))
+        v.update_idletasks()
+        return v
+
+    def test_contadores_filtro_y_guardar(self):
+        v = self._ventana()
+        self.assertEqual([v._chips[k].cget("text") for k in ("total", "con", "sin", "camb")], ["4", "1", "2", "0"])
+        self.assertEqual(str(v._btn_guardar.cget("state")), "disabled")
+        v._var_solo_sin.set(True)
+        v._refrescar()
+        self.assertEqual(v._filas_visibles(), [30196, 30200, 99999])
+        v._vars[30196].set("5")
+        self.assertEqual(v._chips["camb"].cget("text"), "1")
+        self.assertEqual(str(v._btn_guardar.cget("state")), "normal")
+        v._vars[30200].set("abc")                            # un error no deja guardar
+        self.assertEqual(str(v._btn_guardar.cget("state")), "disabled")
+        v._vars[30200].set("")
+        v._guardar()
+        self.assertEqual(self.cerrado, [{30196: "5"}])
+
+    def test_poner_uno_donde_la_unidad_es_la_misma(self):
+        v = self._ventana()
+        self.assertEqual(v._candidatas_uno(), [30200])
+        v._poner_uno()
+        self.assertEqual(v._vars[30200].get(), "1")
+        self.assertEqual(str(v._btn_uno.cget("state")), "disabled")
+
+    def test_continuar_sin_cambios(self):
+        v = self._ventana()
+        v._continuar_sin_cambios()
+        self.assertEqual(self.cerrado, [None])
+
+    def test_buscar_y_articulo_fuera_del_catalogo_no_editable(self):
+        v = self._ventana()
+        v._var_buscar.set("lechuga")
+        self.assertEqual(v._filas_visibles(), [30168])
+        v._var_buscar.set("")
+        self.assertEqual(str(v._celdas[99999].cget("state")), "disabled")
+
+
+class TestEnganche(unittest.TestCase):
+    """La ventana se pide en los cuatro sitios donde la tarifa queda lista (sin [INCOMPLETO])."""
+
+    def test_cuatro_llamadas_en_accion_tarifa(self):
+        from app.comun.tarifa_constants import RAIZ_PROYECTO
+        with open(os.path.join(RAIZ_PROYECTO, "app", "principal", "accion_tarifa.py"), encoding="utf-8") as f:
+            codigo = f.read()
+        for llamada in ("self._revisar_equivalencias_tarifa(ruta_salida)", "self._revisar_equivalencias_tarifa(_ruta_nueva)",
+                        "self._revisar_equivalencias_tarifa(_ruta_sf)", "self._revisar_equivalencias_tarifa(ruta_inc)"):
+            self.assertIn(llamada, codigo)
+        self.assertEqual(codigo.count("self._revisar_equivalencias_tarifa(_ruta_nueva)"), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

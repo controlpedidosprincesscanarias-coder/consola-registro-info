@@ -1,0 +1,327 @@
+# -*- coding: utf-8 -*-
+"""
+ventana_equivalencias.py — (v10.4.56) «Equivalencias DALI → SAP» de los artículos de una tarifa, al terminarla y
+antes de crear el Registro Info.
+
+Petición de Víctor (4 dic 2026): una ventana «muy curiosa, funcional y profesional» con código DALI, nombre DALI,
+código SAP, nombre SAP y la equivalencia («Conversión DALI - SAP»), que siempre se pueda cambiar, y «también la
+unidad de medida de ambos». Decisión de Víctor: sale siempre, con «Guardar y continuar» y «Continuar sin cambios».
+
+La ventana solo recoge lo escrito: al pulsar «Guardar y continuar» deja en `self.cambios` {dali: valor o None} y se
+cierra; la app lo guarda en el catálogo y en la web (App._guardar_equivalencias_tarifa). La lógica está en
+app/comun/equivalencias_tarifa.py.
+
+Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de
+Víctor Alejandro Martín Andrade (VAMA).
+"""
+import os
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from app.comun import equivalencias_tarifa as EQ
+from app.comun.tarifa_constants import (
+    C_ACCENT, C_BG, C_DARK, C_PANEL, C_SUCCESS, C_TEXT, FONT_BOLD, FONT_LABEL, FONT_SMALL, FONT_SUB, FONT_TITLE,
+)
+from app.comun.tarifa_core import cargar_icono_ventana
+
+TITULO = "Equivalencias DALI → SAP"
+MAX_FILAS = 400
+# (clave, título, ancho mínimo en píxeles, se estira)
+COLUMNAS = (("dali", "CÓD. DALI", 70, False), ("nombre_dali", "NOMBRE DALI", 220, True),
+            ("ud_dali", "UD. DALI", 62, False), ("flecha", "", 22, False), ("sap", "CÓD. SAP", 80, False),
+            ("nombre_sap", "NOMBRE SAP", 220, True), ("ud_sap", "UD. SAP", 62, False),
+            ("conversion", "EQUIVALENCIA", 104, False))
+C_CAB_TABLA = "#1F3B5C"
+C_FILA_PAR, C_FILA_IMPAR = "#FFFFFF", "#F2F6FB"
+C_VACIA, C_CAMBIADA, C_MAL, C_FUERA = "#FFF1CC", "#DCEBFF", "#FBE0DD", "#ECECEC"
+C_CHIP_TOTAL, C_CHIP_CON, C_CHIP_SIN, C_CHIP_CAMB = "#2C4A6E", "#1E7A46", "#B26A00", "#1F5FBF"
+C_APAGADO_BG, C_APAGADO_FG = "#D5DBE3", "#4A5563"
+
+
+class VentanaEquivalencias(tk.Toplevel):
+    def __init__(self, parent, filas, ruta_tarifa="", al_cerrar=None):
+        super().__init__(parent)
+        self.title(f"{TITULO} — revisar antes del Registro Info")
+        self.configure(bg=C_BG)
+        cargar_icono_ventana(self)
+        self._filas = list(filas)
+        self._por_dali = {f["dali"]: f for f in self._filas}
+        self._ruta = ruta_tarifa
+        self._al_cerrar = al_cerrar
+        self._vars = {f["dali"]: tk.StringVar(value=EQ.mostrar(f["conversion"])) for f in self._filas}
+        for dali, var in self._vars.items():
+            var.trace_add("write", lambda *_a, d=dali: self._al_escribir(d))
+        self._celdas = {}
+        self._orden = []
+        self.cambios = None            # {dali: valor o None} si se pulsa «Guardar y continuar»
+        self._construir()
+        self._refrescar()
+        self.protocol("WM_DELETE_WINDOW", self._continuar_sin_cambios)
+        self.bind("<Escape>", lambda _e: self._continuar_sin_cambios())
+        self.update_idletasks()
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        w, h = min(1240, sw - 40), min(760, sh - 80)
+        self.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(5, (sh - h) // 4)}")
+        try:
+            self.transient(parent)
+            self.lift()
+            self.focus_force()
+            self.grab_set()
+        except tk.TclError:
+            pass
+
+    # ── Construcción ──────────────────────────────────────────────────────────────────────────────────────────
+    def _construir(self):
+        hdr = tk.Frame(self, bg=C_DARK, padx=16, pady=10)
+        hdr.pack(fill="x")
+        izq = tk.Frame(hdr, bg=C_DARK)
+        izq.pack(side="left", fill="x", expand=True)
+        tk.Label(izq, text="⚖  " + TITULO, bg=C_DARK, fg=C_ACCENT, font=FONT_TITLE).pack(anchor="w")
+        nombre = os.path.basename(self._ruta) if self._ruta else ""
+        tk.Label(izq, text=("Tarifa: " + nombre + "   ·   " if nombre else "") +
+                 "Revisa la equivalencia de cada artículo antes de crear el Registro Info.",
+                 bg=C_DARK, fg="#BDD5F0", font=FONT_SUB).pack(anchor="w")
+        chips = tk.Frame(hdr, bg=C_DARK)
+        chips.pack(side="right")
+        self._chips = {}
+        for clave, texto, color in (("total", "artículos", C_CHIP_TOTAL), ("con", "con equivalencia", C_CHIP_CON),
+                                    ("sin", "sin equivalencia", C_CHIP_SIN), ("camb", "cambiadas", C_CHIP_CAMB)):
+            caja = tk.Frame(chips, bg=color, padx=10, pady=3)
+            caja.pack(side="left", padx=3)
+            n = tk.Label(caja, text="0", bg=color, fg="white", font=("Segoe UI", 13, "bold"))
+            n.pack()
+            tk.Label(caja, text=texto, bg=color, fg="white", font=FONT_SMALL).pack()
+            self._chips[clave] = n
+
+        tk.Label(self, text="La equivalencia es la «Conversión DALI - SAP» del catálogo: un número (1, 1000, 0,7…) o "
+                            "NO. Compara las dos unidades y cámbiala si no es correcta; vacía = sin equivalencia. "
+                            "Intro pasa a la siguiente.", bg=C_BG, fg="#3A4A5E", font=FONT_LABEL, justify="left",
+                 anchor="w", wraplength=1180).pack(fill="x", padx=16, pady=(8, 2))
+
+        flt = tk.Frame(self, bg=C_BG)
+        flt.pack(fill="x", padx=16, pady=(4, 6))
+        tk.Label(flt, text="🔎 Buscar", bg=C_BG, fg=C_TEXT, font=FONT_BOLD).pack(side="left")
+        self._var_buscar = tk.StringVar()
+        tk.Entry(flt, textvariable=self._var_buscar, font=FONT_LABEL, width=28).pack(side="left", padx=(6, 14), ipady=2)
+        self._var_buscar.trace_add("write", lambda *_a: self._refrescar())
+        self._var_solo_sin = tk.BooleanVar(value=False)
+        self._var_solo_sin_cb = tk.Checkbutton(flt, text="Solo las que no tienen equivalencia",
+                                               variable=self._var_solo_sin, bg=C_BG, font=FONT_LABEL,
+                                               command=self._refrescar)
+        self._var_solo_sin_cb.pack(side="left")
+        self._btn_uno = tk.Button(flt, font=FONT_SMALL, relief="flat", padx=10, command=self._poner_uno)
+        self._btn_uno.pack(side="right")
+
+        pie = tk.Frame(self, bg="#E9EEF5", padx=16, pady=10)
+        pie.pack(fill="x", side="bottom")
+        self._lbl_estado = tk.Label(pie, text="", bg="#E9EEF5", fg=C_TEXT, font=FONT_LABEL, anchor="w",
+                                    justify="left", wraplength=560)
+        self._lbl_estado.pack(side="left", fill="x", expand=True)
+        tk.Button(pie, text="Continuar sin cambios", font=FONT_LABEL, relief="flat", bg="#D8DEE8", padx=12, pady=4,
+                  cursor="hand2", command=self._continuar_sin_cambios).pack(side="right", padx=(8, 0))
+        self._btn_guardar = tk.Button(pie, font=FONT_BOLD, relief="flat", padx=14, pady=4, command=self._guardar)
+        self._btn_guardar.pack(side="right")
+
+        caja = tk.Frame(self, bg=C_BG)
+        caja.pack(fill="both", expand=True, padx=12, pady=(0, 6))
+        self._canvas = tk.Canvas(caja, bg=C_PANEL, highlightthickness=1, highlightbackground="#C9D3DF")
+        barra = ttk.Scrollbar(caja, orient="vertical", command=self._canvas.yview)
+        self._canvas.configure(yscrollcommand=barra.set)
+        barra.pack(side="right", fill="y")
+        self._canvas.pack(side="left", fill="both", expand=True)
+        self._rejilla = tk.Frame(self._canvas, bg=C_PANEL)
+        vent = self._canvas.create_window((0, 0), window=self._rejilla, anchor="nw")
+        self._rejilla.bind("<Configure>", lambda _e: self._canvas.configure(scrollregion=self._canvas.bbox("all")))
+        self._canvas.bind("<Configure>", lambda e: self._canvas.itemconfig(vent, width=e.width))
+        for col, (_c, _t, ancho, estira) in enumerate(COLUMNAS):
+            self._rejilla.columnconfigure(col, weight=1 if estira else 0, minsize=ancho)
+        self._canvas.bind("<Enter>", lambda _e: self.bind_all("<MouseWheel>", self._rueda))
+        self._canvas.bind("<Leave>", lambda _e: self.unbind_all("<MouseWheel>"))
+
+    def _rueda(self, evento):
+        self._canvas.yview_scroll(int(-evento.delta / 120) or (-1 if evento.delta > 0 else 1), "units")
+
+    # ── Tabla ─────────────────────────────────────────────────────────────────────────────────────────────────
+    def _visibles(self):
+        texto = self._var_buscar.get().strip().casefold()
+        salida = []
+        for f in self._filas:
+            if self._var_solo_sin.get() and f["conversion"] is not None:
+                continue
+            if texto and texto not in " ".join(str(f[k]) for k in ("dali", "nombre_dali", "sap", "nombre_sap")
+                                               ).casefold():
+                continue
+            salida.append(f)
+        return salida
+
+    def _celda(self, fila, col, texto, fondo, centrar=False, negrita=False, color=C_TEXT):
+        """Celda de solo lectura que se puede seleccionar y copiar (el botón derecho copia, como en toda la Consola)."""
+        e = tk.Entry(self._rejilla, font=FONT_BOLD if negrita else FONT_LABEL, fg=color, bg=fondo, relief="flat",
+                     bd=0, width=1, readonlybackground=fondo, justify="center" if centrar else "left")
+        e.insert(0, texto)
+        e.configure(state="readonly")
+        e.grid(row=fila, column=col, padx=0, pady=0, sticky="nsew", ipady=3)
+        return e
+
+    def _refrescar(self):
+        for w in self._rejilla.winfo_children():
+            w.destroy()
+        self._celdas, self._orden = {}, []
+        for col, (_c, titulo, _a, _e) in enumerate(COLUMNAS):
+            tk.Label(self._rejilla, text=titulo, font=FONT_BOLD, fg="white", bg=C_CAB_TABLA, pady=5).grid(
+                row=0, column=col, sticky="nsew")
+        visibles = self._visibles()
+        for i, f in enumerate(visibles[:MAX_FILAS], start=1):
+            dali = f["dali"]
+            fondo = C_FUERA if not f["en_catalogo"] else (C_FILA_PAR if i % 2 == 0 else C_FILA_IMPAR)
+            self._celda(i, 0, str(dali).zfill(6), fondo, centrar=True, negrita=True, color="#1F3B5C")
+            self._celda(i, 1, f["nombre_dali"], fondo)
+            self._celda(i, 2, f["ud_dali"], fondo, centrar=True, negrita=True)
+            tk.Label(self._rejilla, text="⇄", bg=fondo, fg="#8A9BB0", font=FONT_BOLD).grid(row=i, column=3,
+                                                                                         sticky="nsew")
+            self._celda(i, 4, f["sap"], fondo, centrar=True, negrita=True, color="#1E5631")
+            self._celda(i, 5, f["nombre_sap"] or ("(no está en el catálogo)" if not f["en_catalogo"] else ""), fondo)
+            self._celda(i, 6, f["ud_sap"], fondo, centrar=True, negrita=True)
+            ent = tk.Entry(self._rejilla, textvariable=self._vars[dali], font=("Segoe UI", 10, "bold"), width=1,
+                           justify="center", relief="solid", bd=1)
+            ent.grid(row=i, column=7, padx=4, pady=2, sticky="nsew")
+            if not f["en_catalogo"]:
+                ent.configure(state="disabled")
+            for tecla, paso in (("<Return>", 1), ("<KP_Enter>", 1), ("<Down>", 1), ("<Up>", -1)):
+                ent.bind(tecla, lambda _e, d=dali, s=paso: self._siguiente(d, s))
+            self._celdas[dali] = ent
+            self._orden.append(dali)
+            self._pintar(dali)
+        if not visibles:
+            tk.Label(self._rejilla, text="No hay artículos con este filtro.", bg=C_PANEL, fg="#666",
+                     font=FONT_LABEL).grid(row=1, column=0, columnspan=len(COLUMNAS), pady=20)
+        elif len(visibles) > MAX_FILAS:
+            tk.Label(self._rejilla, text=f"… y {len(visibles) - MAX_FILAS} más: usa el buscador para verlos.",
+                     bg=C_PANEL, fg="#A15C00", font=FONT_SMALL).grid(row=MAX_FILAS + 1, column=0,
+                                                                     columnspan=len(COLUMNAS), sticky="w", padx=6)
+        self._canvas.yview_moveto(0)
+        self._actualizar()
+
+    def _filas_visibles(self):
+        """Códigos DALI en pantalla, en orden (para las pruebas y las capturas del manual)."""
+        return list(self._orden)
+
+    def _siguiente(self, dali, paso):
+        if dali not in self._orden:
+            return "break"
+        i = self._orden.index(dali) + paso
+        if 0 <= i < len(self._orden):
+            celda = self._celdas[self._orden[i]]
+            celda.focus_set()
+            celda.select_range(0, "end")
+        return "break"
+
+    # ── Escribir ──────────────────────────────────────────────────────────────────────────────────────────────
+    def _escritos(self):
+        return {d: v.get() for d, v in self._vars.items()}
+
+    def _al_escribir(self, dali):
+        self._pintar(dali)
+        self._actualizar()
+
+    def _pintar(self, dali):
+        ent = self._celdas.get(dali)
+        if ent is None:
+            return
+        f = self._por_dali[dali]
+        if not f["en_catalogo"]:
+            ent.configure(disabledbackground=C_FUERA)
+            return
+        texto = self._vars[dali].get()
+        try:
+            valor = EQ.validar(texto)
+        except ValueError:
+            ent.configure(bg=C_MAL, fg="#8B1E14")
+            return
+        if valor != f["conversion"]:
+            ent.configure(bg=C_CAMBIADA, fg="#0D3C8C")
+        elif valor is None:
+            ent.configure(bg=C_VACIA, fg=C_TEXT)
+        else:
+            ent.configure(bg="white", fg=C_TEXT)
+
+    def _actualizar(self):
+        escritos = self._escritos()
+        camb = EQ.cambios(self._filas, escritos)
+        malos = {d: m for d, m in EQ.errores(escritos).items() if self._por_dali[d]["en_catalogo"]}
+        quedan = [f for f in self._filas if f["en_catalogo"]]
+        con = 0
+        for f in quedan:
+            try:
+                con += EQ.validar(escritos[f["dali"]]) is not None
+            except ValueError:
+                pass
+        self._chips["total"].configure(text=str(len(self._filas)))
+        self._chips["con"].configure(text=str(con))
+        self._chips["sin"].configure(text=str(len(quedan) - con))
+        self._chips["camb"].configure(text=str(len(camb)))
+        uno = self._candidatas_uno()
+        self._btn_uno.configure(text=f"Poner 1 donde la unidad es la misma ({len(uno)})",
+                                state="normal" if uno else "disabled", bg="#DCE6F2" if uno else C_APAGADO_BG,
+                                fg=C_TEXT if uno else C_APAGADO_FG, cursor="hand2" if uno else "arrow")
+        fuera = len(self._filas) - len(quedan)
+        if malos:
+            d, m = next(iter(malos.items()))
+            texto = f"✘ DALI {str(d).zfill(6)}: {m}." + (f"  (y {len(malos) - 1} más)" if len(malos) > 1 else "")
+            self._lbl_estado.configure(text=texto, fg="#B03A2E")
+        elif camb:
+            self._lbl_estado.configure(text=f"{len(camb)} equivalencia(s) cambiada(s): se guardan en "
+                                            "catalogo-dali-completo.xlsx y en Catálogo Asignaciones.", fg="#0D3C8C")
+        else:
+            texto = "Sin cambios. Pulsa «Continuar sin cambios» si todas son correctas."
+            if fuera:
+                texto += f"  {fuera} artículo(s) no están en el catálogo (en gris): no se pueden guardar."
+            self._lbl_estado.configure(text=texto, fg=C_TEXT)
+        activo = bool(camb) and not malos
+        self._btn_guardar.configure(text=f"✔  Guardar y continuar ({len(camb)})")
+        if activo:
+            self._btn_guardar.configure(state="normal", bg=C_SUCCESS, fg="white", cursor="hand2")
+        else:
+            self._btn_guardar.configure(state="disabled", bg=C_APAGADO_BG, fg=C_APAGADO_FG,
+                                        disabledforeground=C_APAGADO_FG, cursor="arrow")
+
+    def _candidatas_uno(self):
+        salida = []
+        for f in self._filas:
+            if f["en_catalogo"] and EQ.misma_unidad(f) and not self._vars[f["dali"]].get().strip():
+                salida.append(f["dali"])
+        return salida
+
+    def _poner_uno(self):
+        for dali in self._candidatas_uno():
+            self._vars[dali].set("1")
+
+    # ── Botones ───────────────────────────────────────────────────────────────────────────────────────────────
+    def _guardar(self):
+        escritos = self._escritos()
+        if EQ.errores({d: t for d, t in escritos.items() if self._por_dali[d]["en_catalogo"]}):
+            return
+        camb = EQ.cambios(self._filas, escritos)
+        if not camb:
+            return
+        self.cambios = camb
+        self._cerrar()
+
+    def _continuar_sin_cambios(self):
+        camb = EQ.cambios(self._filas, self._escritos())
+        if camb and not messagebox.askyesno(
+                TITULO, f"Has cambiado {len(camb)} equivalencia(s) y no se han guardado.\n\n"
+                        "¿Continuar sin guardarlas?", icon="warning", parent=self):
+            return
+        self.cambios = None
+        self._cerrar()
+
+    def _cerrar(self):
+        try:
+            self.unbind_all("<MouseWheel>")
+            self.grab_release()
+        except tk.TclError:
+            pass
+        self.destroy()
+        if self._al_cerrar:
+            self._al_cerrar(self.cambios)

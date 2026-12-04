@@ -243,9 +243,10 @@ CATALOGO_COLUMNAS = (
     ("grp_compras",      "Grupo compras SAP",               18.43),
     ("desc_grp_compras", "Nombre grupo compras SAP",        25.86),
     ("activo",           "Activo",                          11.14),
-    # (20 nov 2026, petición de Víctor) Equivalencias. Solo se cargan en Catálogo Asignaciones con «Importar
-    # Excel»; la Consola no las cambia ni las envía (no está en catalogo_web.CLAVE_WEB): al regenerar el
-    # catálogo se conservan del archivo anterior por código DALI. Mismo título que la exportación de la web.
+    # (20 nov 2026, petición de Víctor) Equivalencias. No van en el lote (no está en catalogo_web.CLAVE_WEB): al
+    # regenerar el catálogo se conservan del archivo anterior por código DALI. Se juntan con la web en cada envío
+    # (equivalencias_web, v10.4.32) y se cambian en la ventana «Equivalencias DALI → SAP» al terminar cada tarifa
+    # (equivalencias_tarifa, v10.4.56). Mismo título que la exportación de la web.
     ("conversion",       "Conversión DALI - SAP",           22.0),
 )
 
