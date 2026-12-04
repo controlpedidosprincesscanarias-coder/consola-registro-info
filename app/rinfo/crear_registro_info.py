@@ -470,7 +470,10 @@ class VentanaSeleccionTarifa(tk.Toplevel):
         dlg.update_idletasks()
         sw = dlg.winfo_screenwidth()
         w  = min(560, sw - 60)
-        dlg.geometry(f"{w}+{(sw - w) // 2}+{dlg.winfo_screenheight() // 5}")
+        # (v10.4.54, error que ya estaba: «560+360+204» no es una geometría válida, faltaba el alto; Tk lanzaba un
+        # error aquí, después de pintar los botones y antes de esperar la respuesta, así que pulsar un proveedor no
+        # hacía nada: «se queda parado»)
+        dlg.geometry(f"{w}x{dlg.winfo_reqheight()}+{(sw - w) // 2}+{dlg.winfo_screenheight() // 5}")
         self.wait_window(dlg)
 
         return (resultado[0], resultado[1])
