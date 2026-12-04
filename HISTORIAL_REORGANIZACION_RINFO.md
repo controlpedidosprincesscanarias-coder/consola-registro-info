@@ -2188,6 +2188,18 @@ Víctor, con capturas de «Importar Excel» de Catálogo Asignaciones: «en el p
 - **Pruebas:** `tests/test_equivalencias_tarifa.py` (lógica, ventana, guardado en el Excel y en una web falsa, pendientes con la web antigua y la sincronización que no las pisa, catálogo abierto, y las cuatro llamadas). Total: 547.
 - **No probado:** en Windows ni contra la web real (hasta fusionar la v1.20.94 la Consola deja las equivalencias pendientes).
 
+## 132. Las equivalencias esperan a los datos SAP y la barra cubre todo el proceso (4 dic 2026, próxima compilación: v10.4.58) — PR en GitHub
+
+Víctor, con la ventana de CAVAS CATALANAS SL (MEPROLIM) a medio rellenar y su log: «debería salir después de actualizar los datos para que salgan completos y, una vez se cierre esta ventana, actualizar entonces la equivalencia en web y Excel como corresponda», y «controlar mejor la barra de tareas para que cubra todo el proceso nuevo». En el log, la ventana salió a las 18:23:35, mientras la Acción 2 lanzada por la guía de los listados de SAP (18:23:09) seguía completando los datos (hasta las 18:24:45): 7 códigos recién asignados salían sin nombre ni unidad SAP.
+
+- `app/principal/datos_sap_en_marcha.py`: cuenta los trabajos que completan datos SAP en un hilo (el cruce tras «Códigos SAP faltantes», la Acción 2 y la reserva de los 300 ms que tarda en empezar desde la guía). `_revisar_equivalencias_tarifa` espera si hay alguno y la ventana sale al terminar el último, ya con los datos completos. `_actualizar_listado_sap` envuelve ahora a `_actualizar_listado_sap_cuerpo` para saber si lanzó el hilo.
+- Al cerrar la ventana se guardan las equivalencias en el Excel y en la web, como antes (ya esperaba al envío a la web en marcha).
+- Barra: sigue en marcha (`CanvasProgressBar.ocupar` / `rotular` / `liberar`) mientras se completan los datos SAP, mientras espera la ventana y mientras se guardan las equivalencias, con su texto en cada paso; se pone en verde «TARIFA preparada para crear el Registro Info» al terminar todo.
+- Ventana: un código SAP sin sus datos dice «(sin datos SAP: descarga los listados de SAP y pulsa la Acción 2)».
+- Manual: texto del apartado «Equivalencias DALI → SAP». Regenerado.
+- **Pruebas:** `tests/test_equivalencias_tarifa.py` (espera al último trabajo, sale enseguida sin trabajos, barra ocupada hasta el final) y `tests/test_barra_progreso.py` (`rotular`). Total: 551.
+- **No probado:** en Windows con datos reales.
+
 ---
 
 ## Próximos pasos, en orden de prioridad
