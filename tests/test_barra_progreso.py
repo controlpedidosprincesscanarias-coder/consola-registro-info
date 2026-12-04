@@ -66,6 +66,18 @@ class BarraHastaElFinal(unittest.TestCase):
         b.liberar()
         self.assertEqual(self._estado(), ("determinate", "Error al guardar"))
 
+    def test_rotular_cambia_el_texto_sin_contar_otro_trabajo(self):
+        """(v10.4.58) La revisión de equivalencias cambia el texto de la barra mientras sigue en marcha."""
+        b = self.b
+        b.rotular("No hace nada si no hay trabajo")
+        self.assertNotEqual(self._estado()[1], "No hace nada si no hay trabajo")
+        b.ocupar("Preparando la revisión de equivalencias…")
+        b.rotular("Revisa las equivalencias en su ventana…")
+        self.assertEqual(self._estado(), ("indeterminate", "Revisa las equivalencias en su ventana…"))
+        b.completado("TARIFA preparada para crear el Registro Info")
+        b.liberar()                                          # uno solo: con rotular no se cuenta otro
+        self.assertEqual(self._estado(), ("complete", "TARIFA preparada para crear el Registro Info"))
+
     def test_sin_nada_en_segundo_plano_como_siempre(self):
         self.b.completado("Transformación completada")
         self.assertEqual(self._estado(), ("complete", "Transformación completada"))

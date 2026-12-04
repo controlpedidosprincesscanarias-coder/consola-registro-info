@@ -285,3 +285,77 @@ class TestEnganche(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEsperaDatosSap(unittest.TestCase):
+    """(v10.4.58, caso real CAVAS CATALANAS SL, 4 dic 2026) La ventana salía mientras la Acción 2 completaba los
+    datos SAP (nombre y unidad SAP vacíos). Ahora espera a que termine el último y la barra cubre todo."""
+
+    class BarraFalsa:
+        def __init__(self):
+            self.ocupados, self.eventos = 0, []
+
+        def ocupar(self, t):
+            self.ocupados += 1
+            self.eventos.append(("ocupar", t))
+
+        def liberar(self):
+            self.ocupados -= 1
+            self.eventos.append(("liberar", None))
+
+        def rotular(self, t):
+            self.eventos.append(("rotular", t))
+
+        def completado(self, t):
+            self.eventos.append(("completado", t))
+
+    def _app(self):
+        from app.principal.accion_tarifa import AccionesTarifa
+        from app.principal.publicar_catalogo_web import PublicarCatalogoWeb
+
+        class AppPrueba(AccionesTarifa, PublicarCatalogoWeb):
+            pass
+        app = object.__new__(AppPrueba)
+        app.logs = []
+        app.log_consola = lambda m, n=">>": app.logs.append((n, m))
+        app.after = lambda _ms, f: f()
+        app._barra = self.BarraFalsa()
+        app._carpeta_proyecto_txt = ""
+        return app
+
+    def test_espera_al_ultimo_trabajo_de_datos_sap(self):
+        from unittest import mock
+        from app.principal import datos_sap_en_marcha as D
+        app = self._app()
+        D.inicio(app)
+        D.inicio(app)                                      # p. ej. la reserva de la guía y la Acción 2
+        with mock.patch("threading.Thread") as hilo:
+            app._revisar_equivalencias_tarifa("/x/TARIFA DEMO.xlsx")
+            hilo.assert_not_called()                       # todavía no lee ni abre la ventana
+            self.assertTrue(any("cuando terminen" in m for _n, m in app.logs))
+            D.fin(app)
+            hilo.assert_not_called()
+            D.fin(app)                                     # termina el último: ahora sí
+            hilo.assert_called_once()
+        self.assertEqual(app._n_datos_sap, 0)
+
+    def test_sin_trabajos_sale_enseguida(self):
+        from unittest import mock
+        app = self._app()
+        with mock.patch("threading.Thread") as hilo:
+            app._revisar_equivalencias_tarifa("/x/TARIFA DEMO.xlsx")
+            hilo.assert_called_once()
+
+    def test_la_barra_sigue_ocupada_hasta_el_final(self):
+        from unittest import mock
+        from app.principal import datos_sap_en_marcha as D
+        app = self._app()
+        b = app._barra
+        D.inicio(app)
+        with mock.patch("threading.Thread"):
+            app._revisar_equivalencias_tarifa("/x/TARIFA DEMO.xlsx")
+            D.fin(app)
+        self.assertEqual(b.ocupados, 1)                    # los datos SAP ya acabaron; las equivalencias, no
+        app._eq_barra_terminar()
+        self.assertEqual(b.ocupados, 0)
+        self.assertEqual(b.eventos[-2], ("completado", "TARIFA preparada para crear el Registro Info"))

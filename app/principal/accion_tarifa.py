@@ -1696,6 +1696,16 @@ class AccionesTarifa:
         propio y abre la ventana en el principal."""
         if not ruta_tarifa:
             return
+        # (v10.4.58, petición de Víctor: «debería salir después de actualizar los datos, para que salgan completos»)
+        # Si se están completando los datos SAP (cruce tras «Códigos SAP faltantes» o la Acción 2 tras la guía de los
+        # listados), la ventana espera a que terminen: la lanza _datos_sap_fin.
+        from app.principal import datos_sap_en_marcha
+        if datos_sap_en_marcha.en_marcha_o_esperar(self, ruta_tarifa):
+            self.log_consola("  ⏳ Equivalencias: la ventana saldrá cuando terminen de completarse los datos SAP.",
+                             "INFO")
+            self._eq_barra_empezar("Completando los datos SAP; después, las equivalencias…")
+            return
+        self._eq_barra_empezar("Preparando la revisión de equivalencias…")
 
         def leer():
             from app.comun import catalogo_local, equivalencias_tarifa as EQ
@@ -1705,15 +1715,18 @@ class AccionesTarifa:
                 if not ruta_cat:
                     self.log_consola("  ⚠ Equivalencias: no se ha encontrado RECURSOS/catalogo-dali-completo.xlsx; "
                                      "no se pueden revisar.", "WARN")
+                    self._eq_barra_terminar()
                     return
                 codigos = EQ.codigos_de_tarifa(ruta_tarifa)
                 if not codigos:
+                    self._eq_barra_terminar()
                     return
                 with self._catalogo_lock:
                     catalogo = dict(catalogo_local.leer_catalogo(ruta_cat))
                 filas = EQ.filas_ventana(codigos, catalogo)
             except Exception as e:  # noqa: BLE001 — la tarifa ya está lista: esto nunca la para
                 self.log_consola(f"  ⚠ Equivalencias: no se han podido leer ({e}).", "WARN")
+                self._eq_barra_terminar()
                 return
             total, con, sin, _ = EQ.resumen(filas)
             self.log_consola(f"  ⚖ Equivalencias de la tarifa: {total} artículo(s), {con} con equivalencia y {sin} "
@@ -1729,9 +1742,18 @@ class AccionesTarifa:
             self._ventana_equivalencias = None
             if not cambios:
                 self.log_consola("  ✔ Equivalencias revisadas, sin cambios.", "OK")
+                self._eq_barra_terminar()
                 return
-            threading.Thread(target=lambda: self._guardar_equivalencias_tarifa(ruta_cat, cambios),
-                             daemon=True).start()
+            self._eq_barra_rotular("Guardando las equivalencias en el catálogo y en Catálogo Asignaciones…")
+
+            def guardar():
+                try:
+                    self._guardar_equivalencias_tarifa(ruta_cat, cambios)
+                finally:
+                    self._eq_barra_terminar()
+            threading.Thread(target=guardar, daemon=True).start()
+
+        self._eq_barra_rotular("Revisa las equivalencias en su ventana…")
 
         self._ventana_equivalencias = VentanaEquivalencias(self, filas, ruta_tarifa=ruta_tarifa, al_cerrar=al_cerrar)
 
@@ -1767,3 +1789,39 @@ class AccionesTarifa:
                 log(f"      DALI {str(d).zfill(6)} → {EQ.mostrar(v) or '(vacía)'}", "INFO")
             EQ.anotar_pendientes(recursos, cambios)
             self._enviar_equivalencias_pendientes(recursos)
+
+    # ── (v10.4.58, petición de Víctor: «controlar mejor la barra para que cubra todo el proceso nuevo») ───────────
+    def _eq_barra_empezar(self, texto):
+        """La barra sigue en marcha desde que la tarifa queda lista hasta que se cierran (y guardan) las
+        equivalencias; su «completado» llega al final."""
+        if getattr(self, "_eq_barra_activa", False):
+            self._eq_barra_rotular(texto)
+            return
+        self._eq_barra_activa = True
+        ocupar = getattr(self, "_barra_ocupar", None)
+        if ocupar:
+            ocupar(texto)
+
+    def _eq_barra_rotular(self, texto):
+        barra = getattr(self, "_barra", None)
+        if barra is not None and hasattr(barra, "rotular"):
+            try:
+                self.after(0, lambda: barra.rotular(texto))
+            except Exception:  # noqa: BLE001 — sin ventana (pruebas)
+                pass
+
+    def _eq_barra_terminar(self):
+        if not getattr(self, "_eq_barra_activa", False):
+            return
+        self._eq_barra_activa = False
+        barra = getattr(self, "_barra", None)
+        if barra is None or not hasattr(barra, "liberar"):
+            return
+
+        def fin():
+            barra.completado("TARIFA preparada para crear el Registro Info")
+            barra.liberar()
+        try:
+            self.after(0, fin)
+        except Exception:  # noqa: BLE001
+            pass

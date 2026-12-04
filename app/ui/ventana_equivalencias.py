@@ -180,7 +180,15 @@ class VentanaEquivalencias(tk.Toplevel):
             tk.Label(self._rejilla, text="⇄", bg=fondo, fg="#8A9BB0", font=FONT_BOLD).grid(row=i, column=3,
                                                                                          sticky="nsew")
             self._celda(i, 4, f["sap"], fondo, centrar=True, negrita=True, color="#1E5631")
-            self._celda(i, 5, f["nombre_sap"] or ("(no está en el catálogo)" if not f["en_catalogo"] else ""), fondo)
+            if f["nombre_sap"]:
+                self._celda(i, 5, f["nombre_sap"], fondo)
+            elif not f["en_catalogo"]:
+                self._celda(i, 5, "(no está en el catálogo)", fondo, color="#777777")
+            elif f["sap"]:     # (v10.4.58) código SAP sin sus datos: faltan los listados de SAP al día
+                self._celda(i, 5, "(sin datos SAP: descarga los listados de SAP y pulsa la Acción 2)", fondo,
+                            color="#A15C00")
+            else:
+                self._celda(i, 5, "", fondo)
             self._celda(i, 6, f["ud_sap"], fondo, centrar=True, negrita=True)
             ent = tk.Entry(self._rejilla, textvariable=self._vars[dali], font=("Segoe UI", 10, "bold"), width=1,
                            justify="center", relief="solid", bd=1)

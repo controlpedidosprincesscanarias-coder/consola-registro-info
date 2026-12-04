@@ -17,6 +17,8 @@ SAP en el orden que se quiera (app/ui/ventana_asignar_sap.py; lógica en app/com
 """
 import os
 import threading
+
+from app.principal import datos_sap_en_marcha
 from datetime import datetime
 from tkinter import messagebox
 
@@ -143,6 +145,12 @@ class AccionAsignarSap:
 
         def _cruce():
             try:
+                _cruce_cuerpo()
+            finally:
+                datos_sap_en_marcha.fin(self)      # (v10.4.58) la ventana de equivalencias que esperaba puede salir
+
+        def _cruce_cuerpo():
+            try:
                 self.log_consola("Completando los datos SAP de los códigos asignados (cruce de la Acción 2)...",
                                  "INFO")
                 tabla_productos, filas_prod = self._leer_productos_sap(rutas["Productos.xlsx"])
@@ -159,5 +167,6 @@ class AccionAsignarSap:
             except Exception as e:  # noqa: BLE001 — en un hilo: que nunca se pierda en silencio
                 self.log_consola(f"  ⚠  No se pudieron completar los datos SAP: {e}. Pulse la Acción 2.", "WARN")
                 self._tras_cambiar_sap_en_catalogo(cambiados)
+        datos_sap_en_marcha.inicio(self)
         threading.Thread(target=_cruce, daemon=True, name="AsignarSapCruce").start()
         return True
