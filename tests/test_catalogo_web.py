@@ -293,3 +293,23 @@ class TestAccesoConsola(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLineasDistintos(unittest.TestCase):
+    """(v10.4.42, petición de Víctor, 4 dic 2026) Cuáles siguen distintos de la web tras un envío."""
+
+    def test_una_linea_por_articulo_y_grupo(self):
+        dif = {"accion2": [{"codigo_dali": 5, "campos": {"proveedor": ("BTV SL", "BTV SL (PERSEO)"),
+                                                          "activo": (True, False)}, "nuevo": False}],
+               "accion3": [], "accion4": [{"codigo_dali": 7, "campos": {"codigo_proveedor": (None, "A1")},
+                                           "nuevo": False}]}
+        self.assertEqual(W.lineas_distintos(dif), [
+            "DALI 5 (Datos DALI): proveedor web «BTV SL» · Excel «BTV SL (PERSEO)»; activo web SÍ · Excel NO",
+            "DALI 7 (Precio y código de proveedor): codigo_proveedor web (vacío) · Excel «A1»"])
+
+    def test_como_mucho_veinte(self):
+        dif = {"accion2": [{"codigo_dali": n, "campos": {"igic": ("7", "3")}, "nuevo": False} for n in range(25)],
+               "accion3": [], "accion4": []}
+        lineas = W.lineas_distintos(dif)
+        self.assertEqual(len(lineas), 21)
+        self.assertEqual(lineas[-1], "… y 5 más.")

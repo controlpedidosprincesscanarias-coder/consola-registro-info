@@ -409,6 +409,8 @@ class PublicarCatalogoWeb:
                 detalle = ", ".join(f"{W.NOMBRE_GRUPO[g]}: {n}" for g, n in pendientes.items())
                 log(f"  └ Catálogo Asignaciones actualizado. Siguen distintos de la web: {detalle} "
                     "(irregulares que la web no aplica: revísalos).", "WARN")
+                for linea in W.lineas_distintos(restantes):   # (v10.4.42) cuáles y en qué campo
+                    log(f"    · {linea}", "WARN")
             else:
                 log("  └ Catálogo Asignaciones actualizado: la web y el catálogo local coinciden.", "OK")
         except W.ErrorWeb as e:

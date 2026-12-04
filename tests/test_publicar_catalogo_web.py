@@ -114,6 +114,18 @@ class TestPublicar(unittest.TestCase):
         cache = W.Cache(self.cache).cargar()
         self.assertIsNotNone(cache.publicado_hasta)
 
+    def test_lo_que_sigue_distinto_dice_cuales_y_en_que_campo(self):
+        """(v10.4.42, 4 dic 2026) «Siguen distintos de la web: Datos DALI: 2… ¿CUÁLES?». La web falsa acepta el
+        lote pero no cambia nada: el aviso va seguido de una línea por artículo con el campo y los dos valores."""
+        with mock.patch.object(V, "pedir_confirmacion", lambda *a: (True, False)):
+            self.app._publicar_catalogo_web_una_vez("Acción 2", None)
+        mensajes = [m for _n, m in self.app.logs]
+        i = next(n for n, m in enumerate(mensajes) if "Siguen distintos" in m)
+        detalle = mensajes[i + 1:]
+        self.assertIn("    · DALI 1 (Datos DALI): nombre_articulo web «Tomate» · Excel «Tomate pera»", detalle)
+        self.assertTrue(any(m.startswith("    · DALI 2 (Datos DALI) (no está en la web): ") for m in detalle))
+        self.assertIn("    · DALI 1 (Precio y código de proveedor): precio web «1.0» · Excel «1.2»", detalle)
+
     def test_codigo_de_proveedor_que_la_web_no_acepta_se_queda_el_de_la_web(self):
         """19 nov 2026 (DALI 21905): la web tiene 243528 y el Excel «COMODIN». La web no lo cambia; antes el aviso
         salía en cada envío. Ahora se queda el de la web también en el Excel y la vez siguiente ya no se envía."""

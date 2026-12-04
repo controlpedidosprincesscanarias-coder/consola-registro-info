@@ -294,6 +294,30 @@ def filas_para_enviar(diferencias, grupo, incluir_editados=False):
     return por_proveedor
 
 
+def _valor_legible(v):
+    if v is None or v == "":
+        return "(vacío)"
+    if isinstance(v, bool):
+        return "SÍ" if v else "NO"
+    return f"«{v}»"
+
+
+def lineas_distintos(diferencias, maximo=20):
+    """(v10.4.42, petición de Víctor, 4 dic 2026: «Siguen distintos de la web… ¿CUÁLES?») Una línea por artículo
+    que sigue distinto tras el envío: «DALI 1234 (Datos DALI): proveedor web «X» · Excel «Y»». Como mucho
+    `maximo`; si hay más, una última línea con cuántos faltan."""
+    filas = []
+    for grupo in GRUPOS:
+        for d in diferencias.get(grupo) or []:
+            campos = "; ".join(f"{campo} web {_valor_legible(web)} · Excel {_valor_legible(local)}"
+                               for campo, (web, local) in d["campos"].items())
+            extra = " (no está en la web)" if d.get("nuevo") else ""
+            filas.append(f"DALI {d['codigo_dali']} ({NOMBRE_GRUPO[grupo]}){extra}: {campos}")
+    if len(filas) > maximo:
+        return filas[:maximo] + [f"… y {len(filas) - maximo} más."]
+    return filas
+
+
 def actualizar_protegidos(cache, diferencias, incluir_editados):
     """Tras un envío aplicado: los editados en la web que se dejaron fuera quedan protegidos; si se
     incluyeron, dejan de estarlo. Los protegidos que ya no tienen diferencias se quitan."""
