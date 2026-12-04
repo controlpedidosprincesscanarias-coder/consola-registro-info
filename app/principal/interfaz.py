@@ -20,7 +20,7 @@ from app.comun.tarifa_constants import (
     C_DARK, C_MID, C_SIDEBAR, C_CARD, C_BORDER, C_HOVER,
     C_ACCENT, C_ACCENT2, C_ACCENT_DIM,
     C_TEXT_LIGHT, C_MUTED, C_SUCCESS, C_ERROR, C_WARNING,
-    C_LOG_BG, SAP_LOGO_PNG, C_N_POR_GENERAR, C_N_INCOMPLETAS,
+    C_LOG_BG, SAP_LOGO_PNG, C_N_POR_GENERAR, C_N_INCOMPLETAS, C_N_TARIFA_XLS,
 )
 from app.comun.tarifa_core import (
     guardar_config,
@@ -252,14 +252,15 @@ class InterfazApp:
             self._procesar, strip_color=C_ACCENT, state="normal"
         )
         self._btn_procesar.pack(fill="x", pady=(0, 2))
-        # (v10.4.46, petición de Víctor, 4 dic 2026) Sombreado mientras no haya tarifas que tratar. A la derecha, en
-        # rojo, las [INCOMPLETO] (el mismo número y el mismo color que el botón 4). (v10.4.52) Los .xls por renombrar
-        # ya no van aquí, sino en el recuadro «Estado de TARIFA.xls» (_lbl_por_renombrar). Ver _refrescar_btn_procesar.
-        self._lbl_n_inc_procesar = tk.Label(self._btn_procesar, text="", bg=C_N_INCOMPLETAS, fg="white",
-                                            font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
-        self._lbl_n_inc_procesar.bind("<Button-1>", lambda e: (self._con_sesion(self._btn_procesar._cmd)
-                                                               if getattr(self._btn_procesar, "_enabled", False)
-                                                               else None))
+        # (v10.4.46, petición de Víctor, 4 dic 2026) Sombreado mientras no haya tarifas que tratar. (v10.4.56, petición
+        # de Víctor: «solo se debe indicar cuando exista una tarifa inicial para generar… TARIFA.xls; en otro color, no
+        # en rojo») A la derecha, en verde, «1» cuando está TARIFA.xls; las [INCOMPLETO] solo en el botón 4 y los .xls
+        # por renombrar en «Estado de TARIFA.xls». Ver _refrescar_btn_procesar.
+        self._lbl_n_tarifa_xls = tk.Label(self._btn_procesar, text="", bg=C_N_TARIFA_XLS, fg="white",
+                                          font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
+        self._lbl_n_tarifa_xls.bind("<Button-1>", lambda e: (self._con_sesion(self._btn_procesar._cmd)
+                                                             if getattr(self._btn_procesar, "_enabled", False)
+                                                             else None))
 
         # Sombreado mientras no haya tarifas [INCOMPLETO] en TARIFAS (_refrescar_btn_incompletos)
         self._btn_incompletos = self._boton_accion(
@@ -829,11 +830,13 @@ class InterfazApp:
             return
         carpeta = self._carpeta_proyecto.get().strip() if hasattr(self, "_carpeta_proyecto") else ""
         tarifas = os.path.join(carpeta, FOLDER_TARIFAS) if carpeta else ""
-        n_xls = incompletos.contar_por_generar(tarifas) if carpeta else 0
+        n_tarifa = incompletos.contar_tarifa_xls(tarifas) if carpeta else 0
         n_inc = incompletos.contar(tarifas) if carpeta else 0
-        self._poner_contadores(btn, ((self._lbl_n_inc_procesar, n_inc, "incompleta(s)"),))
+        self._poner_contadores(btn, ((self._lbl_n_tarifa_xls, n_tarifa, "TARIFA.xls"),))
         self._poner_por_renombrar(incompletos.contar_por_renombrar(tarifas) if carpeta else 0)
-        activo = (n_xls + n_inc) > 0 and not getattr(self, "_tarifa_en_marcha", False)
+        # (v10.4.56, petición de Víctor) Solo lo que trata la Acción 3: TARIFA.xls o [INCOMPLETO]. Los .xls por
+        # renombrar no la encienden: se renombran desde «Estado de TARIFA.xls».
+        activo = (n_tarifa + n_inc) > 0 and not getattr(self, "_tarifa_en_marcha", False)
         if activo != getattr(btn, "_enabled", None):
             try:
                 self._set_boton_estado(btn, activo, self._procesar if activo else None)

@@ -2162,6 +2162,19 @@ Víctor, con una captura de «Seleccione el proveedor SAP correcto» (BIMBO DONU
 
 ---
 
+## 130. Botón 3: solo el «1» verde de TARIFA.xls, sin abrir la ventana de renombrar (4 dic 2026, próxima compilación: v10.4.56) — PR en GitHub
+
+Víctor, con una captura (5 por renombrar, «1» rojo en los botones 3 y 4): «no me expliqué bien: en la Acción 3 solo se debe indicar cuando exista una tarifa inicial para generar, no el Excel variado .xls, el Excel TARIFA.xls; en otro color, no en rojo». Y después: «tampoco quiero que la Acción 3 abra los Excel pendientes de renombrar, esto solo desde este apartado (Estado de TARIFA.xls); cuando no existen archivos que tratar en la Acción 3, los contadores a 0 y sombreada».
+
+- Botón 3: un «1» en **verde** cuando está TARIFA.xls en TARIFAS (`incompletos.contar_tarifa_xls`, `C_N_TARIFA_XLS`); nada más. El rojo de las [INCOMPLETO] queda solo en el botón 4; el azul «N por renombrar», en «Estado de TARIFA.xls».
+- Se enciende solo con lo que trata: TARIFA.xls o [INCOMPLETO]. Con solo `.xls` por renombrar, sombreada y sin número.
+- `_procesar` ya no abre la ventana para renombrar `.xls` (se quitó lo añadido en la v10.4.46): se renombran solo desde «Estado de TARIFA.xls» (Buscar o «N por renombrar»).
+- Manual: leyenda de la ventana principal, Acción 3 y captura (datos inventados, sin TARIFA.xls: la 3 sin número). Regenerado y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_accion3_contadores.py` al día (verde solo con TARIFA.xls; solo `.xls` → sombreada; solo incompletas → encendida sin número; la Acción 3 no abre la ventana de renombrar). Total: 534.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
