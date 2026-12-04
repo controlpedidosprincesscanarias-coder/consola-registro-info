@@ -126,6 +126,26 @@ class TestPublicar(unittest.TestCase):
         self.assertTrue(any(m.startswith("    · DALI 2 (Datos DALI) (no está en la web): ") for m in detalle))
         self.assertIn("    · DALI 1 (Precio y código de proveedor): precio web «1.0» · Excel «1.2»", detalle)
 
+    def test_lo_que_la_web_ya_tenia_igual_no_sale_siempre_como_distinto(self):
+        """(v10.4.44, caso real del 4 dic 2026: DALI 12588 y 13362 con el proveedor IPS.) La copia de la web de este
+        PC tiene un nombre antiguo, la web ya tiene el del Excel y contesta «sin cambios». Antes salía «Siguen
+        distintos de la web» en cada envío; ahora se pone al día la copia y la vez siguiente no se envía nada."""
+        _excel(self.ruta, [{"Código DALI": 1, "Descripción - DALI": "Tomate", "Activo": "SI",
+                            "Proveedor Asignado - DALI": "IPS NUEVO", "Precio €": 1.0, "Código SAP": "S1"}])
+        self.web.articulos = [_art(1, nombre_articulo="Tomate", activo="SI", proveedor="IPS ANTIGUO", precio=1.0,
+                                   codigo_sap="S1")]
+        self.web.iguales = {1}
+        with mock.patch.object(V, "pedir_confirmacion", lambda *a: (True, False)):
+            self.app._publicar_catalogo_web_una_vez("Acción 2", None)
+        mensajes = [m for _n, m in self.app.logs]
+        self.assertFalse(any("Siguen distintos" in m for m in mensajes), mensajes)
+        self.assertTrue(any("ya estaban así en la web" in m for m in mensajes))
+        self.assertEqual(W.Cache(self.cache).cargar().articulos[1]["proveedor"], "IPS NUEVO")
+        antes = len(self._lotes(True))
+        with mock.patch.object(V, "pedir_confirmacion", lambda *a: self.fail("no debía preguntar")):
+            self.app._publicar_catalogo_web_una_vez("Acción 2", None)
+        self.assertEqual(len(self._lotes(True)), antes, "ya coinciden: no se envía nada")
+
     def test_codigo_de_proveedor_que_la_web_no_acepta_se_queda_el_de_la_web(self):
         """19 nov 2026 (DALI 21905): la web tiene 243528 y el Excel «COMODIN». La web no lo cambia; antes el aviso
         salía en cada envío. Ahora se queda el de la web también en el Excel y la vez siguiente ya no se envía."""
