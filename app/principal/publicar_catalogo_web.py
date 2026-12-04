@@ -376,6 +376,11 @@ class PublicarCatalogoWeb:
                 r = W.enviar_grupo(cliente, grupo, filas, simular=False, archivo=archivo,
                                    sincronizado_desde=cache.publicado_hasta, renombres=renombres)
                 res = r["resumen"]
+                # (v10.4.44) Lo que la web ya tenía igual no vuelve en «cambios»: se apunta en la copia de la web
+                corregidos = W.anotar_sin_cambios(cache, grupo, filas, r)
+                if corregidos:
+                    log(f"  {W.NOMBRE_GRUPO[grupo]}: {len(corregidos)} artículo(s) ya estaban así en la web "
+                        "(se pone al día la copia de la web de este PC).", "INFO")
                 log(f"  {W.NOMBRE_GRUPO[grupo]}: {res['nuevos']} alta(s), {res['cambiados']} cambiado(s), "
                     f"{res['irregulares']} sin aplicar.", "OK" if not res["irregulares"] else "WARN")
                 for aviso in list(dict.fromkeys(r.get("avisos") or []))[:20]:   # (19 nov 2026) lo que dice la web

@@ -44,6 +44,7 @@ class WebFalsa:
         self.peticiones = []
         self.fallos_login = 0             # (18 nov 2026) cuántos inicios de sesión fallan por falta de red
         self.irregulares = {}             # (19 nov 2026) {origen: [irregulares]} que devuelve el lote
+        self.iguales = set()              # (v10.4.44) códigos DALI que la web ya tiene así: «sin cambios»
 
     def __call__(self, req, timeout=None):
         url = urlparse(req.full_url)
@@ -68,10 +69,12 @@ class WebFalsa:
                 raise urllib.error.HTTPError(req.full_url, self.estado_lote, "Forbidden", {},
                                              io.BytesIO(b'{"error":"Sin permiso"}'))
             n = len(cuerpo["filas"])
+            cambian = [f for f in cuerpo["filas"] if f["codigo_dali"] not in self.iguales]
             return _Resp(json.dumps({"ok": True, "simulado": cuerpo["simular"],
                                      "irregulares": self.irregulares.get(cuerpo["origen"], []),
-                                     "resumen": {"recibidas": n, "cambiados": n},
-                                     "cambios": [{"codigo_dali": f["codigo_dali"]} for f in cuerpo["filas"]]}).encode())
+                                     "resumen": {"recibidas": n, "cambiados": len(cambian),
+                                                 "sin_cambios": n - len(cambian)},
+                                     "cambios": [{"codigo_dali": f["codigo_dali"]} for f in cambian]}).encode())
         raise AssertionError(url.path)
 
 
@@ -313,3 +316,32 @@ class TestLineasDistintos(unittest.TestCase):
         lineas = W.lineas_distintos(dif)
         self.assertEqual(len(lineas), 21)
         self.assertEqual(lineas[-1], "… y 5 más.")
+
+
+class TestAnotarSinCambios(unittest.TestCase):
+    """(v10.4.44, caso real del 4 dic 2026) Lo que la web ya tenía igual se apunta en la copia local de la web."""
+
+    def _cache(self):
+        c = W.Cache(os.devnull)
+        c.articulos = {12588: {"proveedor": "IPS ANTIGUO", "activo": True},
+                       13362: {"proveedor": "IPS ANTIGUO", "activo": True},
+                       5: {"proveedor": "OTRO", "activo": True}}
+        return c
+
+    def test_sin_cambios_se_apunta_y_lo_cambiado_o_irregular_no(self):
+        cache = self._cache()
+        filas = {None: [{"codigo_dali": 12588, "proveedor": "IPS NUEVO", "activo": "NO"},
+                        {"codigo_dali": 13362, "proveedor": "IPS NUEVO"},
+                        {"codigo_dali": 5, "proveedor": "OTRO 2"}]}
+        r = {"cambios": [{"codigo_dali": 5, "campo": "proveedor"}],
+             "irregulares": [{"codigo_dali": 13362, "tipo": "proveedor_por_presupuesto"}]}
+        self.assertEqual(W.anotar_sin_cambios(cache, "accion2", filas, r), [12588])
+        self.assertEqual(cache.articulos[12588], {"proveedor": "IPS NUEVO", "activo": False})
+        self.assertEqual(cache.articulos[13362]["proveedor"], "IPS ANTIGUO")
+        self.assertEqual(cache.articulos[5]["proveedor"], "OTRO")   # este lo trae la web en «cambios»
+
+    def test_articulo_que_no_esta_en_la_copia_no_se_inventa(self):
+        cache = self._cache()
+        self.assertEqual(W.anotar_sin_cambios(cache, "accion2", {None: [{"codigo_dali": 9, "proveedor": "X"}]},
+                                              {"cambios": [], "irregulares": []}), [])
+        self.assertNotIn(9, cache.articulos)

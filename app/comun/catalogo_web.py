@@ -583,5 +583,34 @@ def enviar_grupo(cliente, grupo, por_proveedor, simular, archivo=None, sincroniz
     return {"resumen": total, "cambios": cambios, "irregulares": irregulares, "avisos": avisos}
 
 
+def anotar_sin_cambios(cache, grupo, por_proveedor, resultado):
+    """(v10.4.44, caso real del 4 dic 2026: DALI 12588 y 13362, «proveedor web «INNOVACION DE PROD. Y SERVICIOS SL
+    ( IPS )» · Excel «INNOVACION DE PRODUCTOS Y SERVICIOS SL»» en cada envío.) Tras un envío aplicado, una fila que
+    la web recibió y no cambió ni marcó como irregular es porque la web ya tiene esos valores; pero esos artículos
+    no vuelven en «cambios» (no se han modificado), así que la copia local de la web se quedaba con lo antiguo y
+    el aviso «Siguen distintos de la web» salía siempre. Se apuntan en la copia los valores enviados.
+    Devuelve los códigos DALI corregidos en la copia."""
+    tocados = {cambio.get("codigo_dali") for cambio in resultado.get("cambios") or []}
+    tocados |= {irr.get("codigo_dali") for irr in resultado.get("irregulares") or []}
+    corregidos = []
+    for filas in por_proveedor.values():
+        for fila in filas:
+            cod = codigo_dali(fila.get("codigo_dali"))
+            art = cache.articulos.get(cod)
+            if cod is None or art is None or fila.get("codigo_dali") in tocados or cod in tocados:
+                continue
+            distinto = False
+            for campo, valor in fila.items():
+                if campo == "codigo_dali" or campo not in GRUPOS[grupo]:
+                    continue
+                v = normalizar(campo, valor)
+                if art.get(campo) != v:
+                    art[campo] = v
+                    distinto = True
+            if distinto:
+                corregidos.append(cod)
+    return corregidos
+
+
 def ahora_texto():
     return datetime.now().strftime("%d/%m/%Y %H:%M")
