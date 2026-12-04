@@ -665,3 +665,58 @@ def precios_para_catalogo(filas_catalogo, materiales, tipo, mismo_proveedor):
                 continue
             cambios[dali] = {"precio": round(precio, 4), "antes": antes, "sap": _txt(mat)}
     return cambios, omitidos
+
+
+# ── Sustituir materiales (v10.4.46, petición de Víctor, 4 dic 2026) ───────────────────────────────────────────────
+# «La idea son 4 materiales, 2 nuevos y 2 a retirar, se sustituyen entre sí»: en UN SOLO RINFO, los que tienen
+# Registro Info salen (baja desde la fecha del cambio en los hoteles marcados) y los que no lo tienen entran (alta
+# con su precio desde esa fecha). El archivo lo escribe el RINFO completo (GeneradorDesdeExistente) con una copia del
+# Purchasing que solo tiene los que salen y una TARIFA mínima con los que entran.
+
+def centros_de_los_que_salen(detalle):
+    """Los hoteles donde están activos los materiales que salen, en el orden de la tarifa."""
+    centros = {c for info in detalle.values() for c in info.get("centros") or []}
+    return sorted(centros, key=lambda c: ORDEN_CENTRO.get(c, 99))
+
+
+def fin_propuesto_sustitucion(detalle, inicio):
+    """Hasta cuándo valen los precios de los que entran: el fin del periodo vigente el día del cambio en los que salen
+    (el más lejano) o, si no hay, el 31/12 de ese año."""
+    fines = []
+    for info in detalle.values():
+        for periodos in (info.get("periodos") or {}).values():
+            p = precio_vigente(periodos, inicio)
+            if p and p.get("fin") and p["fin"] < SIN_FIN:
+                fines.append(p["fin"])
+    return max(fines) if fines else _dt.date(inicio.year, 12, 31)
+
+
+def validar_sustitucion(inicio, fin, precios_nuevos, centros, hoy):
+    """(errores, avisos) antes de generar. `precios_nuevos`: {material: precio o None}."""
+    errores, avisos = [], []
+    if inicio is None or fin is None:
+        errores.append("Faltan las fechas (o no son fechas válidas: dd/mm/aaaa).")
+    elif fin < inicio:
+        errores.append("La fecha de fin es anterior a la del cambio.")
+    if not centros:
+        errores.append("Marca al menos un hotel.")
+    if any(p is None for p in precios_nuevos.values()):
+        errores.append("Falta el precio (o no es un número) de algún material que entra.")
+    elif any(p <= 0 for p in precios_nuevos.values()):
+        errores.append("El precio de los materiales que entran tiene que ser mayor que 0.")
+    if inicio and inicio < hoy - _dt.timedelta(days=30):
+        avisos.append(f"El cambio es el {fmt_fecha(inicio)}, hace más de un mes: se cambian precios ya pasados en SAP.")
+    return errores, avisos
+
+
+def nombre_mini_sustitucion(carpeta_tarifas, nombre_proveedor, hoy, existe=os.path.exists):
+    """Nombre de la TARIFA mínima, de modo que el RINFO que sale («RINFO SUSTITUCION <PROVEEDOR> [hoy].xlsx», como lo
+    nombra el RINFO completo) no pise uno que ya está en TARIFAS: si existe, «(2)», «(3)»…"""
+    limpio = nombre_archivo("", nombre_proveedor, hoy, existe=lambda _r: False)[len("RINFO EXPRES "):]
+    base, fecha = limpio.rsplit(" [", 1)
+    n = 1
+    while True:
+        nombre = f"SUSTITUCION {base}{'' if n == 1 else f' ({n})'} [{fecha}"
+        if not existe(os.path.join(carpeta_tarifas, "RINFO " + nombre)):
+            return nombre
+        n += 1

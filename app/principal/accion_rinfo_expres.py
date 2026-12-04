@@ -53,7 +53,28 @@ class AccionRinfoExpres:
             datos["avisos_purchasing"] = self._rx_avisos_purchasing(tarifas, loc)
         if not datos["detalle"] and loc["sin_registro"]:
             datos.update(self._rx_datos_desde_cero(carpeta, loc["sin_registro"]))
+        elif datos["detalle"] and loc["sin_registro"]:
+            datos.update(self._rx_datos_sustituir(carpeta, datos, loc["sin_registro"]))
         return datos
+
+    def _rx_datos_sustituir(self, carpeta, datos, nuevos):
+        """(v10.4.46, petición de Víctor, 4 dic 2026: «2 nuevos y 2 a retirar, se sustituyen entre sí») Con materiales
+        con Registro Info y otros sin él: lo que hace falta para «Sustituir materiales» en un solo RINFO, o el motivo
+        por el que no se puede. Los que entran se dan de alta como desde cero (datos del catálogo)."""
+        from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
+        cero = self._rx_datos_desde_cero(carpeta, nuevos)
+        if not cero.get("cero"):
+            return {"sustituir": None, "motivo_sin_sustituir": cero.get("motivo_sin_cero", "")}
+        prov_dali = cero["cero"].get("proveedor_dali") or ""
+        nombre_sap = datos.get("nombre") or ""
+        if _similitud(prov_dali.strip().upper(), nombre_sap.strip().upper()) < UMBRAL_SIMILITUD:
+            return {"sustituir": None, "motivo_sin_sustituir": (
+                f"Los que entran tienen en el catálogo otro proveedor («{prov_dali}») que el del Purchasing "
+                f"(«{nombre_sap}»): para sustituirlos tienen que ser del mismo proveedor.")}
+        telefono = next((i.get("telefono") for i in datos["detalle"].values() if i.get("telefono")), "") \
+            or cero["cero"].get("telefono", "")
+        return {"sustituir": {"salen": datos["detalle"], "entran": cero["cero"]["detalle"], "telefono": telefono,
+                              "proveedor_dali": prov_dali}, "motivo_sin_sustituir": ""}
 
     def _rx_avisos_purchasing(self, tarifas, loc):
         from app.comun import comprobar_purchasing as CP
@@ -174,6 +195,9 @@ class AccionRinfoExpres:
 
     # ── Generar ───────────────────────────────────────────────────────────────────────────────────────────────
     def _rx_generar(self, peticion):
+        if peticion["modo"] == "sustituir":
+            self._rx_generar_sustituir(peticion)
+            return
         if peticion["modo"] == "cero":
             self._rx_generar_desde_cero(peticion)
             return
@@ -271,6 +295,46 @@ class AccionRinfoExpres:
                      al_terminar=lambda _ruta: self._rx_precio_al_catalogo(
                          peticion, proveedor_dali=dali if mismo_que_catalogo else None,
                          nombre_sap=datos.get("nombre")))
+
+    def _rx_generar_sustituir(self, peticion):
+        """(v10.4.46) Un solo RINFO: el RINFO completo (GeneradorDesdeExistente) con una copia del Purchasing que solo
+        tiene los que salen (baja sin preguntar desde la fecha del cambio en los hoteles marcados) y una TARIFA mínima
+        con los que entran (alta con su precio desde esa fecha). El precio del catálogo: los que salen a 0 y los que
+        entran con el suyo, como en el exprés."""
+        from app.rinfo.generador_existente import GeneradorDesdeExistente
+        datos = peticion["datos"]
+        sus = datos["sustituir"]
+        tarifas = os.path.join(self._rx_carpeta, FOLDER_TARIFAS)
+        ini, fin, centros = peticion["inicio"], peticion["fin"], peticion["centros"]
+        nombres = {c: n for _s, c, n in CENTROS_TARIFA}
+        ruta_pur, nombre_pur, _f = datos["purchasing"]
+        filas = []
+        for mat, precio in peticion["precios"].items():
+            d = sus["entran"][mat]
+            filas.append((mat, d.get("dali"), d.get("cod_prov"), d.get("texto"), d.get("um"), precio))
+        nombre_mini = RX.nombre_mini_sustitucion(tarifas, datos.get("nombre") or datos.get("proveedor"),
+                                                 _dt.date.today())
+        ruta_mini = os.path.join(tempfile.mkdtemp(prefix="rinfo_sustituir_"), nombre_mini)
+        RX.escribir_mini_tarifa(ruta_mini, datos.get("nombre"), filas, ini, fin)
+        salen = sorted(sus["salen"])
+        self.consola.separador("RINFO EXPRÉS — SUSTITUIR MATERIALES")
+        self.log_consola(f"Proveedor {datos.get('nombre', '')} [{datos.get('proveedor', '')}] · Purchasing "
+                         f"{nombre_pur}. Desde el {RX.fmt_fecha(ini)}, en {', '.join(centros)}:", "INFO")
+        self.log_consola(f"  Salen (baja): {', '.join(salen)}", "INFO")
+        self.log_consola("  Entran: " + ", ".join(f"{m} a {RX.fmt_precio(p)} €" for m, p in peticion["precios"].items())
+                         + f", hasta el {RX.fmt_fecha(fin)}", "INFO")
+        materiales_cat = {m: {"precios": {c: 0 for c in centros}, "cero": RX.CERO_BORRAR} for m in salen}
+        materiales_cat.update({m: {"precios": {c: p for c in centros}, "precio": p, "cero": None}
+                               for m, p in peticion["precios"].items()})
+        GeneradorDesdeExistente(
+            self, ruta_mini, nombre_mini, datos.get("nombre"), datos.get("proveedor"),
+            {"ruta": ruta_pur, "archivo": nombre_pur}, tarifas, app_root=self,
+            telefono_proveedor=peticion.get("telefono") or None,
+            fecha_inicio=ini.strftime("%d.%m.%Y"), fecha_fin=fin.strftime("%d.%m.%Y"),
+            centros_activos=[(c, nombres.get(c, c)) for c in centros],
+            materiales_purchasing=salen, bajas_decididas=salen,
+            al_terminar=lambda _ruta: self._rx_precio_al_catalogo(
+                {"tipo": "nuevo", "materiales": materiales_cat}, nombre_sap=datos.get("nombre")))
 
     # ── Precio al catálogo y a Catálogo Asignaciones (2 dic 2026, petición y decisión de Víctor) ───────────────
     def _rx_precio_al_catalogo(self, peticion, nombre_sap=None, proveedor_dali=None):
