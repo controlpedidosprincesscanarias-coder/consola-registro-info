@@ -2082,6 +2082,21 @@ Víctor, con el log de la v10.4.42: «· DALI 12588 (Datos DALI): proveedor web 
 
 ---
 
+## 124. RINFO exprés: «Sustituir materiales» en un solo RINFO (4 dic 2026, próxima compilación: v10.4.46) — PR en GitHub
+
+Víctor, con una captura del RINFO exprés de AHUMADOS CANARIOS SA (10101092 y 10101636 con ✔; 10104164 y 10104166 «sin Registro Info»): «la idea son 4 materiales, 2 nuevos y 2 a retirar, se sustituyen entre sí». Propuesta: un modo «Sustituir materiales» con un solo archivo. Respuesta: «adelante».
+
+- Antes no se podía en un solo archivo: el exprés con Purchasing solo cambia precios de Registros Info que existen, y «Crear desde cero» solo salía si ninguno estaba en el Purchasing. Había que hacer dos exprés.
+- Ahora, si la búsqueda trae unos con Registro Info y otros sin él, sale «🔁 ¿Se sustituyen entre sí?» con «Sustituir materiales» (`ventana_sustituir.py`): los que salen, los que entran con su precio (propuesto el del catálogo), el día del cambio y hasta cuándo, los hoteles y el teléfono.
+- El archivo lo hace el **RINFO completo** (`GeneradorDesdeExistente`, el de cada día) en vez de reescribir las altas: copia del Purchasing con solo los que salen (`materiales_purchasing`), baja ya decidida sin la ventana «sin tarifa» (`bajas_decididas`; cierra la víspera, H2 AN / H3 Y y H1 AJ si son todos sus hoteles, o solo en los hoteles marcados), y los que entran desde una TARIFA mínima como materiales nuevos (AK = X, H2 por hotel, H3 con su precio desde el día del cambio). Sale «RINFO SUSTITUCION <PROVEEDOR> [hoy].xlsx». Precio al catálogo y a la web por `al_terminar`: los que salen a 0, los que entran con el suyo.
+- Condiciones: los que entran con el código SAP asignado a su DALI en el catálogo y del mismo proveedor que el Purchasing; si no, el botón sale apagado con el motivo.
+- Manual: apartado nuevo «Acción 7 — Sustituir materiales», con captura (datos inventados), regenerado y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_sustituir_materiales.py` (10): la lógica, la búsqueda, las dos ventanas y **de punta a punta con el generador real**: Purchasing inventado de 3 materiales (salen 2; el tercero no entra en el archivo), bajas cerradas el 14.12.2026 y marcadas, altas con AK = X y precio desde el 15.12.2026 en los dos hoteles, H4 vacía y el Purchasing sin tocar. Total: 517.
+- **No probado:** en Windows ni importado en SAP. Antes de usarlo de verdad, importar uno y comprobarlo en SAP (como el exprés: SAP con un Purchasing de solo algunos materiales sigue pendiente de confirmar).
+- Incluye la PR #85 (v10.4.44), que va antes.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

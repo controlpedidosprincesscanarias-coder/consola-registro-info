@@ -108,7 +108,7 @@ import tarifa_app  # noqa: E402
 # El inicio de sesión de Catálogo Asignaciones (sin red) se fotografía aparte (c_login); aquí se entra sin él.
 tarifa_app.App._iniciar_sesion_consola = lambda self: (self.deiconify(), self._tras_iniciar_sesion())
 # La versión que se enseña es la del .exe que llevará este manual (en el código fuente, APP_VERSION es la antigua).
-tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.42")
+tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.46")
 _crear_catalogo_demo()
 
 
@@ -352,6 +352,10 @@ def pasos(app):
         ("c_rinfo_expres", lambda: _rinfo_expres_demo(app), lambda v: [
             (v._ent_codigos, 1, "b"), (v._btn_modo["oferta"].master, 2, "r"), (v._frm_material, 3, "r"),
             (v._cv, 4, "l"), (v._btn_generar, 5, "t")]),
+        ("c_rinfo_sustituir", lambda: _sustituir_demo(app), lambda v: [
+            (caja(v, v._filas_salen[0], v._filas_salen[-1]), 1, "r"),
+            (v._ent_precio["10509021"], 2, "l"), (v._ent_ini, 3, "b"), (v._frm_hoteles, 4, "r"),
+            (v._btn_generar, 5, "t")]),
         ("c_rinfo_sin_tarifa", lambda: cri._ventana_sin_tarifa(app, [
             {"codigo": "10509001", "desc": "ROTULADOR PERMANENTE NEGRO", "fecha": "31/12/2026", "fila_h1": 12},
             {"codigo": "10509002", "desc": "SOBRE BLANCO 110X220 CAJA 500", "fecha": "31/12/2026", "fila_h1": 13}]), lambda v: [(de_clase(v, "Treeview"), 1, "ir"), (boton(v, "MANTENER"), 2, "t"), (boton(v, "DAR BAJA"), 3, "t")]),
@@ -370,7 +374,7 @@ def pasos(app):
          lambda v: [(B(v, "Valores escritos").master, 1, "ir"), (boton(v, "Sí, abrir ahora"), 2, "t")]),
         ("c_consulta_manual", lambda: VentanaConsultaManual(app, "códigos SAP faltantes", app.log_consola),
          lambda v: [(de_clase(v, "Entry"), 1, "ir"), (de_clase(v, "Canvas"), 2, "ir"), (boton(v, "Abrir el manual"), 3, "tr"), (boton(v, "Guardar una copia"), 4, "tl")]),
-        ("c_actualizacion", lambda: VentanaActualizacion(app, {"version": "10.4.44", "notas": "## What's Changed\n* Mejoras en la "
+        ("c_actualizacion", lambda: VentanaActualizacion(app, {"version": "10.4.48", "notas": "## What's Changed\n* Mejoras en la "
                                                          "consulta del manual by @x in #12\n* Correcciones menores by @x in #13",
                                                          "url_exe": "", "url_sha": ""}, tarifa_app.APP_VERSION, app.log_consola),
          lambda v: [(de_clase(v, "Text"), 1, "ir"), (boton(v, "Actualizar ahora"), 2, "t"), (boton(v, "Más tarde"), 3, "t")]),
@@ -418,6 +422,28 @@ def _rinfo_expres_demo(app):
     v._precio["10509011"].set("1,85")
     v.update()
     v._refrescar()
+    return v
+
+
+def _sustituir_demo(app):
+    """(v10.4.46) «Sustituir materiales»: 2 salen y 2 entran en un solo RINFO (datos inventados, sin archivos)."""
+    import datetime as _dt
+    from app.ui.ventana_sustituir import VentanaSustituir
+    d = _dt.date
+    periodos = {c: [{"id": 2, "inicio": d(2026, 4, 1), "fin": d(2027, 3, 31), "precio": 2.10, "por": 1, "um": "PI"}]
+                for c in ("0110", "0120", "0210", "0610", "0910")}
+    salen = {"10509011": {"texto": "BAYETA MICROFIBRA AZUL 40X40", "um": "PI", "centros": list(periodos),
+                          "periodos": periodos, "telefono": "928000000"},
+             "10509012": {"texto": "BAYETA MICROFIBRA ROJA 40X40", "um": "PI", "centros": list(periodos),
+                          "periodos": periodos}}
+    entran = {"10509021": {"texto": "BAYETA ECOLOGICA AZUL 40X40", "um": "PI", "precio_ref": 1.95},
+              "10509022": {"texto": "BAYETA ECOLOGICA ROJA 40X40", "um": "PI", "precio_ref": 1.95}}
+    datos = {"purchasing": ("", "Purchasing Info Records.xlsx", None), "proveedor": "1009999",
+             "nombre": "SUMINISTROS DEMO SL", "detalle": salen,
+             "sustituir": {"salen": salen, "entran": entran, "telefono": "928000000"}}
+    v = VentanaSustituir(app, datos, lambda p: None, hoy=d(2026, 12, 4))
+    v._var_ini.set("15/12/2026")
+    v.update()
     return v
 
 

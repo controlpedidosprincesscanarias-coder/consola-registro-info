@@ -289,6 +289,8 @@ class VentanaRinfoExpres(tk.Toplevel):
                          justify="left", wraplength=920, anchor="w", padx=8, pady=3).pack(fill="x", pady=(2, 0))
         elif not modo_cero:
             self._lbl_purchasing.config(text="", fg="#285FA8")
+        if not modo_cero and "sustituir" in self._datos:
+            self._aviso_sustituir()
         if not self._datos.get("detalle") and sin and not modo_cero:
             self._aviso_sin_purchasing()
             self._frm_paso2.pack_forget()
@@ -419,6 +421,37 @@ class VentanaRinfoExpres(tk.Toplevel):
             estado_boton(boton_cero, False, "#1A7A40")
             tk.Label(caja, text=self._datos.get("motivo_sin_cero", ""), bg="#8B5A00", fg="#FFD99A",
                      font=FONT_SMALL, wraplength=900, justify="left").pack(anchor="w", pady=(4, 0))
+
+    def _aviso_sustituir(self):
+        """(v10.4.46, petición de Víctor, 4 dic 2026) Unos con Registro Info y otros sin él: se ofrece sustituirlos en
+        un solo RINFO (los que tienen Registro Info salen y los demás entran)."""
+        caja = tk.Frame(self._frm_aviso, bg="#1F4E79", padx=12, pady=8)
+        caja.pack(fill="x", pady=(6, 0))
+        tk.Label(caja, text="🔁  ¿Se sustituyen entre sí?", bg="#1F4E79", fg="white", font=FONT_BOLD).pack(anchor="w")
+        tk.Label(caja, text="Los que tienen Registro Info (✔) salen y los que no lo tienen (✘) entran en su lugar, en "
+                            "un solo RINFO y desde el mismo día.", bg="#1F4E79", fg="#D6E6F7", font=FONT_SMALL,
+                 wraplength=900, justify="left").pack(anchor="w")
+        self._btn_sustituir = tk.Button(caja, text="🔁  Sustituir materiales", font=FONT_BOLD, relief="flat",
+                                        padx=10, bg=C_SUCCESS, fg="white", cursor="hand2",
+                                        command=self._abrir_sustituir)
+        self._btn_sustituir.pack(anchor="w", pady=(6, 0))
+        if not self._datos.get("sustituir"):
+            estado_boton(self._btn_sustituir, False, C_SUCCESS)
+            tk.Label(caja, text=self._datos.get("motivo_sin_sustituir", ""), bg="#1F4E79", fg="#FFD99A",
+                     font=FONT_SMALL, wraplength=900, justify="left").pack(anchor="w", pady=(4, 0))
+
+    def _abrir_sustituir(self):
+        from app.ui.ventana_sustituir import VentanaSustituir
+
+        def cerrar_expres():
+            consola = self._root()
+            self.destroy()
+            try:
+                consola.lift()
+                consola.focus_force()
+            except tk.TclError:
+                pass
+        return VentanaSustituir(self, self._datos, self._generar, hoy=self._hoy, al_generar=cerrar_expres)
 
     def _crear_desde_cero(self):
         datos = dict(self._datos.get("cero") or {})

@@ -180,7 +180,15 @@ class GeneradorDesdeExistente:
                  nombre_sap: str, codigo_sap: str,
                  purchasing: dict, carpeta_tarifas: str, app_root=None,
                  telefono_proveedor=None, fecha_inicio=None, fecha_fin=None,
-                 centros_activos=None):
+                 centros_activos=None, materiales_purchasing=None,
+                 bajas_decididas=None, al_terminar=None):
+        # (v10.4.46, «Sustituir materiales» del RINFO exprés) materiales_purchasing: solo
+        # esos materiales del Purchasing entran en el RINFO (los demás se quitan de la
+        # copia); bajas_decididas: los que se dan de baja sin preguntar (ventana «sin
+        # tarifa»); al_terminar(ruta): se llama con el RINFO ya guardado.
+        self._materiales_purchasing = set(materiales_purchasing) if materiales_purchasing else None
+        self._bajas_decididas     = set(bajas_decididas) if bajas_decididas is not None else None
+        self._al_terminar         = al_terminar
         self._parent              = parent_ventana
         self._ruta_tarifa         = ruta_tarifa
         self._nombre_archivo      = nombre_archivo
@@ -2058,6 +2066,22 @@ class GeneradorDesdeExistente:
 
  # ── ORQUESTADOR PRINCIPAL ─────────────────────────────────────────────────
 
+    def _quedarse_con_materiales(self, wb):
+        """(v10.4.46, «Sustituir materiales» del RINFO exprés) Con `materiales_purchasing`, quita de la copia las filas
+        de los demás materiales (hojas 1-3) y toda la hoja 4 (las escalas van unidas a la numeración de la hoja 3,
+        como en el RINFO exprés). El Purchasing original no se toca y sigue siendo la base de la estructura OOXML."""
+        materiales = getattr(self, "_materiales_purchasing", None)
+        if not materiales:
+            return
+        from app.comun import rinfo_expres as RX
+        from app.rinfo.generador_expres import COL_MAT, _filtrar
+        for hoja in (RX.HOJA_1, RX.HOJA_2, RX.HOJA_3, RX.HOJA_4):
+            if hoja not in wb.sheetnames:
+                continue
+            n = _filtrar(wb[hoja], COL_MAT[hoja], materiales, todas=(hoja == RX.HOJA_4))
+            _log(self._parent, f"  {hoja}: {n} fila(s) de otros materiales quitadas (solo "
+                               f"{', '.join(sorted(materiales))}).", "INFO")
+
     def _preparar_archivo_destino(self):
         """
         Pasos 1-3 de _ejecutar: construye el nombre del RINFO destino
@@ -3227,7 +3251,18 @@ class GeneradorDesdeExistente:
                      f"(omitidos): {', '.join(_st_omitidos)}", "WARN")
 
             # ── Mostrar ventana para los materiales vigentes ─────────────────
-            if pendientes_ventana:
+            _decididas = getattr(self, "_bajas_decididas", None)
+            if pendientes_ventana and _decididas is not None:
+                # (v10.4.46, «Sustituir materiales») ya decidido en el RINFO exprés: sin ventana
+                _st_baja_usuario = []
+                for p in pendientes_ventana:
+                    if p["codigo"] in _decididas:
+                        _marcar_baja(p["codigo"], p["fila_h1"])
+                        _st_baja_usuario.append(p["codigo"])
+                _log(self._parent,
+                     f"  Baja decidida en el RINFO exprés (sustituir): {', '.join(_st_baja_usuario) or 'ninguno'}.",
+                     "INFO")
+            elif pendientes_ventana:
                 _log(self._parent,
                      f"  {len(pendientes_ventana)} material(es) vigente(s) sin tarifa "
                      "→ abriendo ventana de confirmación.", "INFO")
@@ -3792,6 +3827,7 @@ class GeneradorDesdeExistente:
         if _resultado_prep is None:
             return
         wb, ws, ruta_nuevo, nombre_nuevo = _resultado_prep
+        self._quedarse_con_materiales(wb)
 
         # ── Pasos 4-6: leer Purchasing, limpiar NUEVO, leer tarifa ───────────
         #    Extraido a _leer_purchasing_y_tarifa() -- ver ese metodo para el
@@ -3987,6 +4023,11 @@ class GeneradorDesdeExistente:
              f"Archivo generado: {nombre_nuevo} "
              f"({insertados} material(es) nuevo(s) añadido(s))", "OK")
         self._barra("completado", f"Generado: {insertados} material(es) nuevo(s)")
+        if getattr(self, "_al_terminar", None):
+            try:
+                self._al_terminar(ruta_nuevo)
+            except Exception as e:  # noqa: BLE001 — el RINFO ya está guardado: solo se avisa
+                _log(self._parent, f"⚠ Después de guardar el RINFO: {e}", "WARN")
 
         # ── 12. Confirmación final ────────────────────────────────────────────
         nom     = nombre_nuevo
