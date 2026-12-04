@@ -2200,6 +2200,16 @@ Víctor, con la ventana de CAVAS CATALANAS SL (MEPROLIM) a medio rellenar y su l
 - **Pruebas:** `tests/test_equivalencias_tarifa.py` (espera al último trabajo, sale enseguida sin trabajos, barra ocupada hasta el final) y `tests/test_barra_progreso.py` (`rotular`). Total: 551.
 - **No probado:** en Windows con datos reales.
 
+## 133. Rueda del ratón y cursor en la ventana de equivalencias; fecha del Purchasing en «Materiales a reactivar» (4 dic 2026, próxima compilación: v10.4.60) — PR en GitHub
+
+Víctor: «cuando va a salir la ventana para revisar las equivalencias sale primero una mini ventanita arriba a la izquierda, tarda varios segundos, se amplía un poco al centro y después se abre completamente… tampoco funciona el scroll… cuando muevo con el cursor las celdas hacia abajo no se mueven las líneas al llegar al final y el cursor se pierde». Y, con capturas de SAP de ALCRUZ CANARIAS SL y dos Purchasing: «no detecta correctamente qué centros están marcados para borrado».
+
+- **Rueda del ratón** (error, commit propio): se enlazaba al entrar en el Canvas y se quitaba al «salir», y pasar por encima de una fila cuenta como salir, así que no funcionaba sobre la tabla. `app/ui/rueda_raton.activar` la enlaza en la ventana. Mismo error, corregido igual, en Asignar SAP y en la guía de los listados de SAP (que además solo bajaba).
+- **Ventana de equivalencias** (error, commit propio): se construye oculta y sale ya con su tamaño, centrada; al bajar con Intro, flechas o Tab, la tabla acompaña a la casilla (`rueda_raton.mantener_visible`).
+- **Centros marcados para borrado**: la Consola los leía bien. El Purchasing de las 20:04 traía la X en los 10 centros; el de las 21:21, solo en 0110, 0120, 0210, 0810 y 0910: Víctor había desmarcado los demás en SAP después de descargarlo. Ahora «Materiales a reactivar» dice de qué fecha es el Purchasing (`texto_fecha_purchasing`; RINFO completo y RINFO exprés).
+- **Pruebas:** rueda sobre una fila, la tabla acompaña al cursor hasta la última fila, sale ya con su tamaño, la fecha del Purchasing. Total: 557.
+- **No probado:** en Windows.
+
 ---
 
 ## Próximos pasos, en orden de prioridad
