@@ -2057,6 +2057,19 @@ Víctor: «regenerar» (el pendiente de la sección 120: el texto de «Columna C
 
 ---
 
+## 122. «Siguen distintos de la web»: ahora dice cuáles (4 dic 2026, próxima compilación: v10.4.42) — PR en GitHub
+
+Víctor, con el log del 4 dic 2026: «Siguen distintos de la web: Datos DALI: 2 (irregulares que la web no aplica: revísalos). ¿CUÁLES?».
+
+- Causa: al final de cada envío, `_publicar_catalogo_web_una_vez_impl` recalcula lo que sigue distinto (`restantes`) pero solo escribía cuántos por grupo. Ese día la web contestó «0 sin aplicar» y aun así quedaban 12 (después 2) con datos DALI distintos: la web los aceptó sin cambiarlos, así que no había ningún aviso por artículo.
+- Ahora, debajo del aviso, una línea en WARN por artículo: «DALI 1234 (Datos DALI): proveedor web «X» · Excel «Y»» (`catalogo_web.lineas_distintos`, sin tkinter; como mucho 20 y «… y N más»). Los artículos que no están en la web lo dicen.
+- Sospecha (sin poder comprobarla sin los datos): los 12 coinciden con los 12 artículos de «BTV SL (PERSEO)» → «BTV SL», cambio de nombre que se vio al regenerar el catálogo pero que no salió como renombre al enviar (solo salió el de DIHOVA). Con el próximo envío se verá.
+- Manual: recuadro «Al terminar» del capítulo 8; regenerado (versión v 10.4.42) y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_catalogo_web.py` (`TestLineasDistintos`, 2) y `tests/test_publicar_catalogo_web.py` (de punta a punta con la web falsa, falla sin el cambio). Total: 504.
+- **No probado:** en Windows con la web real.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
