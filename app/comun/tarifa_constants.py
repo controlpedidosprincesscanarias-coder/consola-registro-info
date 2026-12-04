@@ -448,3 +448,8 @@ TABLA_IGIC_GRUPO_COMPRAS = {
     "07 GENERAL":      ("Q1", "IVA soportado IGIC 7%"),
     "20 ESPECIAL":     ("S5", "IVA soportado IGIC 20%"),
 }
+
+# (v10.4.46, petición de Víctor, 4 dic 2026) Números de los botones 3 y 4: tarifas por generar (azul) y tarifas
+# [INCOMPLETO] (rojo, el mismo en los dos botones para saber cuál es cuál).
+C_N_POR_GENERAR = "#1E6FD9"
+C_N_INCOMPLETAS = "#D32F2F"
