@@ -55,3 +55,14 @@ def contar(carpeta_tarifas: str) -> int:
             return sum(1 for e in it if e.is_file() and es_incompleto(e.name))
     except (OSError, TypeError):
         return 0
+
+
+def contar_por_generar(carpeta_tarifas: str) -> int:
+    """(v10.4.46, petición de Víctor, 4 dic 2026) Cuántas tarifas de proveedor hay por generar: los .xls de TARIFAS
+    (TARIFA.xls o los que aún no se han renombrado). El número azul del botón 3."""
+    try:
+        with os.scandir(carpeta_tarifas) as it:
+            return sum(1 for e in it if e.is_file() and e.name.lower().endswith(".xls")
+                       and not e.name.startswith("~$"))
+    except (OSError, TypeError):
+        return 0

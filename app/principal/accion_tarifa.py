@@ -379,6 +379,19 @@ class AccionesTarifa:
             self._ejecutar_transformacion()
             return
 
+        # ── PRIORIDAD 1b (v10.4.46): .xls por generar sin renombrar → elegir cuál (como «Buscar»). Si se cancela,
+        #    se sigue con las [INCOMPLETO]. El botón 3 se enciende ya con cualquier .xls (_refrescar_btn_procesar).
+        if os.path.isdir(carpeta_tarifas):
+            from app.comun.tarifa_core import listar_xls
+            from app.ui.tarifa_dialogs import VentanaSeleccionXLS
+            _xls = listar_xls(carpeta_tarifas)
+            if _xls:
+                vent = VentanaSeleccionXLS(self, _xls, carpeta_tarifas, self.consola)
+                self.wait_window(vent)
+                if getattr(vent, "seleccionado", None):
+                    self.after(200, self._buscar)
+                    return
+
         # ── PRIORIDAD 2: archivos *[dd-mm-yyyy].xlsx con [INCOMPLETO] ──
         # Reglas de visualización:
         #   • Si empieza por RINFO  → NO mostrar

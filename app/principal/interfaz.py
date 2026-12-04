@@ -20,7 +20,7 @@ from app.comun.tarifa_constants import (
     C_DARK, C_MID, C_SIDEBAR, C_CARD, C_BORDER, C_HOVER,
     C_ACCENT, C_ACCENT2, C_ACCENT_DIM,
     C_TEXT_LIGHT, C_MUTED, C_SUCCESS, C_ERROR, C_WARNING,
-    C_LOG_BG, SAP_LOGO_PNG,
+    C_LOG_BG, SAP_LOGO_PNG, C_N_POR_GENERAR, C_N_INCOMPLETAS,
 )
 from app.comun.tarifa_core import (
     guardar_config,
@@ -247,6 +247,16 @@ class InterfazApp:
             self._procesar, strip_color=C_ACCENT, state="normal"
         )
         self._btn_procesar.pack(fill="x", pady=(0, 2))
+        # (v10.4.46, petición de Víctor, 4 dic 2026) Sombreado mientras no haya tarifas que tratar, y a la derecha dos
+        # números: en azul las tarifas por generar (.xls de TARIFAS) y en rojo las [INCOMPLETO] (el mismo número y el
+        # mismo color que el botón 4). Ver _refrescar_btn_procesar.
+        self._lbl_n_por_generar = tk.Label(self._btn_procesar, text="", bg=C_N_POR_GENERAR, fg="white",
+                                           font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
+        self._lbl_n_inc_procesar = tk.Label(self._btn_procesar, text="", bg=C_N_INCOMPLETAS, fg="white",
+                                            font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
+        for _lbl in (self._lbl_n_por_generar, self._lbl_n_inc_procesar):
+            _lbl.bind("<Button-1>", lambda e: (self._con_sesion(self._btn_procesar._cmd)
+                                               if getattr(self._btn_procesar, "_enabled", False) else None))
 
         # Sombreado mientras no haya tarifas [INCOMPLETO] en TARIFAS (_refrescar_btn_incompletos)
         self._btn_incompletos = self._boton_accion(
@@ -255,7 +265,7 @@ class InterfazApp:
         )
         self._btn_incompletos.pack(fill="x", pady=(0, 2))
         # (2 dic 2026, petición de Víctor) Cuántas tarifas quedan por revisar, en rojo a la derecha del botón 4
-        self._lbl_n_incompletos = tk.Label(self._btn_incompletos, text="", bg="#D32F2F", fg="white",
+        self._lbl_n_incompletos = tk.Label(self._btn_incompletos, text="", bg=C_N_INCOMPLETAS, fg="white",
                                            font=("Segoe UI", 8, "bold"), padx=6, pady=0, cursor="hand2")
         self._lbl_n_incompletos.bind(
             "<Button-1>", lambda e: (self._con_sesion(self._btn_incompletos._cmd)
@@ -803,8 +813,48 @@ class InterfazApp:
         self._refrescar_btn_accion2()
 
     def _habilitar_btn_procesar(self, habilitar):
-        cmd = self._procesar if habilitar else None
-        self._set_boton_estado(self._btn_procesar, habilitar, cmd)
+        """Se apaga mientras se genera una TARIFA; al acabar vuelve según haya tarifas que tratar (v10.4.46)."""
+        self._tarifa_en_marcha = not habilitar
+        self._refrescar_btn_procesar()
+
+    def _refrescar_btn_procesar(self):
+        """(v10.4.46, petición de Víctor, 4 dic 2026) La Acción 3 queda sombreada mientras no haya tarifas que tratar
+        (ni .xls por generar ni [INCOMPLETO]) o mientras se está generando una. Al lado, los dos números. Se
+        comprueba con la Acción 4: al cambiar de proyecto o de TARIFA, al terminar una TARIFA y cada 10 s."""
+        btn = getattr(self, "_btn_procesar", None)
+        if btn is None:
+            return
+        carpeta = self._carpeta_proyecto.get().strip() if hasattr(self, "_carpeta_proyecto") else ""
+        tarifas = os.path.join(carpeta, FOLDER_TARIFAS) if carpeta else ""
+        n_xls = incompletos.contar_por_generar(tarifas) if carpeta else 0
+        n_inc = incompletos.contar(tarifas) if carpeta else 0
+        self._poner_contadores(btn, ((self._lbl_n_por_generar, n_xls, "por generar"),
+                                     (self._lbl_n_inc_procesar, n_inc, "incompleta(s)")))
+        activo = (n_xls + n_inc) > 0 and not getattr(self, "_tarifa_en_marcha", False)
+        if activo != getattr(btn, "_enabled", None):
+            try:
+                self._set_boton_estado(btn, activo, self._procesar if activo else None)
+            except tk.TclError:
+                pass
+
+    def _poner_contadores(self, btn, contadores):
+        """Los recuadros de números a la derecha de un botón de acción, en el orden dado (ocultos los que valen 0).
+        `contadores`: [(Label, número, texto)]."""
+        try:
+            estado = tuple(n for _l, n, _t in contadores)
+            if getattr(btn, "_contadores_puestos", None) == estado:
+                return
+            btn._contadores_puestos = estado
+            for lbl, _n, _t in contadores:
+                if lbl.winfo_manager():
+                    lbl.pack_forget()
+            for lbl, n, _t in reversed(contadores):   # side="right": el último que se pone queda a la izquierda
+                if n > 0:
+                    lbl.config(text=str(n) if n < 100 else "99+")
+                    lbl.pack(side="right", padx=(0, 4 if lbl is not contadores[-1][0] else 8),
+                             before=btn._label_w)
+        except tk.TclError:
+            pass
 
     def _habilitar_btn_resultado(self, habilitar=True):
         """(v10.2.86) Ya no hay botón «Abrir archivo última TARIFA procesada». Se llama al empezar y al terminar
@@ -822,6 +872,7 @@ class InterfazApp:
         n = incompletos.contar(os.path.join(carpeta, FOLDER_TARIFAS)) if carpeta else 0
         activo = n > 0
         self._poner_contador_incompletos(n)
+        self._refrescar_btn_procesar()      # (v10.4.46) la Acción 3 cuenta las mismas [INCOMPLETO]
         if activo != getattr(btn, "_enabled", None):
             try:
                 self._set_boton_estado(btn, activo, self._crear_registro_sap if activo else None)
