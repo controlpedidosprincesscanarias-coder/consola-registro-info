@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.52";
+const V = process.env.VERSION || "v 10.4.54";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -80,7 +80,7 @@ s.push(...leyenda([[1, "**Carpeta del proyecto**: la ruta y el botón 📁 para 
   [3, "**Crear estructura PROYECTO**: crea las carpetas si empiezas de cero (capítulo 4)."],
   [4, "**Estado de TARIFA.xls**: si hay una tarifa de proveedor esperando en TARIFAS. **Buscar** la localiza. En **azul**, cuántos .xls del proveedor faltan **por renombrar** a TARIFA.xls (pulsarlo es como Buscar)."],
   [5, "**Progreso** de la acción en curso."],
-  [6, "**Acciones 1 a 7** (capítulos 5, 6 y 7). La **2** sale sombreada hasta que los dos listados de SAP de RECURSOS sean más recientes que los cargados la última vez; la **3**, mientras no haya tarifas que tratar, y la **4**, mientras no haya tarifas [INCOMPLETO] en TARIFAS. A la derecha de la **3**, en **rojo**, las tarifas **[INCOMPLETO]**: el mismo número y el mismo rojo que en la **4**."],
+  [6, "**Acciones 1 a 7** (capítulos 5, 6 y 7). La **2** sale sombreada hasta que los dos listados de SAP de RECURSOS sean más recientes que los cargados la última vez; la **3**, mientras no estén ni TARIFA.xls ni tarifas [INCOMPLETO], y la **4**, mientras no haya tarifas [INCOMPLETO] en TARIFAS. A la derecha de la **3**, en **verde**, un **1** cuando está **TARIFA.xls** lista para generar; a la derecha de la **4**, en **rojo**, las tarifas **[INCOMPLETO]**."],
   [7, "**Consultar el manual**: escribe tu duda y pulsa Intro (capítulo 9)."],
   [8, "**Consola**: cada paso con su hora. Colores: SISTEMA (dorado), INFO (azul), OK (verde), WARN (amarillo, revisar) y ERROR (rojo). Con el **clic derecho** sobre un código se copia ese código; sobre el texto, la línea."],
   [9, "**guardar log** guarda la consola en un .txt; **limpiar** la vacía."],
@@ -176,7 +176,7 @@ s.push(...recuadro("importante", "Exportar como Excel", ["Exporta siempre con «
 // ── 6 ──────────────────────────────────────────────────────────────────────
 s.push(h1("6. Generar la TARIFA (Acciones 3 y 4)"));
 s.push(h2("Acción 3 — Generar TARIFA final"));
-s.push(p("El botón **3** solo se puede pulsar si hay algo que tratar. A su derecha, en **rojo**, las tarifas **[INCOMPLETO]** (el mismo número que el botón 4). Las tarifas del proveedor que faltan **por renombrar** a TARIFA.xls salen en **azul** en el recuadro «Estado de TARIFA.xls». Si hay un .xls que aún no se llama TARIFA.xls, al pulsar la 3 se abre la ventana para elegirlo; si la cierras, pasa a las [INCOMPLETO]."));
+s.push(p("El botón **3** solo se puede pulsar si está **TARIFA.xls** o hay tarifas **[INCOMPLETO]**; si no, sale sombreado. A su derecha sale un **1** en **verde** cuando **TARIFA.xls** está en TARIFAS, lista para generar. Las tarifas [INCOMPLETO] salen en **rojo** junto al botón 4, y las del proveedor que faltan **por renombrar** a TARIFA.xls, en **azul** en el recuadro «Estado de TARIFA.xls». Los .xls que aún no se llaman TARIFA.xls se renombran desde el recuadro «Estado de TARIFA.xls» (Buscar o «N por renombrar»), no con la 3."));
 s.push(...pasos(["Deja la tarifa del proveedor (el **.xls** que envía) en **TARIFAS** y pulsa **Buscar** (o la Acción 3).",
   "Si no se llama TARIFA.xls, la consola te deja elegirla de la lista y la renombra.",
   "Pulsa **3 · Generar TARIFA final**. La consola copia los artículos, cruza cada código DALI con el catálogo para poner su código SAP, calcula los precios con los descuentos y marca duplicados. Las líneas que el proveedor trae con **precio 0** no pasan a la TARIFA final (la consola las lista en naranja); las que quedan a 0 por un descuento sí, con el precio en rojo.",
