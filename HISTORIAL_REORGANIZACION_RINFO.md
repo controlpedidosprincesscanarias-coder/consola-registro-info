@@ -2125,6 +2125,18 @@ Víctor, con una captura del exprés (10103365 de MILO CANARIAS ALIMENTACION SL:
 
 ---
 
+## 127. RINFO exprés: aviso claro cuando el antiguo ya está de baja y el nuevo no tiene Registro Info (4 dic 2026, próxima compilación: v10.4.50) — PR en GitHub
+
+Víctor, con una captura (10100154 «dado de baja en todos los hoteles», 10104167 «sin Registro Info») y su Purchasing y su catálogo: «¿por qué en este caso no me da la opción de sustitución?».
+
+- Diagnóstico con sus archivos (solo leídos en el entorno de trabajo, nunca al repositorio): 10100154 tiene el Registro Info con los 10 centros marcados para borrado (H2 AN = X); 10104167 no está en el Purchasing y en el catálogo es el DALI 6865 del mismo proveedor (6,60 €/KG). «Sustituir» solo sale si hay algo que **retirar** (un material con Registro Info activo en algún hotel); el antiguo ya está retirado en SAP, así que lo que toca es solo dar de alta el nuevo con «Crear desde cero», que es lo que ofrecía. Respuesta: correcto, pero el aviso confundía.
+- El aviso decía «No se encontró Purchasing Info Records con estos materiales» aunque sí había Purchasing. Ahora, con Purchasing: «Sin Registro Info en el Purchasing: 10104167» y «10100154 ya está dado de baja en SAP en todos sus hoteles: no hace falta retirarlo en este RINFO. «Crear desde cero» da de alta un Registro Info nuevo…».
+- La lista de hoteles bloqueados no cabía con los 10 y se cortaba por la izquierda: ahora solo siglas, o «en sus 10 hoteles» si son todos.
+- **Pruebas:** `tests/test_expres_baja_registro.py` (`AvisoConPurchasing`, y la de la ventana con las siglas). Comprobado también con sus archivos reales en una carpeta temporal: 10100154 de baja (10 hoteles, con su Registro Info) y 10104167 sin Registro Info. Total: 526.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
