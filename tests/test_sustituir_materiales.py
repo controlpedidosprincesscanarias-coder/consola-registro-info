@@ -211,6 +211,9 @@ class Ventanas(unittest.TestCase):
             self.root.destroy()
         except tk.TclError:
             pass
+        del self.v, self.root          # (v10.4.48) sin Tk vivo para otro hilo («Tcl_AsyncDelete» en Windows)
+        import gc
+        gc.collect()
 
     def test_sustituir_pide_precios_y_genera_un_solo_rinfo(self):
         self.v.mostrar(self.datos)
