@@ -108,7 +108,7 @@ import tarifa_app  # noqa: E402
 # El inicio de sesión de Catálogo Asignaciones (sin red) se fotografía aparte (c_login); aquí se entra sin él.
 tarifa_app.App._iniciar_sesion_consola = lambda self: (self.deiconify(), self._tras_iniciar_sesion())
 # La versión que se enseña es la del .exe que llevará este manual (en el código fuente, APP_VERSION es la antigua).
-tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.46")
+tarifa_app.APP_VERSION = os.environ.get("VERSION", "v 10.4.50")
 _crear_catalogo_demo()
 
 
@@ -374,7 +374,7 @@ def pasos(app):
          lambda v: [(B(v, "Valores escritos").master, 1, "ir"), (boton(v, "Sí, abrir ahora"), 2, "t")]),
         ("c_consulta_manual", lambda: VentanaConsultaManual(app, "códigos SAP faltantes", app.log_consola),
          lambda v: [(de_clase(v, "Entry"), 1, "ir"), (de_clase(v, "Canvas"), 2, "ir"), (boton(v, "Abrir el manual"), 3, "tr"), (boton(v, "Guardar una copia"), 4, "tl")]),
-        ("c_actualizacion", lambda: VentanaActualizacion(app, {"version": "10.4.48", "notas": "## What's Changed\n* Mejoras en la "
+        ("c_actualizacion", lambda: VentanaActualizacion(app, {"version": "10.4.52", "notas": "## What's Changed\n* Mejoras en la "
                                                          "consulta del manual by @x in #12\n* Correcciones menores by @x in #13",
                                                          "url_exe": "", "url_sha": ""}, tarifa_app.APP_VERSION, app.log_consola),
          lambda v: [(de_clase(v, "Text"), 1, "ir"), (boton(v, "Actualizar ahora"), 2, "t"), (boton(v, "Más tarde"), 3, "t")]),
@@ -555,7 +555,8 @@ def marcas_principal(v):
     v._set_boton_estado(v._btn_procesar, True, v._procesar)
     v._set_boton_estado(v._btn_incompletos, True, v._crear_registro_sap)
     v._btn_procesar._contadores_puestos = None
-    v._poner_contadores(v._btn_procesar, ((v._lbl_n_por_generar, 2, ""), (v._lbl_n_inc_procesar, 2, "")))
+    v._poner_contadores(v._btn_procesar, ((v._lbl_n_inc_procesar, 2, ""),))
+    v._poner_por_renombrar(2)
     v._poner_contador_incompletos(2)
     v._refrescar_btn_incompletos = v._refrescar_btn_procesar = lambda: None
     v.update(); v.update_idletasks()
