@@ -2121,6 +2121,7 @@ Víctor, con una captura del exprés (10103365 de MILO CANARIAS ALIMENTACION SL:
 - **Pruebas:** `tests/test_expres_baja_registro.py` (3: lectura, búsqueda de punta a punta con los dos tipos de baja —la de H1 AJ falla sin el arreglo— y la ventana con el campo copiable y el botón). Total: 525.
 - **No probado:** en Windows con el Purchasing real de MILO.
 - Va encima de la PR de la sección 125 (#87).
+- **Compilación de Windows (mismo día):** la primera compilación tras fusionar se paró en las pruebas: `test_accion3_contadores` deducía el orden de los números por su posición en pantalla (sin ventana visible, en Windows es 0) y, a mitad de la batería, «Tcl_AsyncDelete: async handler deleted by the wrong thread» por restos de Tk de las pruebas nuevas liberados desde otro hilo. Arreglado solo en las pruebas (orden por colocación; `gc.collect()` en `tearDown`) y comprobado con una compilación «solo-descarga» de la rama en Windows antes de fusionar. Regla: una prueba con Tk no deja widgets vivos al acabar.
 
 ---
 

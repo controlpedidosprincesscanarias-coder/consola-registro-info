@@ -6,6 +6,7 @@ incompletas, similar a la Acción 4 (ese número debería coincidir con el de la
 Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas,
 son de Víctor Alejandro Martín Andrade (VAMA).
 """
+import gc
 import os
 import sys
 import tempfile
@@ -60,17 +61,22 @@ class Botones(unittest.TestCase):
         app._lbl_n_incompletos = tk.Label(app._btn_incompletos, bg=C_N_INCOMPLETAS)
 
     def tearDown(self):
+        # (v10.4.48, compilación en Windows) Nada de Tk vivo en la prueba: si se libera más tarde desde otro hilo,
+        # Windows corta la batería con «Tcl_AsyncDelete: async handler deleted by the wrong thread».
         self.root.destroy()
+        del self.app, self.root
+        gc.collect()
         self.tmp.cleanup()
 
     def _crear(self, nombre):
         open(os.path.join(self.tmp.name, "TARIFAS", nombre), "w").close()
 
     def _visibles(self):
-        self.root.update_idletasks()
+        """Los números que se ven, de izquierda a derecha. Por el orden de colocación (side="right": el primero que se
+        coloca queda a la derecha), no por la posición en pantalla, que sin ventana visible (Windows en GitHub) es 0."""
         lbls = [w for w in self.app._btn_procesar.pack_slaves()
                 if w in (self.app._lbl_n_por_generar, self.app._lbl_n_inc_procesar)]
-        return [(w.cget("text"), w.cget("bg").upper()) for w in sorted(lbls, key=lambda w: w.winfo_x())]
+        return [(w.cget("text"), w.cget("bg").upper()) for w in reversed(lbls)]
 
     def test_sin_tarifas_sombreada_y_sin_numeros(self):
         self.app._refrescar_btn_incompletos()

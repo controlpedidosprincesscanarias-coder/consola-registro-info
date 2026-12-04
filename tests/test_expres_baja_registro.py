@@ -104,3 +104,9 @@ class Ventana(unittest.TestCase):
             self.assertEqual(pedidos, [(bajas, ("1000555", "MILO DEMO SL"))])
         finally:
             root.destroy()
+
+    def tearDown(self):
+        # (v10.4.48, compilación en Windows) Lo que quede de Tk se libera aquí, en el hilo principal: si lo libera más
+        # tarde otro hilo, Windows corta la batería con «Tcl_AsyncDelete: async handler deleted by the wrong thread».
+        import gc
+        gc.collect()
