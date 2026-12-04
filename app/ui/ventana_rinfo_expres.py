@@ -430,9 +430,11 @@ class VentanaRinfoExpres(tk.Toplevel):
         ent._var = var
         centros = baja.get("centros") or []
         if centros:
+            # (v10.4.50, caso real: con los 10 hoteles la lista no cabía y se cortaba por la izquierda) Solo las siglas
             sigla = {c: s for s, c, _n in CENTROS_TARIFA}
-            tk.Label(fila, text="hoteles " + ", ".join(f"{sigla.get(c, c)} ({c})" for c in centros), bg=C_ETIQ_MAL,
-                     fg="#8B1E14", font=FONT_SMALL).pack(side="left")
+            texto = (f"en sus {len(centros)} hoteles" if len(centros) == len(CENTROS_TARIFA)
+                     else "hoteles " + " ".join(sigla.get(c, c) for c in centros))
+            tk.Label(fila, text=texto, bg=C_ETIQ_MAL, fg="#8B1E14", font=FONT_SMALL, anchor="w").pack(side="left")
         self._ent_registros = getattr(self, "_ent_registros", {})
         self._ent_registros[cod] = ent
 
@@ -440,12 +442,26 @@ class VentanaRinfoExpres(tk.Toplevel):
         """Lo mismo que al crear un RINFO sin Purchasing: descargarlo de SAP o crear el Registro Info desde cero."""
         caja = tk.Frame(self._frm_aviso, bg="#8B5A00", padx=12, pady=8)
         caja.pack(fill="x", pady=(6, 0))
-        tk.Label(caja, text="⚠  No se encontró Purchasing Info Records con estos materiales", bg="#8B5A00",
-                 fg="white", font=FONT_BOLD).pack(anchor="w")
         nombre = self._datos.get("nombre", "")
-        tk.Label(caja, text=(f"Proveedor en el catálogo: {nombre}. " if nombre else "")
-                 + "Descárgalo de SAP y guárdalo en TARIFAS, o crea el Registro Info desde cero.",
-                 bg="#8B5A00", fg="#FFD99A", font=FONT_SMALL, wraplength=900, justify="left").pack(anchor="w")
+        sin = self._datos.get("sin_registro", [])
+        de_baja = self._datos.get("de_baja", [])
+        if self._datos.get("purchasing"):
+            # (v10.4.50, caso real 10100154 / 10104167) Hay Purchasing, pero los que se piden no tienen Registro Info
+            # (y los demás ya están dados de baja): no es que falte el Purchasing.
+            titulo = f"⚠  Sin Registro Info en el Purchasing: {', '.join(sin)}"
+            texto = ((f"{', '.join(de_baja)} ya {'está' if len(de_baja) == 1 else 'están'} dado"
+                      f"{'' if len(de_baja) == 1 else 's'} de baja en SAP en todos sus hoteles: no hace falta "
+                      "retirarlo en este RINFO. " if de_baja else "")
+                     + "«Crear desde cero» da de alta un Registro Info nuevo. Si crees que sí lo tiene en SAP, "
+                       "descarga de nuevo el Purchasing y vuelve a buscar.")
+        else:
+            titulo = "⚠  No se encontró Purchasing Info Records con estos materiales"
+            texto = ((f"Proveedor en el catálogo: {nombre}. " if nombre else "")
+                     + "Descárgalo de SAP y guárdalo en TARIFAS, o crea el Registro Info desde cero.")
+        tk.Label(caja, text=titulo, bg="#8B5A00", fg="white", font=FONT_BOLD, wraplength=900,
+                 justify="left").pack(anchor="w")
+        tk.Label(caja, text=texto, bg="#8B5A00", fg="#FFD99A", font=FONT_SMALL, wraplength=900,
+                 justify="left").pack(anchor="w")
         fb = tk.Frame(caja, bg="#8B5A00")
         fb.pack(fill="x", pady=(6, 0))
         tk.Button(fb, text="📥  Descargar el Purchasing de SAP", font=FONT_BOLD, relief="flat", padx=10,

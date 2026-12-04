@@ -98,8 +98,7 @@ class Ventana(unittest.TestCase):
             self.assertEqual(ent.get(), "5300011")
             self.assertEqual(str(ent.cget("state")), "readonly")
             textos = " ".join(w.cget("text") for w in ent.master.winfo_children() if isinstance(w, tk.Label))
-            self.assertIn("GY (0110)", textos)
-            self.assertIn("FV (0910)", textos)
+            self.assertIn("hoteles GY FV", textos)
             v._btn_reactivar.invoke()
             self.assertEqual(pedidos, [(bajas, ("1000555", "MILO DEMO SL"))])
         finally:
@@ -110,3 +109,36 @@ class Ventana(unittest.TestCase):
         # tarde otro hilo, Windows corta la batería con «Tcl_AsyncDelete: async handler deleted by the wrong thread».
         import gc
         gc.collect()
+
+
+@unittest.skipUnless(HAY_PANTALLA, "necesita tkinter y pantalla")
+class AvisoConPurchasing(unittest.TestCase):
+    """(v10.4.50, caso real: 10100154 dado de baja en sus 10 hoteles y 10104167 sin Registro Info) Hay Purchasing:
+    el aviso no dice «No se encontró Purchasing», sino que el nuevo no tiene Registro Info y el otro ya está de baja."""
+
+    def tearDown(self):
+        import gc
+        gc.collect()
+
+    def test_aviso_claro_y_hoteles_sin_cortar(self):
+        from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            v = VentanaRinfoExpres(root, lambda c: {}, lambda p: None, hoy=dt.date(2026, 12, 4))
+            todos = ["0110", "0120", "0210", "0310", "0410", "0510", "0610", "0710", "0810", "0910"]
+            v.mostrar({"purchasing": ("r", "Purchasing Info Records (2).xlsx", None), "proveedor": "1000777",
+                       "nombre": "LACTEOS DEMO SL", "detalle": {}, "sin_registro": ["10104167"],
+                       "de_baja": ["10100154"], "bajas": {"10100154": {"registro": "5300006229", "texto": "QUESO",
+                                                                         "centros": todos, "entero": False}},
+                       "cero": {"detalle": {}}, "motivo_sin_cero": ""})
+            v.update()
+            textos = [w.cget("text") for w in v._frm_aviso.winfo_children()[0].winfo_children()
+                      if isinstance(w, tk.Label)]
+            self.assertTrue(textos[0].startswith("⚠  Sin Registro Info en el Purchasing: 10104167"), textos)
+            self.assertIn("10100154 ya está dado de baja en SAP en todos sus hoteles", textos[1])
+            fila = v._ent_registros["10100154"].master
+            self.assertIn("en sus 10 hoteles", [w.cget("text") for w in fila.winfo_children()
+                                                if isinstance(w, tk.Label)])
+        finally:
+            root.destroy()
