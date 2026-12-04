@@ -2173,6 +2173,21 @@ Víctor, con una captura (5 por renombrar, «1» rojo en los botones 3 y 4): «n
 - **Pruebas:** `tests/test_accion3_contadores.py` al día (verde solo con TARIFA.xls; solo `.xls` → sombreada; solo incompletas → encendida sin número; la Acción 3 no abre la ventana de renombrar). Total: 534.
 - **No probado:** en Windows.
 
+## 131. Ventana «Equivalencias DALI → SAP» al terminar cada tarifa (4 dic 2026, próxima compilación: v10.4.56) — PR en GitHub
+
+Víctor, con capturas de «Importar Excel» de Catálogo Asignaciones: «en el proceso de creación de nueva tarifa en la Consola, una vez limpiada por completo la nueva tarifa y eliminado [INCOMPLETO] del nombre, antes de darla por buena para crear RINFO, que aparezca una ventana muy curiosa, funcional y profesional en la cual nos indique código DALI - nombre DALI - código SAP - nombre SAP y por último la equivalencia… siempre la posibilidad de cambiarla… en Catálogo Asignaciones eliminaríamos toda anotación al respecto, el pegado de equivalencias directo y la actualización automática del catálogo completo… solo mantendríamos subir a mano». Después: «también la unidad de medida de ambos, para saber exactamente la equivalencia correcta». Decisiones de Víctor: la ventana sale **siempre**, y en la web el agente se quita **del todo**.
+
+- `app/comun/equivalencias_tarifa.py` (sin tkinter): `codigos_de_tarifa` (A/B/D/E desde la fila 8, sin repetir DALI), `filas_ventana` (datos del catálogo por código DALI; lo que no está en el catálogo, con lo de la tarifa y sin poder guardarse), `validar` (vacío, número mayor que 0 o «NO»), `cambios`, `misma_unidad`, `resumen`, `para_web` y las **pendientes** (`RECURSOS/consola_equivalencias_pendientes.json`).
+- `app/ui/ventana_equivalencias.py`: cabecera con contadores (artículos, con, sin, cambiadas), buscador, «Solo las que no tienen equivalencia», «Poner 1 donde la unidad es la misma», tabla CÓD./NOMBRE/UD. DALI ⇄ CÓD./NOMBRE/UD. SAP y EQUIVALENCIA editable (amarillo vacía, azul cambiada, rojo no vale; Intro pasa a la siguiente), «Guardar y continuar (N)» y «Continuar sin cambios» (pregunta si hay cambios sin guardar).
+- `AccionesTarifa._revisar_equivalencias_tarifa(ruta)` en los cuatro sitios donde la tarifa queda lista: Acción 3 a la primera (sin [INCOMPLETO]), tras «Códigos SAP faltantes», y en la reinscripción de un [INCOMPLETO] con y sin ventana. Lee en un hilo y abre la ventana en el principal; nunca para la tarifa.
+- `_guardar_equivalencias_tarifa` (en un hilo, bajo `_lock_cache_web` y `_catalogo_lock`): escribe la columna «Conversión DALI - SAP» del catálogo (catálogo abierto en Excel → «Reintentar») y las fija en la web con `ClienteCatalogo.fijar_equivalencias` (`POST /admin/catalogo/equivalencias/fijar`, web v1.20.94: sobrescribe y un vacío borra).
+- `PublicarCatalogoWeb._enviar_equivalencias_pendientes`: si la web no se alcanza o es anterior (404), quedan pendientes; `_sincronizar_equivalencias` las envía primero y, mientras sigan pendientes, no las pisa con lo de la web (en esa sincronización manda la web) ni las «completa».
+- Web (`dali-sap-articulos-app` v1.20.94, su PR): ruta `/fijar` y fuera el agente local (actualización y guardado automáticos, equivalencias automáticas) y «Pegar equivalencias».
+- Versión: la v10.4.54 publicada ya llevaba lo de la sección 130 (que decía v10.4.56), así que esta es la **v10.4.56**.
+- Manual: capítulo 6, «Equivalencias DALI → SAP» con captura (datos inventados), y el recuadro de la columna del capítulo 5. Regenerado y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_equivalencias_tarifa.py` (lógica, ventana, guardado en el Excel y en una web falsa, pendientes con la web antigua y la sincronización que no las pisa, catálogo abierto, y las cuatro llamadas). Total: 547.
+- **No probado:** en Windows ni contra la web real (hasta fusionar la v1.20.94 la Consola deja las equivalencias pendientes).
+
 ---
 
 ## Próximos pasos, en orden de prioridad
