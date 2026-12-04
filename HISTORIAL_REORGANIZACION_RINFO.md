@@ -2070,6 +2070,18 @@ Víctor, con el log del 4 dic 2026: «Siguen distintos de la web: Datos DALI: 2 
 
 ---
 
+## 123. Los 2 «distintos de la web» que no lo eran: la copia de la web de este PC se pone al día (4 dic 2026, próxima compilación: v10.4.44) — PR en GitHub
+
+Víctor, con el log de la v10.4.42: «· DALI 12588 (Datos DALI): proveedor web «INNOVACION DE PROD. Y SERVICIOS SL ( IPS )» · Excel «INNOVACION DE PRODUCTOS Y SERVICIOS SL»» y lo mismo con DALI 13362.
+
+- Causa (con el código de Catálogo Asignaciones, `backend/src/controllers/catalogo/lote.js`): la Consola enviaba esas dos filas, la web veía que ya tenía el nombre nuevo y las contaba como «sin cambios» (por eso «0 cambiado(s), 0 sin aplicar»). Pero la Consola compara con su copia de la web (`%LOCALAPPDATA%\ConsolaRegistroInfo\catalogo_web.json`), que solo trae lo **modificado** en la web; esos artículos no se modifican y la copia se quedaba con el nombre antiguo para siempre (probablemente de cuando el proveedor se renombró en la web sin tocar sus artículos). Resultado: el aviso salía en cada envío sin que hubiera nada que corregir.
+- Arreglo: `catalogo_web.anotar_sin_cambios` (sin tkinter). Tras cada envío aplicado, las filas que la web recibió y no cambió ni marcó como irregulares se apuntan en la copia con los valores enviados, y la consola lo dice («N artículo(s) ya estaban así en la web»). Si la lista de cambios de la web viniera recortada (más de 2.000 en un lote), apuntar lo enviado sigue siendo correcto, porque la web lo ha aplicado.
+- No hay que hacer nada en la web ni en DALI: en el próximo envío desaparecen esos dos avisos.
+- **Pruebas:** `TestAnotarSinCambios` (2) y una de punta a punta en `tests/test_publicar_catalogo_web.py` con la web falsa contestando «sin cambios» (falla sin el arreglo). Total: 507.
+- **No probado:** en Windows con la web real.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
