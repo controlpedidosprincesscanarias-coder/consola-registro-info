@@ -2097,6 +2097,19 @@ Víctor, con una captura del RINFO exprés de AHUMADOS CANARIOS SA (10101092 y 1
 
 ---
 
+## 125. La Acción 3 sombreada sin tarifas que tratar y con dos números (4 dic 2026, próxima compilación: v10.4.46) — PR en GitHub
+
+Víctor, con una captura de la ventana principal: «la Acción 3 debería estar sombreada mientras no existan tarifas a tratar; junto a la misma línea, marcar en dos colores la cantidad de tarifas a generar y el total de tarifas incompletas, similar a la Acción 4 (este número debería coincidir con el de la Acción 3 y mismo color, así se sabe cuál es incompleta y cuál por generar)».
+
+- `interfaz._refrescar_btn_procesar`: la Acción 3 se enciende si hay tarifas del proveedor por generar (los `.xls` de TARIFAS, `incompletos.contar_por_generar`) o [INCOMPLETO] (`incompletos.contar`), y se apaga mientras se genera una. Va con la Acción 4 (`_refrescar_btn_incompletos`): al cambiar de proyecto o de TARIFA, al terminar una TARIFA y cada 10 s.
+- A la derecha del botón 3, en **azul** las por generar y en **rojo** las [INCOMPLETO]; el rojo y el número son los mismos que en el botón 4 (`C_N_POR_GENERAR`, `C_N_INCOMPLETAS` en `tarifa_constants`). Pulsar en un número es como pulsar el botón.
+- Como ahora la 3 se enciende con cualquier `.xls`, al pulsarla sin TARIFA.xls pero con otros `.xls` se abre la ventana para elegir cuál (como «Buscar»); si se cierra, sigue con las [INCOMPLETO] como antes.
+- Manual: leyenda de la ventana principal y Acción 3; captura de la ventana principal con los números (datos inventados: 2 por generar, 2 incompletas). Regenerado y copiado a `docs/` y `assets/`.
+- **Pruebas:** `tests/test_accion3_contadores.py` (5: el recuento, la 3 apagada sin nada, los dos números y el rojo igual que el 4, solo incompletas, apagada mientras se genera). Total: 522.
+- **No probado:** en Windows (los colores y el refresco cada 10 s con la unidad G:).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

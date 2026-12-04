@@ -549,6 +549,15 @@ def marcas_principal(v):
     v._carpeta_proyecto.set(RUTA_WIN)          # solo lo que se ve; las ventanas anteriores ya se capturaron
     v._estado_conexion_web().marcar_ok()       # (18 nov 2026) el indicador de la cabecera, en verde
     v._pintar_indicador_web()
+    # (v10.4.46) Los números de los botones 3 y 4 como en el proyecto de ejemplo (2 .xls y 2 [INCOMPLETO]): la ruta
+    # que se enseña es la de Windows, que aquí no existe, y el refresco los dejaría a 0.
+    v._tarifa_en_marcha = False
+    v._set_boton_estado(v._btn_procesar, True, v._procesar)
+    v._set_boton_estado(v._btn_incompletos, True, v._crear_registro_sap)
+    v._btn_procesar._contadores_puestos = None
+    v._poner_contadores(v._btn_procesar, ((v._lbl_n_por_generar, 2, ""), (v._lbl_n_inc_procesar, 2, "")))
+    v._poner_contador_incompletos(2)
+    v._refrescar_btn_incompletos = v._refrescar_btn_procesar = lambda: None
     v.update(); v.update_idletasks()
     ent = de_clase(v, "Entry", 0)
     prog = next((w for w in widgets(v) if texto(w) == "TARIFA.xls no encontrada"), None)
