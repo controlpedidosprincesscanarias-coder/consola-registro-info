@@ -93,28 +93,24 @@ def _como_numero(v):
 
 
 def leer_catalogo(ruta):
-    """[(clave_int, {clave_local: valor})] en el orden del archivo. Columnas por cabecera (fila 4)."""
-    import openpyxl
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
-        ws = wb.active
-        filas = ws.iter_rows(min_row=CATALOGO_FILA_CABECERA, values_only=True)
-        mapa = mapa_columnas_catalogo(next(filas, None) or ())
-        if "clave" not in mapa:
-            raise ValueError(f"{os.path.basename(ruta)} no tiene la columna «Código DALI» en la fila 4")
-        salida = []
-        for fila in filas:
-            if not fila:
-                continue
-            clave = _como_numero(fila[mapa["clave"] - 1] if mapa["clave"] <= len(fila) else None)
-            if clave in (None, ""):
-                continue
-            datos = {k: (fila[i - 1] if i <= len(fila) else None) for k, i in mapa.items()}
-            datos["clave"] = clave
-            salida.append((clave, datos))
-        return salida
-    finally:
-        wb.close()
+    """[(clave_int, {clave_local: valor})] en el orden del archivo. Columnas por cabecera (fila 4).
+    (v10.4.66) Con el lector rápido (lector_excel, python-calamine): unas 9 veces más rápido que openpyxl."""
+    from app.comun import lector_excel
+    filas = iter(lector_excel.filas(ruta, min_row=CATALOGO_FILA_CABECERA))
+    mapa = mapa_columnas_catalogo(next(filas, None) or ())
+    if "clave" not in mapa:
+        raise ValueError(f"{os.path.basename(ruta)} no tiene la columna «Código DALI» en la fila 4")
+    salida = []
+    for fila in filas:
+        if not fila:
+            continue
+        clave = _como_numero(fila[mapa["clave"] - 1] if mapa["clave"] <= len(fila) else None)
+        if clave in (None, ""):
+            continue
+        datos = {k: (fila[i - 1] if i <= len(fila) else None) for k, i in mapa.items()}
+        datos["clave"] = clave
+        salida.append((clave, datos))
+    return salida
 
 
 _CACHE = {}

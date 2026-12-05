@@ -59,27 +59,22 @@ def para_excel(valor):
 def leer_locales(ruta):
     """{codigo_dali_int: valor normalizado} de la columna «Conversión DALI - SAP» del catálogo (solo las que tienen
     valor). Devuelve None si el catálogo no tiene esa columna (catálogos anteriores al 20 nov 2026)."""
-    import openpyxl
+    from app.comun import lector_excel          # (v10.4.66) python-calamine: unas 9 veces más rápido que openpyxl
     from app.comun.sap_helpers import mapa_columnas_catalogo, CATALOGO_FILA_CABECERA
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
-        ws = wb.active
-        filas = ws.iter_rows(min_row=CATALOGO_FILA_CABECERA, values_only=True)
-        mapa = mapa_columnas_catalogo(next(filas, None) or ())
-        if "conversion" not in mapa or "clave" not in mapa:
-            return None
-        i_clave, i_conv = mapa["clave"] - 1, mapa["conversion"] - 1
-        locales = {}
-        for fila in filas:
-            if not fila or i_clave >= len(fila):
-                continue
-            dali = codigo_dali(fila[i_clave])
-            valor = normalizar(fila[i_conv]) if i_conv < len(fila) else None
-            if dali is not None and valor is not None:
-                locales[dali] = valor
-        return locales
-    finally:
-        wb.close()
+    filas = iter(lector_excel.filas(ruta, min_row=CATALOGO_FILA_CABECERA))
+    mapa = mapa_columnas_catalogo(next(filas, None) or ())
+    if "conversion" not in mapa or "clave" not in mapa:
+        return None
+    i_clave, i_conv = mapa["clave"] - 1, mapa["conversion"] - 1
+    locales = {}
+    for fila in filas:
+        if not fila or i_clave >= len(fila):
+            continue
+        dali = codigo_dali(fila[i_clave])
+        valor = normalizar(fila[i_conv]) if i_conv < len(fila) else None
+        if dali is not None and valor is not None:
+            locales[dali] = valor
+    return locales
 
 
 def codigo_dali(valor):

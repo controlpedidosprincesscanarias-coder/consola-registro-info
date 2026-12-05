@@ -652,11 +652,10 @@ class CatalogoDali:
         _conversiones_previas = {}   # (20 nov 2026) clave DALI -> «Conversión DALI - SAP» del catálogo anterior
         if os.path.isfile(ruta_catalogo):
             try:
-                wb_prev = openpyxl.load_workbook(ruta_catalogo, read_only=True, data_only=True)
-                ws_prev = wb_prev.active
+                from app.comun import lector_excel   # (v10.4.66) python-calamine, unas 9 veces más rápido
                 _mapa_prev = {}
                 for _n_fila, row in enumerate(
-                        ws_prev.iter_rows(min_row=CATALOGO_FILA_CABECERA, values_only=True),
+                        lector_excel.filas(ruta_catalogo, min_row=CATALOGO_FILA_CABECERA),
                         start=CATALOGO_FILA_CABECERA):
                     if _n_fila == CATALOGO_FILA_CABECERA:
                         _mapa_prev = mapa_columnas_catalogo(row or ())
@@ -676,7 +675,6 @@ class CatalogoDali:
                         _precios_previos[clave_prev] = row[_i_prec - 1]
                     if _i_conv and len(row) >= _i_conv and row[_i_conv - 1] not in (None, ""):
                         _conversiones_previas[clave_prev] = row[_i_conv - 1]
-                wb_prev.close()
                 _con_cod_prov_previo = sum(
                     1 for cp, _ in _datos_previos.values() if cp not in (None, ""))
                 self.log_consola(
@@ -697,10 +695,9 @@ class CatalogoDali:
             return v.strip() if isinstance(v, str) else v
 
         self.log_consola("Leyendo ARTICULOS_DALI.xlsx...", "INFO")
-        wb_dali = openpyxl.load_workbook(ruta_articulos_dali, read_only=True, data_only=True)
-        ws_dali = wb_dali.active
+        from app.comun import lector_excel      # (v10.4.66) python-calamine, unas 9 veces más rápido
         tabla_dali = {}
-        for row in ws_dali.iter_rows(min_row=8, values_only=True):
+        for row in lector_excel.filas(ruta_articulos_dali, min_row=8):
             if not row or row[0] is None:
                 continue
             clave = str(row[0]).strip()
@@ -714,7 +711,6 @@ class CatalogoDali:
                 "proveedor":   _lim(row[7]) if len(row) > 7 else None,
                 "activo":      _lim(row[8]) if len(row) > 8 else None,
             }
-        wb_dali.close()
         self.log_consola(f"  └ {len(tabla_dali)} artículos DALI leídos", "OK")
 
         # ── 3. Datos SAP por código DALI (v10.2.50: del catálogo, no del LISTADO) ──
@@ -1059,9 +1055,8 @@ class CatalogoDali:
             ruta_articulos_dali = os.path.join(recursos_path, "ARTICULOS_DALI.xlsx")
             _datos_dali = {}
             if os.path.isfile(ruta_articulos_dali):
-                wb_a = openpyxl.load_workbook(ruta_articulos_dali, read_only=True, data_only=True)
-                ws_a = wb_a.active
-                for row in ws_a.iter_rows(min_row=8, values_only=True):
+                from app.comun import lector_excel   # (v10.4.66) python-calamine, unas 9 veces más rápido
+                for row in lector_excel.filas(ruta_articulos_dali, min_row=8):
                     if not row or row[0] is None:
                         continue
                     clave = str(row[0]).strip()
@@ -1077,7 +1072,6 @@ class CatalogoDali:
                         "proveedor":   _lim(row[7]) if len(row) > 7 else None,
                         "activo":      _lim(row[8]) if len(row) > 8 else None,
                     }
-                wb_a.close()
             else:
                 self.log_consola(
                     "  ⚠  ARTICULOS_DALI.xlsx no encontrado — "

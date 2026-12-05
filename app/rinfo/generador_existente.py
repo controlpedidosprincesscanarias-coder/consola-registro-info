@@ -317,9 +317,8 @@ class GeneradorDesdeExistente:
 
         n_respaldo = 0
         try:
-            wb_p = openpyxl.load_workbook(ruta_prod, read_only=True, data_only=True)
-            ws_p = wb_p.active
-            for row in ws_p.iter_rows(min_row=2, values_only=True):
+            from app.comun import lector_excel   # (v10.4.66) python-calamine, unas 9 veces más rápido
+            for row in lector_excel.filas(ruta_prod, min_row=2):
                 if not row or len(row) < 2 or row[1] is None:
                     continue
                 raw = row[1]
@@ -336,7 +335,6 @@ class GeneradorDesdeExistente:
                     continue   # Productos.xlsx tampoco tiene UM: no hay nada útil que aportar
                 diccionario[clave] = (desc_sap, unidad, grp_prod, desc_grp, "", "", "")
                 n_respaldo += 1
-            wb_p.close()
             if n_respaldo:
                 _log(self._parent,
                      f"Productos.xlsx — {n_respaldo} material(es) sin cruce DALI "

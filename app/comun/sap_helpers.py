@@ -366,12 +366,10 @@ def leer_productos_xlsx(ruta_productos):
     J texto UM (expl.). Datos desde la fila 2. Movido sin cambios desde AccionListadoSap._leer_productos_sap
     (v10.2.50) para usarlo también en «Asignar SAP pendientes».
     """
-    import openpyxl
-    wb_prod = openpyxl.load_workbook(ruta_productos, read_only=True, data_only=True)
-    ws_prod = wb_prod.active
+    from app.comun import lector_excel          # (v10.4.66) python-calamine: unas 9 veces más rápido que openpyxl
     tabla_productos = {}
     filas_prod = 0
-    for fila in ws_prod.iter_rows(min_row=2, values_only=True):
+    for fila in lector_excel.filas(ruta_productos, min_row=2):
         if all(v is None for v in fila):
             continue
         clave = fila[1] if len(fila) > 1 else None
@@ -387,7 +385,6 @@ def leer_productos_xlsx(ruta_productos):
         tabla_productos[clave] = (desc_prod, texto_um, unidad_base,
                                    grp_prod, desc_grp, tipo_producto)
         filas_prod += 1
-    wb_prod.close()
     return tabla_productos, filas_prod
 
 
@@ -426,31 +423,27 @@ def columnas_listas_productos(cabecera):
 def leer_listas_productos(ruta_listas):
     """Lee Listas de productos.xlsx: ({código SAP: Categoría valoración más frecuente}, conflictos, filas leídas,
     por_cabecera). conflictos = [(código, {valor: n})] para los códigos con valores distintos según el centro."""
-    import openpyxl
     from collections import Counter
-    wb = openpyxl.load_workbook(ruta_listas, read_only=True, data_only=True)
-    try:
-        filas = wb.active.iter_rows(values_only=True)
-        cabecera = next(filas, ())
-        i_cod, i_cat, por_cabecera = columnas_listas_productos(cabecera)
-        contadores, n = {}, 0
-        for fila in filas:
-            if not fila or all(v is None for v in fila):
-                continue
-            clave = fila[i_cod] if len(fila) > i_cod else None
-            valor = fila[i_cat] if len(fila) > i_cat else None
-            if clave is None or str(clave).strip() == "" or valor is None or str(valor).strip() == "":
-                continue
-            if por_cabecera:      # «DESCRIPCIÓN (código)» → código; sin cabeceras, como siempre (sin adivinar)
-                clave, valor = clave_entre_parentesis(clave), clave_entre_parentesis(valor)
-            else:
-                clave, valor = str(clave).strip(), str(valor).strip()
-            if isinstance(fila[i_cod], float) and fila[i_cod].is_integer():
-                clave = str(int(fila[i_cod]))
-            contadores.setdefault(clave, Counter())[valor] += 1
-            n += 1
-    finally:
-        wb.close()
+    from app.comun import lector_excel          # (v10.4.66) python-calamine: unas 9 veces más rápido que openpyxl
+    filas = iter(lector_excel.filas(ruta_listas))
+    cabecera = next(filas, ())
+    i_cod, i_cat, por_cabecera = columnas_listas_productos(cabecera)
+    contadores, n = {}, 0
+    for fila in filas:
+        if not fila or all(v is None for v in fila):
+            continue
+        clave = fila[i_cod] if len(fila) > i_cod else None
+        valor = fila[i_cat] if len(fila) > i_cat else None
+        if clave is None or str(clave).strip() == "" or valor is None or str(valor).strip() == "":
+            continue
+        if por_cabecera:      # «DESCRIPCIÓN (código)» → código; sin cabeceras, como siempre (sin adivinar)
+            clave, valor = clave_entre_parentesis(clave), clave_entre_parentesis(valor)
+        else:
+            clave, valor = str(clave).strip(), str(valor).strip()
+        if isinstance(fila[i_cod], float) and fila[i_cod].is_integer():
+            clave = str(int(fila[i_cod]))
+        contadores.setdefault(clave, Counter())[valor] += 1
+        n += 1
     tabla, conflictos = {}, []
     for clave, contador in contadores.items():
         if len(contador) > 1:

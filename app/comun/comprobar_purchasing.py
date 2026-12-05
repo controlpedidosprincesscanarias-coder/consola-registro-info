@@ -66,14 +66,11 @@ def registros_de_tarifa(ruta_tarifa):
 
 def _hoja1(ruta):
     """Filas de la hoja 1 de un Purchasing / RINFO (en solo lectura: el de SAP no se abre en modo normal)."""
-    import openpyxl
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
+    from app.comun import lector_excel          # (v10.4.66) python-calamine, unas 9 veces más rápido
+    with lector_excel.Libro(ruta) as wb:
         if HOJA_1 not in wb.sheetnames:
             return []
-        return [f for f in wb[HOJA_1].iter_rows(min_row=2, values_only=True) if f and any(f)]
-    finally:
-        wb.close()
+        return [f for f in wb.filas(HOJA_1, min_row=2) if f and any(f)]
 
 
 def registros_de_purchasing(ruta_purchasing):

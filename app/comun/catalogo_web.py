@@ -122,28 +122,23 @@ def codigo_dali(v):
 def leer_catalogo_local(ruta):
     """{codigo_dali: {campo_web: valor normalizado}} de RECURSOS/catalogo-dali-completo.xlsx.
     Las columnas se buscan por cabecera (fila 4), como hace el resto de la Consola."""
-    import openpyxl
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
-        ws = wb.active
-        filas = ws.iter_rows(min_row=CATALOGO_FILA_CABECERA, values_only=True)
-        cabecera = next(filas, None) or ()
-        mapa = mapa_columnas_catalogo(cabecera)          # clave local → nº de columna (base 1)
-        indices = {CLAVE_WEB[k]: i - 1 for k, i in mapa.items() if k in CLAVE_WEB}
-        if "codigo_dali" not in indices:
-            raise ValueError("el catálogo local no tiene la columna «Código DALI» en la fila 4")
-        catalogo = {}
-        for fila in filas:
-            if not fila:
-                continue
-            cod = codigo_dali(fila[indices["codigo_dali"]] if indices["codigo_dali"] < len(fila) else None)
-            if cod is None:
-                continue
-            catalogo[cod] = {campo: normalizar(campo, fila[i] if i < len(fila) else None)
-                             for campo, i in indices.items() if campo != "codigo_dali"}
-        return catalogo
-    finally:
-        wb.close()
+    from app.comun import lector_excel          # (v10.4.66) python-calamine: unas 9 veces más rápido que openpyxl
+    filas = iter(lector_excel.filas(ruta, min_row=CATALOGO_FILA_CABECERA))
+    cabecera = next(filas, None) or ()
+    mapa = mapa_columnas_catalogo(cabecera)          # clave local → nº de columna (base 1)
+    indices = {CLAVE_WEB[k]: i - 1 for k, i in mapa.items() if k in CLAVE_WEB}
+    if "codigo_dali" not in indices:
+        raise ValueError("el catálogo local no tiene la columna «Código DALI» en la fila 4")
+    catalogo = {}
+    for fila in filas:
+        if not fila:
+            continue
+        cod = codigo_dali(fila[indices["codigo_dali"]] if indices["codigo_dali"] < len(fila) else None)
+        if cod is None:
+            continue
+        catalogo[cod] = {campo: normalizar(campo, fila[i] if i < len(fila) else None)
+                         for campo, i in indices.items() if campo != "codigo_dali"}
+    return catalogo
 
 
 # ── Copia local de la web (se guarda en el PC) ─────────────────────────────────────────────────────────

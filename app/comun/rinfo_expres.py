@@ -31,6 +31,7 @@ import os
 import re
 from collections import OrderedDict
 
+from app.comun import lector_excel
 from app.comun.datos_tarifa import CENTROS_TARIFA
 from app.comun.sap_helpers import normalizar_codigo_sap, parsear_fecha_celda
 
@@ -118,13 +119,11 @@ def materiales_de_purchasing(ruta):
     tienen el Registro Info marcado para borrar (H1 AJ, `borrado` = True; si hay otra fila sin marcar, manda esa):
     antes se saltaban y el exprés decía «sin Registro Info en ningún Purchasing» y ofrecía crearlo desde cero, que
     SAP rechaza porque el Registro Info existe. Ahora salen como dados de baja, con su número (leer_bajas)."""
-    import openpyxl
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
+    with lector_excel.Libro(ruta) as wb:        # (v10.4.66) python-calamine, unas 9 veces más rápido
         if HOJA_1 not in wb.sheetnames:
             return {}
         salida = {}
-        for f in wb[HOJA_1].iter_rows(min_row=2, values_only=True):
+        for f in wb.filas(HOJA_1, min_row=2):
             mat = _txt(_celda(f, 5))
             borrado = _marcado(_celda(f, 36))
             if not mat or (mat in salida and (borrado or not salida[mat]["borrado"])):
@@ -132,8 +131,6 @@ def materiales_de_purchasing(ruta):
             salida[mat] = {"proveedor": _txt(_celda(f, 3)), "nombre": _txt(_celda(f, 4)),
                            "registro": _txt(_celda(f, 1)), "texto": _txt(_celda(f, 6)), "borrado": borrado}
         return salida
-    finally:
-        wb.close()
 
 
 def localizar(carpeta_tarifas, codigos, leer=materiales_de_purchasing):
@@ -196,16 +193,12 @@ def leer_detalle(ruta, materiales):
     {material: {"texto", "um", "registro", "proveedor", "nombre", "telefono", "centros": [centros en orden SAP],
                 "periodos": {centro: [{"id", "inicio", "fin", "precio", "por", "um"}]}, "escalas": bool}}.
     `id` es la fila de la hoja 3. Lo marcado para borrar (registro, centro o línea de precio) no sale."""
-    import openpyxl
     quiero = set(materiales)
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
-        h1 = list(wb[HOJA_1].iter_rows(min_row=2, values_only=True)) if HOJA_1 in wb.sheetnames else []
-        h2 = list(wb[HOJA_2].iter_rows(min_row=2, values_only=True)) if HOJA_2 in wb.sheetnames else []
-        h3 = list(wb[HOJA_3].iter_rows(min_row=2, values_only=True)) if HOJA_3 in wb.sheetnames else []
-        h4 = list(wb[HOJA_4].iter_rows(min_row=2, values_only=True)) if HOJA_4 in wb.sheetnames else []
-    finally:
-        wb.close()
+    with lector_excel.Libro(ruta) as wb:        # (v10.4.66) python-calamine, unas 9 veces más rápido
+        h1 = wb.filas(HOJA_1, min_row=2) if HOJA_1 in wb.sheetnames else []
+        h2 = wb.filas(HOJA_2, min_row=2) if HOJA_2 in wb.sheetnames else []
+        h3 = wb.filas(HOJA_3, min_row=2) if HOJA_3 in wb.sheetnames else []
+        h4 = wb.filas(HOJA_4, min_row=2) if HOJA_4 in wb.sheetnames else []
     det = OrderedDict()
     for f in h1:
         mat = _txt(_celda(f, 5))
@@ -245,14 +238,10 @@ def leer_bajas(ruta, materiales):
     SAP y quitar el bloqueo?») De los materiales pedidos que están dados de baja en SAP en todos sus hoteles (H1 AJ =
     X, o todos sus centros con H2 AN = X): {material: {"registro", "texto", "centros": [centros bloqueados en orden],
     "entero": bool (el Registro Info entero marcado)}}. Los que tienen algún hotel activo no salen."""
-    import openpyxl
     quiero = set(materiales)
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
-        h1 = list(wb[HOJA_1].iter_rows(min_row=2, values_only=True)) if HOJA_1 in wb.sheetnames else []
-        h2 = list(wb[HOJA_2].iter_rows(min_row=2, values_only=True)) if HOJA_2 in wb.sheetnames else []
-    finally:
-        wb.close()
+    with lector_excel.Libro(ruta) as wb:        # (v10.4.66) python-calamine, unas 9 veces más rápido
+        h1 = wb.filas(HOJA_1, min_row=2) if HOJA_1 in wb.sheetnames else []
+        h2 = wb.filas(HOJA_2, min_row=2) if HOJA_2 in wb.sheetnames else []
     info = OrderedDict()
     for f in h1:
         mat = _txt(_celda(f, 5))
@@ -609,22 +598,18 @@ def proveedor_por_codigo(filas_proveedores, codigo):
 
 def telefono_en_purchasing(ruta, codigo_proveedor):
     """(2 dic 2026) El teléfono (hoja 1, AD) del proveedor con ese código SAP (hoja 1, C) en un Purchasing, o ""."""
-    import openpyxl
     buscado = _txt(codigo_proveedor)
     if not buscado:
         return ""
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
+    with lector_excel.Libro(ruta) as wb:        # (v10.4.66) python-calamine, unas 9 veces más rápido
         if HOJA_1 not in wb.sheetnames:
             return ""
-        for f in wb[HOJA_1].iter_rows(min_row=2, values_only=True):
+        for f in wb.filas(HOJA_1, min_row=2):
             if _txt(_celda(f, 3)) == buscado:
                 tel = _txt(_celda(f, 30))
                 if tel:
                     return tel
         return ""
-    finally:
-        wb.close()
 
 
 def ultima_tarifa_de(carpeta_tarifas, nombre_proveedor):
