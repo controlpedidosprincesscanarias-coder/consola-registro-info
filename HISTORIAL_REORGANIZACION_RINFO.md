@@ -2233,6 +2233,31 @@ Víctor: «para que la carga de la ventana de las equivalencias sea más rápida
 
 ---
 
+## 136. Lectura de los Excel grandes unas 6-7 veces más rápida, con python-calamine (5 dic 2026, próxima compilación: v10.4.66) — PR en GitHub
+
+Víctor: «¿puedes abrir todos mis repositorios y verificar si utilizar Rust podría mejorar alguna de mis aplicaciones?». Respuesta: reescribir no compensa en ninguna (lo que iba lento eran algoritmos, red o base de datos, ya resueltos sin cambiar de lenguaje), pero en la Consola sí ayuda una librería de Python hecha en Rust para leer los Excel grandes. Víctor: «ok, probamos si realmente vale la pena».
+
+- **Medido** con datos inventados del tamaño real (catálogo de 30.000 artículos, Productos de 45.000 materiales, Listas de productos de 120.000 filas), con las funciones reales de la Consola:
+
+  | Lectura | Antes (openpyxl) | Ahora (calamine) |
+  |---|---|---|
+  | Catálogo (`catalogo_local.leer_catalogo`) | 4,3 s | 0,7 s |
+  | Catálogo para la web (`catalogo_web.leer_catalogo_local`) | 4,7 s | 0,7 s |
+  | Equivalencias del catálogo (`equivalencias_web.leer_locales`) | 4,4 s | 0,6 s |
+  | `Productos.xlsx` | 2,9 s | 0,4 s |
+  | `Listas de productos.xlsx` | 4,6 s | 0,8 s |
+  | **Total** | **20,8 s** | **3,2 s** |
+
+  Cada envío a la web lee el catálogo dos veces (lo de la web y las equivalencias) y la Acción 2 lee además Productos y Listas: son los segundos de espera con la barra en marcha.
+- **Nuevo `app/comun/lector_excel.py`** (sin tkinter): `Libro(ruta)` con `sheetnames`, `filas(hoja=None, min_row, max_row)` y `close()`, y el atajo `filas(ruta, …)`. Da lo mismo que `iter_rows(values_only=True)` de openpyxl en solo lectura: vacíos como None, enteros como int (calamine da 5.0, y `str()` daría «10100001.0» en los códigos SAP), fechas como datetime, la hoja activa de `activeTab` y filas del mismo largo. Si python-calamine no está o falla con un archivo, lee con openpyxl, como siempre. Solo lee: para escribir se sigue usando openpyxl.
+- **Diferencias conocidas** (no afectan a cómo se usan estos datos): una celda con error (#N/A…) sale vacía en vez del texto del error, y una celda con solo espacios puede salir vacía si el archivo no lleva `xml:space="preserve"`.
+- **Lecturas que lo usan:** catálogo (`leer_catalogo`, y con él `filas_formato_listado`, `libro_formato_listado` y `leer_tabla_sap`), catálogo para la web, equivalencias del catálogo, `Productos.xlsx` (`leer_productos_xlsx` y el respaldo de UM del RINFO), `Listas de productos.xlsx`, `ARTICULOS_DALI.xlsx` (Acción 2 y al regenerar el catálogo y completar una tarifa), el catálogo anterior al regenerarlo y los Purchasing (RINFO exprés: buscar, detalle, bajas y teléfono; plantilla de la Acción 6; «¿Purchasing al día?»). No se tocan las lecturas de tarifas (pequeñas), la del Purchasing en `_buscar_purchasing_compatible` (solo lee 500 filas y usa la fecha de creación del archivo) ni la lectura propia de la ventana de equivalencias (v10.4.64), que ya era rápida.
+- **Compilación:** `python-calamine==0.10.0` en `compilacion/requisitos.txt` (hay versión para Windows y Python 3.12) y `--hidden-import python_calamine` en `build_exe.py`. Compilado en Linux con PyInstaller 6.22.3: entra en el ejecutable (~1 MB).
+- **Pruebas:** `tests/test_lector_excel.py` (9): tipos de celda, hoja activa, ocultas y por nombre, vuelta a openpyxl sin calamine y si falla, y que cada función de la Consola que lo usa (catálogo, Productos, Listas, Purchasing) da lo mismo con los dos motores. Total: 577, también sin python-calamine instalado (camino de siempre).
+- **No probado:** en Windows con los archivos reales y el catálogo en la unidad de red (medir la Acción 2 y un envío a la web antes y después), y que el `.exe` compilado en GitHub lee con calamine (en la consola no se dice qué motor se usa).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
