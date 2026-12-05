@@ -2,8 +2,7 @@
 """
 lector_excel.py — (v10.4.66) Lectura rápida de Excel grandes en solo lectura, con python-calamine.
 
-Petición de Víctor (5 dic 2026): «¿utilizar Rust podría mejorar alguna de mis aplicaciones?» y, tras la propuesta,
-«ok, probamos si realmente vale la pena». python-calamine es una librería de Python hecha en Rust que lee los .xlsx
+python-calamine es una librería de Python hecha en Rust que lee los .xlsx
 sin crear un objeto por celda. Medido con datos inventados del tamaño real (catálogo de 30.000 artículos, Productos
 de 45.000 materiales y Listas de productos de 120.000 filas): unas 9 veces más rápido que openpyxl en modo solo
 lectura (4,1 s → 0,5 s; 2,8 s → 0,3 s; 4,1 s → 0,45 s).

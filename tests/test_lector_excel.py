@@ -4,9 +4,6 @@ que openpyxl en solo lectura (vacíos, enteros, decimales, fechas, booleanos, te
 desde la 4), vuelve a openpyxl si calamine no está o falla, y las funciones de la Consola que lo usan (catálogo,
 Productos.xlsx, Listas de productos, Purchasing) devuelven lo mismo con los dos motores. Datos inventados.
 
-Petición de Víctor (5 dic 2026): «¿utilizar Rust podría mejorar alguna de mis aplicaciones?» → «ok, probamos si
-realmente vale la pena».
-
 Central Compras Princess Canarias · La idea y el desarrollo de la aplicación, incluidas sus pruebas,
 son de Víctor Alejandro Martín Andrade (VAMA).
 """

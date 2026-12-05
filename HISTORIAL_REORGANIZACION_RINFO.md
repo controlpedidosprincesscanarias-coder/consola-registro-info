@@ -2235,7 +2235,7 @@ Víctor: «para que la carga de la ventana de las equivalencias sea más rápida
 
 ## 136. Lectura de los Excel grandes unas 6-7 veces más rápida, con python-calamine (5 dic 2026, próxima compilación: v10.4.66) — PR en GitHub
 
-Víctor: «¿puedes abrir todos mis repositorios y verificar si utilizar Rust podría mejorar alguna de mis aplicaciones?». Respuesta: reescribir no compensa en ninguna (lo que iba lento eran algoritmos, red o base de datos, ya resueltos sin cambiar de lenguaje), pero en la Consola sí ayuda una librería de Python hecha en Rust para leer los Excel grandes. Víctor: «ok, probamos si realmente vale la pena».
+Revisión de si Rust podía mejorar alguna aplicación: reescribir no compensa en ninguna (lo que iba lento eran algoritmos, red o base de datos, ya resueltos sin cambiar de lenguaje), pero en la Consola sí ayuda una librería de Python hecha en Rust, python-calamine, para leer los Excel grandes. Se ha probado y medido antes de adoptarla.
 
 - **Medido** con datos inventados del tamaño real (catálogo de 30.000 artículos, Productos de 45.000 materiales, Listas de productos de 120.000 filas), con las funciones reales de la Consola:
 
