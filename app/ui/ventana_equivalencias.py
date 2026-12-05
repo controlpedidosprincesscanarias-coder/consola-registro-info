@@ -39,7 +39,9 @@ C_APAGADO_BG, C_APAGADO_FG = "#D5DBE3", "#4A5563"
 
 
 class VentanaEquivalencias(tk.Toplevel):
-    def __init__(self, parent, filas, ruta_tarifa="", al_cerrar=None):
+    def __init__(self, parent, filas, ruta_tarifa="", al_cerrar=None, cargando=False):
+        """cargando=True (v10.4.64): la ventana sale al momento con lo que trae la tarifa y las casillas bloqueadas;
+        el nombre y la unidad SAP y la equivalencia llegan con completar(filas) cuando se ha leído el catálogo."""
         super().__init__(parent)
         # (v10.4.60, caso real: «sale primero una mini ventanita arriba a la izquierda… y después de unos segundos se
         # abre completamente») Oculta mientras se construye; sale ya con su tamaño y en el centro.
@@ -47,15 +49,14 @@ class VentanaEquivalencias(tk.Toplevel):
         self.title(f"{TITULO} — revisar antes del Registro Info")
         self.configure(bg=C_BG)
         cargar_icono_ventana(self)
-        self._filas = list(filas)
-        self._por_dali = {f["dali"]: f for f in self._filas}
         self._ruta = ruta_tarifa
         self._al_cerrar = al_cerrar
-        self._vars = {f["dali"]: tk.StringVar(value=EQ.mostrar(f["conversion"])) for f in self._filas}
-        for dali, var in self._vars.items():
-            var.trace_add("write", lambda *_a, d=dali: self._al_escribir(d))
+        self._cargando = cargando
+        self._error_carga = ""
+        self._job_pintar = None
         self._celdas = {}
         self._orden = []
+        self._poner_filas(filas)
         self.cambios = None            # {dali: valor o None} si se pulsa «Guardar y continuar»
         self._construir()
         self._refrescar()
@@ -73,6 +74,29 @@ class VentanaEquivalencias(tk.Toplevel):
             self.grab_set()
         except tk.TclError:
             pass
+
+    def _poner_filas(self, filas):
+        self._filas = list(filas)
+        self._por_dali = {f["dali"]: f for f in self._filas}
+        self._vars = {f["dali"]: tk.StringVar(value=EQ.mostrar(f["conversion"])) for f in self._filas}
+        for dali, var in self._vars.items():
+            var.trace_add("write", lambda *_a, d=dali: self._al_escribir(d))
+
+    def completar(self, filas):
+        """(v10.4.64) Llegan los datos del catálogo: se pinta otra vez la tabla, ya editable."""
+        if not self.winfo_exists():
+            return
+        self._cargando = False
+        self._poner_filas(filas)
+        self._refrescar()
+
+    def error_de_carga(self, mensaje):
+        """(v10.4.64) No se ha podido leer el catálogo: la ventana se queda solo para consultar y continuar."""
+        if not self.winfo_exists():
+            return
+        self._cargando = False
+        self._error_carga = mensaje
+        self._refrescar()
 
     # ── Construcción ──────────────────────────────────────────────────────────────────────────────────────────
     def _construir(self):
@@ -164,54 +188,80 @@ class VentanaEquivalencias(tk.Toplevel):
         e.grid(row=fila, column=col, padx=0, pady=0, sticky="nsew", ipady=3)
         return e
 
+    LOTE_INICIAL = 40          # (v10.4.64) filas que se pintan de golpe; el resto, por tandas sin congelar la ventana
+    LOTE = 60
+
     def _refrescar(self):
+        if self._job_pintar is not None:
+            try:
+                self.after_cancel(self._job_pintar)
+            except tk.TclError:
+                pass
+            self._job_pintar = None
         for w in self._rejilla.winfo_children():
             w.destroy()
         self._celdas, self._orden = {}, []
         for col, (_c, titulo, _a, _e) in enumerate(COLUMNAS):
             tk.Label(self._rejilla, text=titulo, font=FONT_BOLD, fg="white", bg=C_CAB_TABLA, pady=5).grid(
                 row=0, column=col, sticky="nsew")
-        visibles = self._visibles()
-        for i, f in enumerate(visibles[:MAX_FILAS], start=1):
-            dali = f["dali"]
-            fondo = C_FUERA if not f["en_catalogo"] else (C_FILA_PAR if i % 2 == 0 else C_FILA_IMPAR)
-            self._celda(i, 0, str(dali).zfill(6), fondo, centrar=True, negrita=True, color="#1F3B5C")
-            self._celda(i, 1, f["nombre_dali"], fondo)
-            self._celda(i, 2, f["ud_dali"], fondo, centrar=True, negrita=True)
-            tk.Label(self._rejilla, text="⇄", bg=fondo, fg="#8A9BB0", font=FONT_BOLD).grid(row=i, column=3,
-                                                                                         sticky="nsew")
-            self._celda(i, 4, f["sap"], fondo, centrar=True, negrita=True, color="#1E5631")
-            if f["nombre_sap"]:
-                self._celda(i, 5, f["nombre_sap"], fondo)
-            elif not f["en_catalogo"]:
-                self._celda(i, 5, "(no está en el catálogo)", fondo, color="#777777")
-            elif f["sap"]:     # (v10.4.58) código SAP sin sus datos: faltan los listados de SAP al día
-                self._celda(i, 5, "(sin datos SAP: descarga los listados de SAP y pulsa la Acción 2)", fondo,
-                            color="#A15C00")
-            else:
-                self._celda(i, 5, "", fondo)
-            self._celda(i, 6, f["ud_sap"], fondo, centrar=True, negrita=True)
-            ent = tk.Entry(self._rejilla, textvariable=self._vars[dali], font=("Segoe UI", 10, "bold"), width=1,
-                           justify="center", relief="solid", bd=1)
-            ent.grid(row=i, column=7, padx=4, pady=2, sticky="nsew")
-            if not f["en_catalogo"]:
-                ent.configure(state="disabled")
-            for tecla, paso in (("<Return>", 1), ("<KP_Enter>", 1), ("<Down>", 1), ("<Up>", -1)):
-                ent.bind(tecla, lambda _e, d=dali, s=paso: self._siguiente(d, s))
-            ent.bind("<FocusIn>", lambda _e, w=ent: self._ver_fila(w), add="+")   # también con Tab
-            ent.bind("<FocusOut>", lambda _e, d=dali: self._resolver_formula(d), add="+")   # (v10.4.62)
-            self._celdas[dali] = ent
-            self._orden.append(dali)
-            self._pintar(dali)
+        visibles = self._visibles()[:MAX_FILAS]
         if not visibles:
             tk.Label(self._rejilla, text="No hay artículos con este filtro.", bg=C_PANEL, fg="#666",
                      font=FONT_LABEL).grid(row=1, column=0, columnspan=len(COLUMNAS), pady=20)
-        elif len(visibles) > MAX_FILAS:
-            tk.Label(self._rejilla, text=f"… y {len(visibles) - MAX_FILAS} más: usa el buscador para verlos.",
-                     bg=C_PANEL, fg="#A15C00", font=FONT_SMALL).grid(row=MAX_FILAS + 1, column=0,
-                                                                     columnspan=len(COLUMNAS), sticky="w", padx=6)
+        self._pintar_desde(visibles, 0, self.LOTE_INICIAL, len(self._visibles()))
         self._canvas.yview_moveto(0)
         self._actualizar()
+
+    def _pintar_desde(self, visibles, desde, cuantas, total):
+        hasta = min(len(visibles), desde + cuantas)
+        for i in range(desde, hasta):
+            self._pintar_fila(i + 1, visibles[i])
+        if hasta < len(visibles):
+            self._job_pintar = self.after(1, lambda: self._pintar_desde(visibles, hasta, self.LOTE, total))
+            return
+        self._job_pintar = None
+        if total > MAX_FILAS:
+            tk.Label(self._rejilla, text=f"… y {total - MAX_FILAS} más: usa el buscador para verlos.",
+                     bg=C_PANEL, fg="#A15C00", font=FONT_SMALL).grid(row=MAX_FILAS + 1, column=0,
+                                                                     columnspan=len(COLUMNAS), sticky="w", padx=6)
+
+    def pintando(self):
+        """True mientras quedan filas por pintar (para las pruebas)."""
+        return self._job_pintar is not None
+
+    def _pintar_fila(self, i, f):
+        dali = f["dali"]
+        fondo = C_FUERA if not f["en_catalogo"] else (C_FILA_PAR if i % 2 == 0 else C_FILA_IMPAR)
+        self._celda(i, 0, str(dali).zfill(6), fondo, centrar=True, negrita=True, color="#1F3B5C")
+        self._celda(i, 1, f["nombre_dali"], fondo)
+        self._celda(i, 2, f["ud_dali"], fondo, centrar=True, negrita=True)
+        tk.Label(self._rejilla, text="⇄", bg=fondo, fg="#8A9BB0", font=FONT_BOLD).grid(row=i, column=3,
+                                                                                     sticky="nsew")
+        self._celda(i, 4, f["sap"], fondo, centrar=True, negrita=True, color="#1E5631")
+        if self._cargando:
+            self._celda(i, 5, "cargando…", fondo, color="#777777")
+        elif f["nombre_sap"]:
+            self._celda(i, 5, f["nombre_sap"], fondo)
+        elif not f["en_catalogo"]:
+            self._celda(i, 5, "(no está en el catálogo)", fondo, color="#777777")
+        elif f["sap"]:     # (v10.4.58) código SAP sin sus datos: faltan los listados de SAP al día
+            self._celda(i, 5, "(sin datos SAP: descarga los listados de SAP y pulsa la Acción 2)", fondo,
+                        color="#A15C00")
+        else:
+            self._celda(i, 5, "", fondo)
+        self._celda(i, 6, f["ud_sap"], fondo, centrar=True, negrita=True)
+        ent = tk.Entry(self._rejilla, textvariable=self._vars[dali], font=("Segoe UI", 10, "bold"), width=1,
+                       justify="center", relief="solid", bd=1)
+        ent.grid(row=i, column=7, padx=4, pady=2, sticky="nsew")
+        if not f["en_catalogo"] or self._cargando:
+            ent.configure(state="disabled")
+        for tecla, paso in (("<Return>", 1), ("<KP_Enter>", 1), ("<Down>", 1), ("<Up>", -1)):
+            ent.bind(tecla, lambda _e, d=dali, s=paso: self._siguiente(d, s))
+        ent.bind("<FocusIn>", lambda _e, w=ent: self._ver_fila(w), add="+")   # también con Tab
+        ent.bind("<FocusOut>", lambda _e, d=dali: self._resolver_formula(d), add="+")   # (v10.4.62)
+        self._celdas[dali] = ent
+        self._orden.append(dali)
+        self._pintar(dali)
 
     def _filas_visibles(self):
         """Códigos DALI en pantalla, en orden (para las pruebas y las capturas del manual)."""
@@ -299,6 +349,17 @@ class VentanaEquivalencias(tk.Toplevel):
                                 state="normal" if uno else "disabled", bg="#DCE6F2" if uno else C_APAGADO_BG,
                                 fg=C_TEXT if uno else C_APAGADO_FG, cursor="hand2" if uno else "arrow")
         fuera = len(self._filas) - len(quedan)
+        if self._cargando or self._error_carga:      # (v10.4.64)
+            for clave in ("con", "sin", "camb"):
+                self._chips[clave].configure(text="…" if self._cargando else "–")
+            self._lbl_estado.configure(
+                text=("⏳ Leyendo el nombre y la unidad SAP y las equivalencias del catálogo…" if self._cargando
+                      else f"✘ No se ha podido leer el catálogo ({self._error_carga}). Pulsa «Continuar sin "
+                           "cambios»; podrás revisarlas en la próxima tarifa."),
+                fg="#555555" if self._cargando else "#B03A2E")
+            self._btn_guardar.configure(text="✔  Guardar y continuar (0)", state="disabled", bg=C_APAGADO_BG,
+                                        fg=C_APAGADO_FG, disabledforeground=C_APAGADO_FG, cursor="arrow")
+            return
         if malos:
             d, m = next(iter(malos.items()))
             texto = f"✘ DALI {str(d).zfill(6)}: {m}." + (f"  (y {len(malos) - 1} más)" if len(malos) > 1 else "")

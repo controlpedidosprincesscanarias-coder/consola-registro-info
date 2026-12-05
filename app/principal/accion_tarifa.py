@@ -1708,6 +1708,8 @@ class AccionesTarifa:
         self._eq_barra_empezar("Preparando la revisión de equivalencias…")
 
         def leer():
+            # (v10.4.64, petición de Víctor: «que la carga de la ventana sea más rápida») La ventana sale al momento
+            # con lo que trae la tarifa; los datos del catálogo se leen después (lectura rápida) y se rellenan.
             from app.comun import catalogo_local, equivalencias_tarifa as EQ
             try:
                 ruta_cat = catalogo_local.localizar_catalogo(self._carpeta_proyecto_txt or None,
@@ -1721,21 +1723,40 @@ class AccionesTarifa:
                 if not codigos:
                     self._eq_barra_terminar()
                     return
-                with self._catalogo_lock:
-                    catalogo = dict(catalogo_local.leer_catalogo(ruta_cat))
-                filas = EQ.filas_ventana(codigos, catalogo)
             except Exception as e:  # noqa: BLE001 — la tarifa ya está lista: esto nunca la para
                 self.log_consola(f"  ⚠ Equivalencias: no se han podido leer ({e}).", "WARN")
                 self._eq_barra_terminar()
                 return
+            previas = EQ.filas_ventana(codigos, {})
+            self.after(0, lambda: self._abrir_ventana_equivalencias(previas, ruta_tarifa, ruta_cat, cargando=True))
+            try:
+                with self._catalogo_lock:
+                    catalogo = EQ.leer_catalogo_para_ventana(ruta_cat, [c[0] for c in codigos])
+                filas = EQ.filas_ventana(codigos, catalogo)
+            except Exception as e:  # noqa: BLE001
+                self.log_consola(f"  ⚠ Equivalencias: no se ha podido leer el catálogo ({e}).", "WARN")
+                self.after(0, lambda err=str(e): self._completar_ventana_equivalencias(None, err))
+                return
             total, con, sin, _ = EQ.resumen(filas)
             self.log_consola(f"  ⚖ Equivalencias de la tarifa: {total} artículo(s), {con} con equivalencia y {sin} "
                              "sin ella. Revísalas en la ventana «Equivalencias DALI → SAP».", "INFO")
-            self.after(0, lambda: self._abrir_ventana_equivalencias(filas, ruta_tarifa, ruta_cat))
+            self.after(0, lambda: self._completar_ventana_equivalencias(filas))
 
         threading.Thread(target=leer, daemon=True).start()
 
-    def _abrir_ventana_equivalencias(self, filas, ruta_tarifa, ruta_cat):
+    def _completar_ventana_equivalencias(self, filas, error=None):
+        v = getattr(self, "_ventana_equivalencias", None)
+        if v is None:
+            return
+        try:
+            if error:
+                v.error_de_carga(error)
+            else:
+                v.completar(filas)
+        except tk.TclError:
+            pass
+
+    def _abrir_ventana_equivalencias(self, filas, ruta_tarifa, ruta_cat, cargando=False):
         from app.ui.ventana_equivalencias import VentanaEquivalencias
 
         def al_cerrar(cambios):
@@ -1754,8 +1775,8 @@ class AccionesTarifa:
             threading.Thread(target=guardar, daemon=True).start()
 
         self._eq_barra_rotular("Revisa las equivalencias en su ventana…")
-
-        self._ventana_equivalencias = VentanaEquivalencias(self, filas, ruta_tarifa=ruta_tarifa, al_cerrar=al_cerrar)
+        self._ventana_equivalencias = VentanaEquivalencias(self, filas, ruta_tarifa=ruta_tarifa, al_cerrar=al_cerrar,
+                                                           cargando=cargando)
 
     def _guardar_equivalencias_tarifa(self, ruta_cat, cambios):
         """(En un hilo) Escribe las equivalencias cambiadas en el catálogo y las fija en Catálogo Asignaciones. Si la
