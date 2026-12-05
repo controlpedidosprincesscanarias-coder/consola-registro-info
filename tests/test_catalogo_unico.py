@@ -99,6 +99,30 @@ class TestRegenerar(Base):
         self.assertEqual(t["30"]["cod_sap"], "3000")
         self.app._publicar_catalogo_web.assert_called()
 
+    def test_segunda_vez_sin_cambios_no_reescribe_y_con_cambios_solo_lo_necesario(self):
+        """v10.4.68: el catálogo se escribe solo en lo que cambia; si no cambia nada, ni se guarda."""
+        crear_catalogo(self.cat, [
+            {"clave": 10, "descripcion": "MANZANA", "proveedor": "PROV A", "cod_prov": "M-1", "precio": 1.2,
+             "cod_sap": "1000", "activo": "SI"},
+        ])
+        crear_articulos_dali(self.dali, [_dali(10, "MANZANA"), _dali(20, "PERA")])
+        self.app._regenerar_catalogo_dali_completo()
+        self.assertTrue(any("1 nueva" in m for _n, m in self.app.logs), self.app.logs)
+        with open(self.cat, "rb") as f:
+            antes = f.read()
+        self.app.logs.clear()
+        self.app._regenerar_catalogo_dali_completo()
+        with open(self.cat, "rb") as f:
+            self.assertEqual(f.read(), antes, "sin cambios, el archivo no se vuelve a escribir")
+        self.assertTrue(any("ya estaba al día" in m for _n, m in self.app.logs))
+        crear_articulos_dali(self.dali, [_dali(10, "MANZANA ROJA"), _dali(20, "PERA")])
+        self.app.logs.clear()
+        self.app._regenerar_catalogo_dali_completo()
+        self.assertTrue(any("1 fila(s) cambiada(s)" in m and "1 celda(s)" in m for _n, m in self.app.logs),
+                        self.app.logs)
+        t = self.tabla()
+        self.assertEqual((t["10"]["descripcion"], t["10"]["cod_prov"], t["10"]["cod_sap"]), ("MANZANA ROJA", "M-1", "1000"))
+
     def test_cambio_de_nombre_del_proveedor_conserva_codigo_y_precio(self):
         """19 nov 2026: «B REFRESCOS … ( BEBIDAS … )» → «B REFRESCOS S.L.» en todos sus artículos es el mismo
         proveedor: no se vacían su código de proveedor ni su precio. Un cambio de proveedor de verdad, sí."""
