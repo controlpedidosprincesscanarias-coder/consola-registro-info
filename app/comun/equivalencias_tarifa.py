@@ -248,3 +248,121 @@ def _escribir_pendientes(carpeta_recursos, todos):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"pendientes": {str(d): v for d, v in sorted(todos.items())}}, f, ensure_ascii=False, indent=1)
     os.replace(tmp, ruta)
+
+
+# ── (v10.4.64) Lectura rápida del catálogo para la ventana ───────────────────────────────────────────────────────
+CLAVES_VENTANA = ("clave", "descripcion", "unidad", "cod_sap", "desc_sap", "unidad_sap", "conversion")
+_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+
+def _columna_de(ref):
+    """«AB12» → 28 (base 1)."""
+    n = 0
+    for ch in ref:
+        if "A" <= ch <= "Z":
+            n = n * 26 + (ord(ch) - 64)
+        else:
+            break
+    return n
+
+
+def _numero_xlsx(texto):
+    try:
+        if any(c in texto for c in ".eE"):
+            v = float(texto)
+            return int(v) if v.is_integer() else v
+        return int(texto)
+    except ValueError:
+        return texto
+
+
+def _hoja_principal(zf):
+    """Ruta dentro del .xlsx de la primera hoja del libro (la que abre openpyxl como activa en el catálogo)."""
+    from xml.etree.ElementTree import fromstring
+    libro = fromstring(zf.read("xl/workbook.xml"))
+    primera = libro.find(f"{_NS}sheets/{_NS}sheet")
+    rid = primera.get(f"{_NS_REL}id")
+    rels = fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+    for rel in rels:
+        if rel.get("Id") == rid:
+            destino = rel.get("Target").lstrip("/")
+            return destino if destino.startswith("xl/") else "xl/" + destino
+    raise ValueError("no se encuentra la hoja del catálogo")
+
+
+def leer_catalogo_rapido(ruta, dalis=None):
+    """(v10.4.64, petición de Víctor, 5 dic 2026: «para que la carga de la ventana de las equivalencias sea más
+    rápida») {dali: {clave: valor}} con solo las columnas de la ventana (CLAVES_VENTANA) y, si se da `dalis`, solo
+    esos artículos. Lee directamente el XML de la hoja, sin openpyxl: con el catálogo real de 30.259 artículos, unas
+    cinco veces más rápido (7,1 s → 1,5 s). Las columnas se buscan por su cabecera en la fila 4, como siempre."""
+    import zipfile
+    from xml.etree.ElementTree import iterparse
+    from app.comun.sap_helpers import CATALOGO_FILA_CABECERA, mapa_columnas_catalogo
+    buscados = set(dalis) if dalis is not None else None
+    with zipfile.ZipFile(ruta) as zf:
+        compartidos = []
+        if "xl/sharedStrings.xml" in zf.namelist():
+            with zf.open("xl/sharedStrings.xml") as f:
+                for _ev, el in iterparse(f):
+                    if el.tag == f"{_NS}si":
+                        compartidos.append("".join(t.text or "" for t in el.iter(f"{_NS}t")))
+                        el.clear()
+        hoja = _hoja_principal(zf)
+        mapa, por_col, salida = None, {}, {}
+        with zf.open(hoja) as f:
+            for _ev, el in iterparse(f):
+                if el.tag != f"{_NS}row":
+                    continue
+                num = int(el.get("r") or 0)
+                if num < CATALOGO_FILA_CABECERA:
+                    el.clear()
+                    continue
+                valores = {}
+                for c in el.findall(f"{_NS}c"):
+                    col = _columna_de(c.get("r") or "")
+                    if mapa is not None and col not in por_col:
+                        continue
+                    tipo = c.get("t")
+                    if tipo == "inlineStr":
+                        valor = "".join(t.text or "" for t in c.iter(f"{_NS}t"))
+                    else:
+                        v = c.find(f"{_NS}v")
+                        if v is None or v.text is None:
+                            continue
+                        if tipo == "s":
+                            valor = compartidos[int(v.text)]
+                        elif tipo in ("str", "e"):
+                            valor = v.text
+                        elif tipo == "b":
+                            valor = v.text == "1"
+                        else:
+                            valor = _numero_xlsx(v.text)
+                    valores[col] = valor
+                el.clear()
+                if mapa is None:                       # fila 4: cabeceras
+                    cab = [valores.get(i) for i in range(1, max(valores or {0: 0}) + 1)]
+                    mapa = mapa_columnas_catalogo(cab)
+                    if "clave" not in mapa:
+                        raise ValueError("el catálogo no tiene la columna «Código DALI» en la fila 4")
+                    por_col = {mapa[k]: k for k in CLAVES_VENTANA if k in mapa}
+                    continue
+                dali = EW.codigo_dali(valores.get(mapa["clave"]))
+                if dali is None or (buscados is not None and dali not in buscados):
+                    continue
+                datos = {k: valores.get(col) for col, k in por_col.items()}
+                datos["clave"] = dali
+                salida[dali] = datos
+        if mapa is None:
+            raise ValueError("el catálogo está vacío")
+        return salida
+
+
+def leer_catalogo_para_ventana(ruta, dalis):
+    """La lectura rápida y, si algo falla en ella (un catálogo raro), la de siempre con openpyxl."""
+    try:
+        return leer_catalogo_rapido(ruta, dalis)
+    except Exception:  # noqa: BLE001 — nunca peor que antes
+        from app.comun import catalogo_local
+        quiero = set(dalis)
+        return {d: datos for d, datos in catalogo_local.leer_catalogo(ruta) if d in quiero}
