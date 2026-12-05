@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.58";
+const V = process.env.VERSION || "v 10.4.62";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -202,7 +202,7 @@ s.push(...leyenda([[1, "Cuántos artículos tiene la tarifa, cuántos tienen equ
   [2, "**Buscar** por código o nombre, o ver **solo las que no tienen equivalencia**."],
   [3, "**Poner 1 donde la unidad es la misma**: rellena con 1 las vacías en las que DALI y SAP usan la misma unidad (KG y KG, UN y UN…). Revísalas antes de guardar."],
   [4, "La **unidad DALI** y, más a la derecha, la **unidad SAP** de cada artículo, para saber qué equivalencia le corresponde."],
-  [5, "La **equivalencia**: un número (1, 1000, 0,7…) o **NO**; vacía = sin equivalencia. En amarillo las vacías, en azul las que has cambiado y en rojo lo que no vale. Intro pasa a la siguiente. Los artículos que no están en el catálogo salen en gris y no se pueden cambiar. Si un código SAP sale «sin datos SAP», descarga los listados de SAP y pulsa la Acción 2."],
+  [5, "La **equivalencia**: un número (1, 1000, 0,7…), **NO** o una **fórmula como en Excel** (por ejemplo **=1000/12**: al pulsar Intro o salir de la casilla queda su resultado, 83,333333); vacía = sin equivalencia. En amarillo las vacías, en azul las que has cambiado y en rojo lo que no vale. Intro pasa a la siguiente. Los artículos que no están en el catálogo salen en gris y no se pueden cambiar. Si un código SAP sale «sin datos SAP», descarga los listados de SAP y pulsa la Acción 2."],
   [6, "**Guardar y continuar**: se guardan en el catálogo (RECURSOS/catalogo-dali-completo.xlsx) y en **Catálogo Asignaciones**, sustituyendo lo que hubiera. **Continuar sin cambios** si todas son correctas."]]));
 s.push(...recuadro("nota", "Si no hay conexión con la web", ["Lo guardado queda en el catálogo y apuntado como pendiente: la consola lo envía a Catálogo Asignaciones en el próximo envío, antes de juntar las equivalencias (así la web no lo devuelve al valor antiguo). Si el catálogo está abierto en Excel, la consola te pide que lo cierres y reintentes."]));
 s.push(h2("Códigos SAP duplicados"));
