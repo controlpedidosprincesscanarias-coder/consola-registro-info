@@ -2220,6 +2220,17 @@ Víctor: «en la ventana de las equivalencias, ¿se puede hacer que la celda don
 - **Pruebas:** cálculo, lo que no vale (también intentos de código como `__import__`), cambios con fórmula y, en la ventana, Intro sustituye por el resultado y una fórmula mala no deja guardar. Total: 562.
 - **No probado:** en Windows.
 
+## 135. La ventana de equivalencias sale al momento: lectura rápida del catálogo y filas por tandas (5 dic 2026, próxima compilación: v10.4.64) — PR en GitHub
+
+Víctor: «para que la carga de la ventana de las equivalencias sea más rápida, ¿qué podemos hacer? ¿Paginación? ¿Qué me recomiendas?». Medido con su catálogo real (30.259 artículos): leerlo con openpyxl ~7 s; pintar 10 filas 0,2 s, 100 filas 0,6 s, 300 filas 2 s. En CAVAS CATALANAS (10 artículos) pasaron ~9 s: casi todo era leer el catálogo, así que la paginación no ayudaba. Recomendación aceptada («sí, por favor»), en tres partes:
+
+1. `equivalencias_tarifa.leer_catalogo_rapido`: lee directamente el XML de la hoja (`zipfile` + `ElementTree.iterparse`, sin dependencias nuevas), solo las columnas de la ventana y solo los DALI de la tarifa. Con el catálogo real, el mismo resultado celda a celda que openpyxl y unas 2-5 veces más rápido (1,4-1,6 s). Si falla, `leer_catalogo_para_ventana` lee como siempre.
+2. La ventana sale al momento con lo que trae la tarifa (código DALI, descripción, formato, código SAP) y las casillas bloqueadas con «cargando…»; al terminar la lectura se completa (`completar`) o dice que no ha podido (`error_de_carga`).
+3. Las filas se pintan 40 de golpe y el resto por tandas sin congelar la ventana: con 300 filas, lista para usar en ~0,3 s en vez de 2 s.
+
+- **Pruebas:** lectura rápida igual que openpyxl, solo los DALI pedidos, vuelta a openpyxl si falla; ventana cargando → completar; error de carga; 200 filas por tandas. Total: 568.
+- **No probado:** en Windows con el catálogo en la unidad de red.
+
 ---
 
 ## Próximos pasos, en orden de prioridad
