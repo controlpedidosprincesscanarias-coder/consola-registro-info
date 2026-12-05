@@ -152,6 +152,9 @@ def main():
         "--hidden-import", "openpyxl.formatting.rule",
         "--hidden-import", "openpyxl.utils",
 
+        # ── Lectura rápida de Excel (v10.4.66, app/comun/lector_excel.py) ──
+        "--hidden-import", "python_calamine",
+
         # ── Dependencias Pillow ──────────────────────────
         "--hidden-import", "PIL",
         "--hidden-import", "PIL.Image",

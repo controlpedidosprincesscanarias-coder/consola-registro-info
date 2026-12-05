@@ -81,8 +81,9 @@ def _celda(fila, col_1):
     return fila[col_1 - 1] if len(fila) >= col_1 else None
 
 
-def _filas(ws):
-    for fila in ws.iter_rows(min_row=2, values_only=True):
+def _filas(wb, hoja):
+    """Filas con algún dato de una hoja, desde la 2. (v10.4.66) `wb` es un lector_excel.Libro (python-calamine)."""
+    for fila in wb.filas(hoja, min_row=2):
         if fila and any(v not in (None, "") for v in fila):
             yield fila
 
@@ -96,18 +97,15 @@ def leer_purchasing(ruta, hoy=None):
      "avisos": {"borrados": set(mat), "centros_borrados": n, "caducados": set((mat, centro)),
                 "escalas": set(mat), "centros_desconocidos": set(centro), "sin_precio": set(mat)}}
     """
-    import openpyxl
+    from app.comun import lector_excel
     hoy = hoy or _dt.date.today()
-    wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    try:
+    with lector_excel.Libro(ruta) as wb:
         if HOJA_1 not in wb.sheetnames or HOJA_3 not in wb.sheetnames:
             raise NoEsPurchasing(f"No tiene las hojas «{HOJA_1}» y «{HOJA_3}».")
-        h1 = list(_filas(wb[HOJA_1]))
-        h2 = list(_filas(wb[HOJA_2])) if HOJA_2 in wb.sheetnames else []
-        h3 = list(_filas(wb[HOJA_3]))
-        h4 = list(_filas(wb[HOJA_4])) if HOJA_4 in wb.sheetnames else []
-    finally:
-        wb.close()
+        h1 = list(_filas(wb, HOJA_1))
+        h2 = list(_filas(wb, HOJA_2)) if HOJA_2 in wb.sheetnames else []
+        h3 = list(_filas(wb, HOJA_3))
+        h4 = list(_filas(wb, HOJA_4)) if HOJA_4 in wb.sheetnames else []
 
     avisos = {"borrados": set(), "centros_borrados": 0, "caducados": set(), "escalas": set(),
               "centros_desconocidos": set(), "sin_precio": set()}

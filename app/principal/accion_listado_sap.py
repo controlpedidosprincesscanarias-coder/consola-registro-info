@@ -132,8 +132,7 @@ class AccionListadoSap:
         # (Datos desde fila 8, igual que el resto del sistema)
         self.after(0, lambda: self._barra.indeterminate("Leyendo ARTICULOS_DALI..."))
         self.log_consola("Leyendo ARTICULOS_DALI.xlsx...", "INFO")
-        wb_dali = openpyxl.load_workbook(ruta_dali, read_only=True, data_only=True)
-        ws_dali = wb_dali.active
+        from app.comun import lector_excel      # (v10.4.66) python-calamine: unas 9 veces más rápido que openpyxl
 
         # tabla_dali: clave = CODIGO DALI (col A), valor = (subfamilia, igic)
         # Estructura de ARTICULOS_DALI.xlsx (generado por Acción 1):
@@ -145,7 +144,7 @@ class AccionListadoSap:
         tabla_dali = {}   # { cod_dali_norm: (subfamilia, igic) }
         filas_dali = 0
         FILA_INI_DALI = 8
-        for fila in ws_dali.iter_rows(min_row=FILA_INI_DALI, values_only=True):
+        for fila in lector_excel.filas(ruta_dali, min_row=FILA_INI_DALI):
             if all(v is None for v in fila):
                 continue
             cod_raw = fila[0] if len(fila) > 0 else None   # col A — CODIGO
@@ -163,7 +162,6 @@ class AccionListadoSap:
             tabla_dali[cod_norm] = (subfamilia, igic)
             filas_dali += 1
 
-        wb_dali.close()
         self.log_consola(f"  └ {filas_dali} artículos cargados (ARTICULOS_DALI.xlsx)", "OK")
 
         return tabla_dali
