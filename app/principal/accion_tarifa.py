@@ -125,6 +125,68 @@ class AccionesTarifa:
                 "No se ha podido generar ninguna plantilla. Revise la consola: el archivo tiene que ser un RINFO o "
                 "un Purchasing Info Records con precios vigentes."))
 
+    # ── (v10.4.68) PRECIO NUEVO de la plantilla de la Acción 6 al catálogo y a Catálogo Asignaciones ───────────
+    def _precio_nuevo_al_catalogo(self, ruta_tarifa, nombres_proveedor=()):
+        """Al guardar un RINFO hecho con una plantilla de la Acción 6 devuelta por el proveedor, el PRECIO NUEVO
+        pasa al catálogo y a la web en los artículos DALI de la tarifa cuyo Proveedor Asignado es el de la tarifa
+        (`nombres_proveedor`: nombre SAP y nombre de la tarifa; vale el que se parezca al 90 %). Sin PRECIO NUEVO,
+        no hace nada. Trabaja en su propio hilo (lo llaman los generadores del RINFO al terminar)."""
+        threading.Thread(target=self._precio_nuevo_al_catalogo_hilo,
+                         args=(ruta_tarifa, tuple(n for n in nombres_proveedor if n)), daemon=True).start()
+
+    def _precio_nuevo_al_catalogo_hilo(self, ruta_tarifa, nombres_proveedor):
+        from app.comun import catalogo_local
+        from app.comun import datos_tarifa as DT
+        from app.comun.rinfo_expres import fmt_precio
+        from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
+        try:
+            nuevos = DT.precios_nuevos(ruta_tarifa)
+            if not nuevos:
+                return
+            carpeta_tarifas = os.path.dirname(os.path.abspath(ruta_tarifa))
+            ruta = catalogo_local.localizar_catalogo(carpeta_tarifas=carpeta_tarifas)
+            if not ruta:
+                self.log_consola("  ⚠ No está RECURSOS/catalogo-dali-completo.xlsx: el PRECIO NUEVO no se ha pasado "
+                                 "al catálogo ni a Catálogo Asignaciones.", "WARN")
+                return
+
+            def _norm(v):
+                return " ".join(str(v or "").upper().split())
+
+            def mismo(prov):
+                return bool(prov) and any(_norm(prov) == _norm(n) or _similitud(_norm(n), _norm(prov)) >= UMBRAL_SIMILITUD
+                                          for n in nombres_proveedor)
+
+            self.log_consola(f"PRECIO NUEVO de {os.path.basename(ruta_tarifa)}: {len(nuevos)} línea(s) "
+                             "al catálogo y a Catálogo Asignaciones.", "INFO")
+            self._adquirir_lock_catalogo_con_aviso()
+            try:
+                cambios, omitidos = DT.precio_nuevo_para_catalogo(catalogo_local.leer_catalogo(ruta), nuevos, mismo)
+                for sap, dali, motivo in omitidos:
+                    self.log_consola(f"  ⚠ SAP {sap or '—'}" + (f" (DALI {dali})" if dali else "") +
+                                     f" {motivo}: su precio en el catálogo no cambia.", "WARN")
+                if not cambios:
+                    if not omitidos:
+                        self.log_consola("  Catálogo: ya tenía esos precios.", "INFO")
+                    return
+                try:
+                    catalogo_local.escribir_campos(ruta, {(int(d) if d.isdigit() else d): {"precio": c["precio"]}
+                                                          for d, c in cambios.items()})
+                except PermissionError:
+                    self.log_consola("  ⚠ catalogo-dali-completo.xlsx está abierto en Excel: el PRECIO NUEVO no se ha "
+                                     "pasado al catálogo ni a Catálogo Asignaciones. Ciérralo y vuelve a crear el "
+                                     "Registro Info.", "WARN")
+                    return
+            finally:
+                self._catalogo_lock.release()
+            for dali, c in cambios.items():
+                antes = fmt_precio(c["antes"]) + " €" if c["antes"] is not None else "sin precio"
+                self.log_consola(f"  └ Catálogo: DALI {dali} (SAP {c['sap']}) {antes} → {fmt_precio(c['precio'])} €",
+                                 "OK")
+            self._publicar_catalogo_web("PRECIO NUEVO de la plantilla (Acción 6)")
+        except Exception as e:  # noqa: BLE001 — el RINFO ya está guardado: solo se avisa
+            self.log_consola(f"  ⚠ No se pudo pasar el PRECIO NUEVO al catálogo: {e}", "WARN")
+
     @staticmethod
     def _registros_info_para_tarifa(carpeta_tarifas):
         """(22 nov 2026, petición de Víctor, opción 1B) Para la columna REGISTRO INFO de la TARIFA final: busca en

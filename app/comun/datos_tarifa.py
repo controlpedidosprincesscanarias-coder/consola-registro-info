@@ -304,6 +304,80 @@ def precios_tarifa(ws):
     return precios, nuevos
 
 
+def precios_nuevos(ruta_tarifa):
+    """(v10.4.68) Las filas de la tarifa con PRECIO NUEVO relleno (número mayor que 0): [(dali, sap, precio)], en el
+    orden de la tabla (B = código DALI, A = código SAP; el DALI puede venir vacío si el material no está en el
+    catálogo). [] si la tarifa no tiene la columna PRECIO NUEVO o no se puede leer."""
+    from app.comun.sap_helpers import normalizar_codigo_sap
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(ruta_tarifa, read_only=True, data_only=True)
+    except Exception:  # noqa: BLE001
+        return []
+    try:
+        ws = wb["TARIFA"] if "TARIFA" in wb.sheetnames else wb.active
+        col_nuevo, _ = columnas_proveedor(ws)
+        if col_nuevo is None:
+            return []
+        salida = []
+        for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA + 1, values_only=True):
+            if not fila or len(fila) <= col_nuevo:
+                continue
+            precio = numero(fila[col_nuevo])
+            if precio is None or precio <= 0:
+                continue
+            sap = str(normalizar_codigo_sap(fila[0])).strip() if fila[0] is not None else ""
+            dali = fila[1] if len(fila) > 1 else None
+            if isinstance(dali, float) and dali.is_integer():
+                dali = int(dali)
+            dali = _texto(dali)
+            if sap or dali:
+                salida.append((dali, sap, round(precio, 4)))
+        return salida
+    except Exception:  # noqa: BLE001
+        return []
+    finally:
+        wb.close()
+
+
+def precio_nuevo_para_catalogo(filas_catalogo, nuevos, mismo_proveedor):
+    """(v10.4.68) Qué precios del catálogo cambia el PRECIO NUEVO de una plantilla de la Acción 6 devuelta por el
+    proveedor: ({dali: {"precio", "antes", "sap"}}, [(sap, dali, motivo)]).
+
+    `nuevos`: precios_nuevos(ruta). Cada fila va a su artículo DALI (columna B); si no trae DALI, a los artículos del
+    catálogo con ese código SAP. Solo si su Proveedor Asignado es el de la tarifa (`mismo_proveedor(nombre)`): el
+    catálogo guarda el precio del proveedor asignado, como la tarifa de la Acción 3 y el RINFO exprés. Si ya tiene
+    ese precio, no se toca. `filas_catalogo`: catalogo_local.leer_catalogo."""
+    def _t(v):
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        return _texto(v)
+
+    por_dali, por_sap = {}, {}
+    for clave, d in filas_catalogo or ():
+        dali = _t(d.get("clave") if d.get("clave") is not None else clave)
+        por_dali[dali] = d
+        sap = _t(d.get("cod_sap"))
+        if sap:
+            por_sap.setdefault(sap, []).append(d)
+    cambios, omitidos = {}, []
+    for dali, sap, precio in nuevos:
+        articulos = [por_dali[dali]] if dali and dali in por_dali else ([] if dali else por_sap.get(sap, []))
+        if not articulos:
+            omitidos.append((sap, dali, "no está en el catálogo"))
+            continue
+        for d in articulos:
+            clave, prov = _t(d.get("clave")), _t(d.get("proveedor"))
+            if not mismo_proveedor(prov):
+                omitidos.append((sap, clave, f"tiene asignado otro proveedor ({prov or 'ninguno'})"))
+                continue
+            antes = numero(d.get("precio"))
+            if antes is not None and abs(antes - precio) < 0.00005:
+                continue
+            cambios[clave] = {"precio": precio, "antes": antes, "sap": sap or _t(d.get("cod_sap"))}
+    return cambios, omitidos
+
+
 def periodo_propuesto(ruta_tarifa):
     """El texto que se pasa a la ventana de fechas del RINFO. Normalmente el «Periodo:» (C3). Si la tarifa trae la
     columna FECHA INICIO rellena, «inicio - fin» con la primera FECHA INICIO y el fin del periodo de C3 (o el 31/12

@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.64";
+const V = process.env.VERSION || "v 10.4.68";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -291,7 +291,7 @@ s.push(...imagen("c_plantilla_tarifa", 17, "La plantilla para el proveedor (dato
 s.push(...leyenda([[1, "**Periodo**: vacío y en amarillo, para que el proveedor indique el nuevo periodo."], [2, "**Teléfono** del proveedor, el que tiene SAP."], [3, "**Hoteles** a los que se aplica (capítulo 6)."],
   [4, "**PRECIO** que tiene SAP hoy."], [5, "**REGISTRO INFO** de SAP de cada material (vacío si el material aún no lo tiene, por ejemplo en un RINFO todavía sin importar)."],
   [6, "**PRECIO NUEVO** y **FECHA INICIO**, en amarillo, para el proveedor. Los artículos que no cambian se dejan en blanco."]]));
-s.push(...recuadro("consejo", "Cuando el proveedor la devuelva", ["Guárdala en **TARIFAS** y úsala tal cual en **Crear / Actualizar Registro Info SAP**: la consola toma el **PRECIO NUEVO** donde esté relleno (y el precio de siempre donde no), lo dice en la consola, y propone en la ventana de fechas la **FECHA INICIO** que haya puesto el proveedor (hasta el final del periodo que indique o, si no, hasta el 31 de diciembre)."]));
+s.push(...recuadro("consejo", "Cuando el proveedor la devuelva", ["Guárdala en **TARIFAS** y úsala tal cual en **Crear / Actualizar Registro Info SAP**: la consola toma el **PRECIO NUEVO** donde esté relleno (y el precio de siempre donde no), lo dice en la consola, y propone en la ventana de fechas la **FECHA INICIO** que haya puesto el proveedor (hasta el final del periodo que indique o, si no, hasta el 31 de diciembre). Desde la v10.4.68, al guardar el Registro Info el **PRECIO NUEVO** pasa también a **catalogo-dali-completo.xlsx** y a **Catálogo Asignaciones**, en los artículos de la tarifa cuyo proveedor asignado es el de la tarifa (los de otro proveedor se dicen en la consola y no cambian)."]));
 
 s.push(h2("Acción 7 — RINFO exprés (ofertas y correcciones de precio)"));
 s.push(p("Para cambiar el precio de **uno o varios materiales** de un proveedor sin rehacer el RINFO entero: cargar una **oferta puntual** o **corregir un precio** mal cargado en un RINFO anterior. Pulsa **7 · RINFO exprés**, escribe o pega los **códigos SAP** y pulsa **Buscar**:"));

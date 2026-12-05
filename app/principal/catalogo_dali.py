@@ -44,6 +44,7 @@ from app.comun.sap_helpers import (
 # Desde v10.2.50 la URL está en app/comun/catalogo_web.py (la usa también el envío de cambios a la web).
 from app.comun.catalogo_web import DALI_APP_API_BASE  # noqa: E402
 from app.comun import renombres_proveedor  # noqa: E402
+from app.comun import catalogo_cambios  # noqa: E402
 
 
 class CatalogoDali:
@@ -731,47 +732,11 @@ class CatalogoDali:
                              "(se rellenan con la Acción 2).", "WARN")
 
         # ── 4. Construir el catálogo ─────────────────────────────────
-        wb_out = openpyxl.Workbook()
-        ws_out = wb_out.active
-        ws_out.title = "Catálogo completo"
-
         _codigos_ordenados = sorted(
             tabla_dali.keys(),
             key=lambda c: (0, int(c)) if c.isdigit() else (1, c))
-
-        _c_titulo = ws_out.cell(row=1, column=1,
-                    value="Listado completo de artículos DALI — importación DALI + SAP + código proveedor")
-        _c_titulo.font = Font(size=14, bold=True)
-        _c_subtitulo = ws_out.cell(row=2, column=1,
-                    value=f"Generado el {_dt.now().strftime('%d/%m/%Y, %H:%M:%S')} · "
-                          f"{len(_codigos_ordenados)} artículo(s)")
-        _c_subtitulo.font = Font(size=9, italic=True, color="FF666666")
-
-        # Layout desde la definición canónica (sap_helpers.CATALOGO_COLUMNAS):
-        # cabecera, orden de columnas y anchos salen de ahí, así que este
-        # método no puede volver a descuadrarse respecto a los demás.
         _claves_col = [k for k, _h, _a in CATALOGO_COLUMNAS]
-        _fill_cabecera = PatternFill(fill_type="solid", fgColor="FFE5DECB")
-        _lado = Side(style="thin", color="FF000000")
-        _borde = Border(left=_lado, right=_lado, top=_lado, bottom=_lado)
-        _centrado = Alignment(horizontal="center")
-        for i, (_k, titulo, _a) in enumerate(CATALOGO_COLUMNAS, start=1):
-            c = ws_out.cell(row=CATALOGO_FILA_CABECERA, column=i, value=titulo)
-            c.font = Font(bold=True)
-            c.fill = _fill_cabecera
-            c.alignment = _centrado
-            c.border = _borde
-
-        # Estilo de las celdas de datos (centrado + borde fino, como el
-        # catálogo que exporta la web). Se construye UNA vez y se copia por
-        # celda: asignar font/alignment/border en cada una de las ~660.000
-        # celdas sería mucho más lento.
-        _proto = ws_out.cell(row=CATALOGO_PRIMERA_FILA_DATOS, column=1)
-        _proto.alignment = _centrado
-        _proto.border = _borde
-        _estilo_datos = copy(_proto._style)
-
-        _fila = CATALOGO_PRIMERA_FILA_DATOS
+        _filas_nuevas = []   # (v10.4.68) una lista de valores por artículo, en el orden de CATALOGO_COLUMNAS
         _con_proveedor_conservado = 0
         _cambios_proveedor_asignado = []  # [(clave, prov_asig_anterior, prov_asig_nuevo, cod_prov_vaciado, precio_vaciado)]
 
@@ -831,22 +796,72 @@ class CatalogoDali:
             }
             for _k_sap in CATALOGO_CLAVES_SAP:
                 valores[_k_sap] = s.get(_k_sap)
-            for i, _k in enumerate(_claves_col, start=1):
-                c = ws_out.cell(row=_fila, column=i, value=valores.get(_k))
-                c._style = copy(_estilo_datos)
-                if _k == "cod_prov" and valores.get(_k) not in (None, ""):
-                    c.number_format = "@"                    # (2 dic 2026) sin «8,71052E+12»
-            _fila += 1
+            _filas_nuevas.append([valores.get(_k) for _k in _claves_col])
 
-        for i, (_k, _h, ancho) in enumerate(CATALOGO_COLUMNAS, start=1):
-            ws_out.column_dimensions[openpyxl.utils.get_column_letter(i)].width = ancho
-        ws_out.auto_filter.ref = (
-            f"A{CATALOGO_FILA_CABECERA}:"
-            f"{openpyxl.utils.get_column_letter(len(CATALOGO_COLUMNAS))}"
-            f"{CATALOGO_FILA_CABECERA}")
-
+        # ── 4a. (v10.4.68) Escribir solo lo que cambia; si el archivo es antiguo o no está, entero como antes ──
         os.makedirs(recursos_path, exist_ok=True)
-        wb_out.save(ruta_catalogo)
+        _resumen_escritura = None
+        if os.path.isfile(ruta_catalogo):
+            try:
+                _resumen_escritura = catalogo_cambios.escribir_solo_cambios(ruta_catalogo, _filas_nuevas)
+            except PermissionError:
+                raise                                      # abierto en Excel: el aviso de siempre
+            except Exception as _e_cambios:
+                self.log_consola(f"  ⚠  No se pudo escribir solo lo que cambia ({_e_cambios}); "
+                                 "se vuelve a escribir el catálogo entero.", "WARN")
+                _resumen_escritura = None
+        if _resumen_escritura is not None:
+            self.log_consola("  └ " + catalogo_cambios.texto_resumen(_resumen_escritura), "OK")
+        else:
+            wb_out = openpyxl.Workbook()
+            ws_out = wb_out.active
+            ws_out.title = "Catálogo completo"
+
+            _c_titulo = ws_out.cell(row=1, column=1,
+                        value="Listado completo de artículos DALI — importación DALI + SAP + código proveedor")
+            _c_titulo.font = Font(size=14, bold=True)
+            _c_subtitulo = ws_out.cell(row=2, column=1,
+                        value=catalogo_cambios.subtitulo(len(_codigos_ordenados)))
+            _c_subtitulo.font = Font(size=9, italic=True, color="FF666666")
+
+            # Layout desde la definición canónica (sap_helpers.CATALOGO_COLUMNAS):
+            # cabecera, orden de columnas y anchos salen de ahí, así que este
+            # método no puede volver a descuadrarse respecto a los demás.
+            _fill_cabecera = PatternFill(fill_type="solid", fgColor="FFE5DECB")
+            _lado = Side(style="thin", color="FF000000")
+            _borde = Border(left=_lado, right=_lado, top=_lado, bottom=_lado)
+            _centrado = Alignment(horizontal="center")
+            for i, (_k, titulo, _a) in enumerate(CATALOGO_COLUMNAS, start=1):
+                c = ws_out.cell(row=CATALOGO_FILA_CABECERA, column=i, value=titulo)
+                c.font = Font(bold=True)
+                c.fill = _fill_cabecera
+                c.alignment = _centrado
+                c.border = _borde
+
+            # Estilo de las celdas de datos (centrado + borde fino, como el
+            # catálogo que exporta la web). Se construye UNA vez y se copia por
+            # celda: asignar font/alignment/border en cada una de las ~660.000
+            # celdas sería mucho más lento.
+            _proto = ws_out.cell(row=CATALOGO_PRIMERA_FILA_DATOS, column=1)
+            _proto.alignment = _centrado
+            _proto.border = _borde
+            _estilo_datos = copy(_proto._style)
+
+            for _n, _valores_fila in enumerate(_filas_nuevas):
+                for i, _valor in enumerate(_valores_fila, start=1):
+                    c = ws_out.cell(row=CATALOGO_PRIMERA_FILA_DATOS + _n, column=i, value=_valor)
+                    c._style = copy(_estilo_datos)
+                    if _claves_col[i - 1] == "cod_prov" and _valor not in (None, ""):
+                        c.number_format = "@"                    # (2 dic 2026) sin «8,71052E+12»
+            for i, (_k, _h, ancho) in enumerate(CATALOGO_COLUMNAS, start=1):
+                ws_out.column_dimensions[openpyxl.utils.get_column_letter(i)].width = ancho
+            ws_out.auto_filter.ref = (
+                f"A{CATALOGO_FILA_CABECERA}:"
+                f"{openpyxl.utils.get_column_letter(len(CATALOGO_COLUMNAS))}"
+                f"{CATALOGO_FILA_CABECERA}")
+
+            wb_out.save(ruta_catalogo)
+            self.log_consola(f"  └ catalogo-dali-completo.xlsx escrito entero ({len(_filas_nuevas)} artículo(s)).", "OK")
         if os.path.isfile(ruta_listado):              # primera vez sin catálogo: el LISTADO ya está dentro
             self._pasar_listado_al_catalogo(con_bloqueo=False)
 
@@ -899,7 +914,7 @@ class CatalogoDali:
             # sale en la ventana «Cambios para Catálogo Asignaciones» («Proveedor asignado: … → …» y el aviso de que
             # la web vacía su precio), y el detalle en el log y en el .txt de RECURSOS.
 
-        _n_filas = _fila - 5
+        _n_filas = len(_filas_nuevas)
         self.log_consola(f"  └ catalogo-dali-completo.xlsx regenerado: {_n_filas} fila(s), "
                           f"{_con_proveedor_conservado} código(s) proveedor conservados", "OK")
         self.after(0, lambda: self._barra.completado("Catálogo DALI actualizado"))

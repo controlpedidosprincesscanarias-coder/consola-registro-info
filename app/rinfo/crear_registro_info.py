@@ -155,6 +155,24 @@ def _centros_de_tarifa_o_preguntar(parent, ruta_tarifa, callback):
 #  PUNTO DE ENTRADA PÚBLICO
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _precio_nuevo_al_terminar(app_root, ruta_tarifa, *nombres_proveedor):
+    """(v10.4.68) Para `al_terminar` del Creador y del Generador: al guardar el RINFO, el PRECIO NUEVO de la tarifa
+    (plantilla de la Acción 6 devuelta por el proveedor) pasa al catálogo y a la web. None si la app no lo ofrece."""
+    funcion = getattr(app_root, "_precio_nuevo_al_catalogo", None)
+    if not callable(funcion):
+        return None
+    import re
+    nombres = []
+    for n in nombres_proveedor:
+        n = re.sub(r"\.xlsx?$", "", str(n or ""), flags=re.I)       # «PROV (GY-IT) [05-12-2026].xlsx» → «PROV»
+        n = re.sub(r"\[[^\]]*\]", " ", n).strip()
+        for variante in (n, re.sub(r"\([^)]*\)", " ", n).strip()):
+            variante = " ".join(variante.split())
+            if variante and variante not in nombres:
+                nombres.append(variante)
+    return lambda _ruta_rinfo: funcion(ruta_tarifa, tuple(nombres))
+
+
 def iniciar_crear_registro_info(app, carpeta_proyecto: str):
     """
     Punto de entrada llamado desde tarifa_app.App al pulsar «CREAR REGISTRO INFO».
@@ -812,6 +830,9 @@ class VentanaPurchasingEncontrado(tk.Toplevel):
                 fecha_inicio=self._fechas_pendientes[0],
                 fecha_fin=self._fechas_pendientes[1],
                 centros_activos=resultado,
+                al_terminar=_precio_nuevo_al_terminar(
+                    self._app_root, self._ruta_tarifa, self._nombre_sap, self._nombre_dali,
+                    self._nombre_archivo),
             )
         else:
             _log(self._parent_ventana,
@@ -830,6 +851,9 @@ class VentanaPurchasingEncontrado(tk.Toplevel):
                 fecha_inicio=self._fechas_pendientes[0],
                 fecha_fin=self._fechas_pendientes[1],
                 centros_activos=resultado,
+                al_terminar=_precio_nuevo_al_terminar(
+                    self._app_root, self._ruta_tarifa, self._nombre_sap, self._nombre_dali,
+                    self._nombre_archivo),
             )
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1002,6 +1026,9 @@ class VentanaOpcionesSinPurchasing(tk.Toplevel):
                 fecha_inicio=self._fechas_pendientes[0],
                 fecha_fin=self._fechas_pendientes[1],
                 centros_activos=resultado_centros,
+                al_terminar=_precio_nuevo_al_terminar(
+                    self._app_root, self._ruta_tarifa, self._nombre_sap, self._nombre_dali,
+                    self._nombre_archivo),
             )
 
         def _tras_fechas(resultado_fechas):
