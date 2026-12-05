@@ -1,7 +1,7 @@
 // Manual de usuario de la Consola Registro Info SAP (TARIFA Finder).
 // La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín Andrade,
 // para el Departamento de Central de Compras de Princess Hotels en Canarias.
-const V = process.env.VERSION || "v 10.4.62";
+const V = process.env.VERSION || "v 10.4.64";
 const L = require("./lib.js");
 const fs = require("fs"), path = require("path");
 // (2 dic 2026) Las imágenes de la guía «Borrar registro info de compras» son las mismas que enseña la Consola
@@ -196,7 +196,7 @@ s.push(p("Si algún código DALI de la tarifa no tiene SAP en el catálogo, se a
 s.push(...imagen("c_sap_faltantes", 16, "Códigos DALI sin SAP asignado (datos de ejemplo)."));
 s.push(...leyenda([[1, "Código DALI, descripción y formato de cada artículo sin SAP."], [2, "Escribe aquí su **código SAP**. Deja en blanco los que no quieras completar ahora. Si un DALI sale **repetido** (la tarifa del proveedor lo trae dos veces, cada una con su formato), pon el código en la fila que quieras conservar: las filas de ese DALI que queden sin código **se quitan de la tarifa**; si no lo pones en ninguna, no se quita ninguna."], [3, "**Guardar en el catálogo**."]]));
 s.push(h2("Equivalencias DALI → SAP"));
-s.push(p("Cuando la TARIFA queda **lista** (sin [INCOMPLETO]: a la primera, tras «Códigos SAP faltantes» o al terminar una [INCOMPLETO]), y antes de crear el Registro Info, se abre **siempre** esta ventana con cada artículo de la tarifa: su código, nombre y unidad en DALI y en SAP y la **equivalencia** («Conversión DALI - SAP»), para comprobar que es la correcta comparando las dos unidades. Si en ese momento la consola está **completando los datos SAP** (por ejemplo, la Acción 2 que se lanza después de descargar los listados de SAP), la ventana **espera** a que termine para salir con el nombre y la unidad SAP ya rellenos; mientras tanto, la barra de progreso sigue en marcha y no se pone en verde («TARIFA preparada para crear el Registro Info») hasta que cierras la ventana y se guardan las equivalencias."));
+s.push(p("Cuando la TARIFA queda **lista** (sin [INCOMPLETO]: a la primera, tras «Códigos SAP faltantes» o al terminar una [INCOMPLETO]), y antes de crear el Registro Info, se abre **siempre** esta ventana con cada artículo de la tarifa: su código, nombre y unidad en DALI y en SAP y la **equivalencia** («Conversión DALI - SAP»), para comprobar que es la correcta comparando las dos unidades. Si en ese momento la consola está **completando los datos SAP** (por ejemplo, la Acción 2 que se lanza después de descargar los listados de SAP), la ventana **espera** a que termine para salir con el nombre y la unidad SAP ya rellenos; la ventana sale enseguida con los artículos de la tarifa y, en uno o dos segundos, rellena el nombre y la unidad SAP y la equivalencia (mientras, las casillas dicen «cargando…»); mientras tanto, la barra de progreso sigue en marcha y no se pone en verde («TARIFA preparada para crear el Registro Info») hasta que cierras la ventana y se guardan las equivalencias."));
 s.push(...imagen("c_equivalencias", 17, "Equivalencias DALI → SAP de una tarifa (datos de ejemplo)."));
 s.push(...leyenda([[1, "Cuántos artículos tiene la tarifa, cuántos tienen equivalencia, cuántos no y cuántas has cambiado."],
   [2, "**Buscar** por código o nombre, o ver **solo las que no tienen equivalencia**."],

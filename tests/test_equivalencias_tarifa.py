@@ -468,3 +468,92 @@ class TestFormulaEnLaVentana(unittest.TestCase):
         self.assertEqual(self.v._vars[2].get(), "=1/0")
         self.assertEqual(str(self.v._btn_guardar.cget("state")), "disabled")
         self.assertIn("divide entre 0", self.v._lbl_estado.cget("text"))
+
+
+class TestLecturaRapida(unittest.TestCase):
+    """(v10.4.64, petición de Víctor) La ventana lee el catálogo directamente del XML: mismo resultado que openpyxl."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.cat = os.path.join(self.dir.name, "catalogo-dali-completo.xlsx")
+        _excel(self.cat, CATALOGO + [{"Código DALI": 30300, "Descripción - DALI": "QUESO DEMO", "Unidad - DALI": "PIEZA",
+                                      "Código SAP": 10100009, "Unidad SAP": "KG", "Conversión DALI - SAP": 0.7},
+                                     {"Código DALI": 30400, "Descripción - DALI": "AGUA DEMO",
+                                      "Conversión DALI - SAP": "NO"}])
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_igual_que_openpyxl(self):
+        from app.comun import catalogo_local
+        normal = dict(catalogo_local.leer_catalogo(self.cat))
+        rapido = EQ.leer_catalogo_rapido(self.cat)
+        self.assertEqual(set(normal), set(rapido))
+        for dali, datos in normal.items():
+            for k in EQ.CLAVES_VENTANA:
+                self.assertEqual(rapido[dali].get(k), datos.get(k), (dali, k))
+        self.assertEqual(rapido[30300]["conversion"], 0.7)
+        self.assertEqual(rapido[30400]["conversion"], "NO")
+
+    def test_solo_los_dali_pedidos(self):
+        self.assertEqual(sorted(EQ.leer_catalogo_rapido(self.cat, [30168, 30400, 99999])), [30168, 30400])
+
+    def test_si_falla_lee_como_siempre(self):
+        from unittest import mock
+        with mock.patch.object(EQ, "leer_catalogo_rapido", side_effect=ValueError("raro")):
+            datos = EQ.leer_catalogo_para_ventana(self.cat, [30196])
+        self.assertEqual(list(datos), [30196])
+        self.assertEqual(datos[30196]["unidad_sap"], "L")
+
+
+@unittest.skipUnless(HAY_TK, "sin tkinter")
+class TestCargaPorPartes(unittest.TestCase):
+    """(v10.4.64) Sale al momento con lo de la tarifa (casillas bloqueadas) y se completa al leer el catálogo; con
+    muchas filas, se pintan por tandas."""
+
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.geometry("200x100+0+0")
+
+    def tearDown(self):
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
+        gc.collect()
+
+    def test_cargando_y_completar(self):
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+        codigos = [(30196, "10100002", "ACEITE", "GARRAFA"), (30168, "10100001", "LECHUGA", "KG")]
+        v = VentanaEquivalencias(self.root, EQ.filas_ventana(codigos, {}), cargando=True)
+        v.update()
+        self.assertEqual(str(v._celdas[30196].cget("state")), "disabled")
+        self.assertIn("Leyendo", v._lbl_estado.cget("text"))
+        catalogo = {30196: {"descripcion": "ACEITE DEMO", "unidad": "GARRAFA", "cod_sap": 10100002,
+                            "desc_sap": "ACEITE", "unidad_sap": "L", "conversion": None}}
+        v.completar(EQ.filas_ventana(codigos, catalogo))
+        v.update()
+        self.assertEqual(str(v._celdas[30196].cget("state")), "normal")
+        v._vars[30196].set("5")
+        self.assertEqual(str(v._btn_guardar.cget("state")), "normal")
+
+    def test_error_de_carga(self):
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+        v = VentanaEquivalencias(self.root, EQ.filas_ventana([(1, "", "X", "UN")], {}), cargando=True)
+        v.error_de_carga("archivo dañado")
+        self.assertIn("archivo dañado", v._lbl_estado.cget("text"))
+        self.assertEqual(str(v._btn_guardar.cget("state")), "disabled")
+
+    def test_muchas_filas_por_tandas(self):
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+        filas = [{"dali": i, "nombre_dali": "DEMO", "ud_dali": "KG", "sap": "1", "nombre_sap": "DEMO", "ud_sap": "KG",
+                  "conversion": "1", "en_catalogo": True} for i in range(200)]
+        v = VentanaEquivalencias(self.root, filas)
+        self.assertTrue(v.pintando())
+        self.assertLess(len(v._filas_visibles()), 200)
+        for _ in range(200):
+            if not v.pintando():
+                break
+            v.update()
+        self.assertFalse(v.pintando())
+        self.assertEqual(len(v._filas_visibles()), 200)
