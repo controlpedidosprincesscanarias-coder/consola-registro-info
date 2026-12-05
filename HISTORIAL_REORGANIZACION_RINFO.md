@@ -2271,8 +2271,21 @@ Punto de «Próximos pasos»: `catalogo-dali-completo.xlsx` al día en todos los
 
 ---
 
+## 138. El PRECIO NUEVO de la plantilla de la Acción 6 pasa al catálogo y a Catálogo Asignaciones (5 dic 2026, próxima compilación: v10.4.68) — PR en GitHub
+
+Punto de «Próximos pasos» (sección 90): que el PRECIO NUEVO devuelto por el proveedor pase también al catálogo y a la web al crear el RINFO (hasta ahora solo entraba en el RINFO; el catálogo lo cambiaba la Acción 3 con la tarifa de DALI).
+
+- **Cuándo:** al guardar el RINFO hecho con la tarifa devuelta (los tres arranques de «Crear / Actualizar Registro Info SAP»: desde el Purchasing, desde cero tras «Purchasing encontrado» y desde cero sin Purchasing). `crear_registro_info._precio_nuevo_al_terminar` prepara el `al_terminar` del Creador y del Generador (que ya existía, lo usaban el RINFO exprés y la sustitución) y lo llama con el nombre SAP, el nombre DALI y el nombre de la tarifa (sin la fecha ni la extensión; también sin lo que va entre paréntesis, por los grupos de hoteles). Si el RINFO falla, no se llama.
+- **Qué:** `AccionesTarifa._precio_nuevo_al_catalogo` (en su propio hilo, bajo el bloqueo del catálogo) → `datos_tarifa.precios_nuevos(ruta)` (filas con PRECIO NUEVO mayor que 0: DALI de la columna B, SAP de la A; [] si la tarifa no tiene la columna, así que con una tarifa normal no hace nada) → `datos_tarifa.precio_nuevo_para_catalogo` (cada fila a su DALI o, si no trae DALI, a los artículos de ese SAP; solo si su Proveedor Asignado es el de la tarifa —igual o parecido al 90 %, como el RINFO exprés—; lo que ya tiene ese precio no se toca) → `catalogo_local.escribir_campos` (solo esas celdas) → `_publicar_catalogo_web`. En la consola, cada precio «DALI x (SAP y) antes → después» y en WARN los que no cambian (otro proveedor, no están en el catálogo). Con el catálogo abierto en Excel, avisa y no envía nada.
+- **Criterios** (los mismos de la tarifa de la Acción 3 y del RINFO exprés): el catálogo guarda un solo precio, el del proveedor asignado; si hay varias plantillas por grupos de hoteles con precios distintos, queda el del último RINFO creado. El precio pasa al guardar el RINFO aunque la FECHA INICIO sea posterior (como «Precio nuevo desde» del exprés).
+- **Manual** regenerado (v10.4.68): el recuadro «Cuando el proveedor la devuelva» de la Acción 6 lo explica. No cambia ninguna pantalla.
+- **Pruebas:** `tests/test_precio_nuevo_catalogo.py` (12, nuevas): lectura de la plantilla real de la Acción 6 (sin rellenar, rellena con número y con «1,30 €», tarifa sin la columna), reglas por DALI, por SAP, otro proveedor, mismo precio y fuera del catálogo; con la clase real, que escribe en el catálogo y llama al envío a la web, que sin PRECIO NUEVO no toca nada, otro proveedor, catálogo abierto en Excel (y que suelta el bloqueo), nombres limpios para comparar y que los tres arranques lo reciben. Total: 600.
+- **No probado:** en Windows con una plantilla real devuelta por un proveedor y el envío real a Catálogo Asignaciones.
+
+---
+
 ## Próximos pasos, en orden de prioridad
-- ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO (hoy solo lo hace la Acción 3 con la tarifa de DALI).
+- ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). ~~Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO~~ hecho (sección 138, v10.4.68).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
 - ~~Al cambiar el Proveedor Asignado, el precio del proveedor anterior no debe quedarse~~ hecho (sección 69, con la web v1.20.69).
 - ~~Lo cambiado en la web baja solo al Excel y la Consola nunca lo pisa~~ hecho (sección 67): gana la última modificación.
