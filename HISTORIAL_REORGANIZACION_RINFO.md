@@ -2210,6 +2210,16 @@ Víctor: «cuando va a salir la ventana para revisar las equivalencias sale prim
 - **Pruebas:** rueda sobre una fila, la tabla acompaña al cursor hasta la última fila, sale ya con su tamaño, la fecha del Purchasing. Total: 557.
 - **No probado:** en Windows.
 
+## 134. Fórmulas como en Excel en la ventana de equivalencias (5 dic 2026, próxima compilación: v10.4.62) — PR en GitHub
+
+Víctor: «en la ventana de las equivalencias, ¿se puede hacer que la celda donde se coloca la equivalencia acepte fórmula como si fuera una celda de Excel? La idea es usar una fórmula simple =a/b y que arroje el resultado».
+
+- `equivalencias_tarifa.calcular_formula`: «=1000/12», «=0,5*2», «=(1+1)/4»… Solo números (coma o punto), + - * / y paréntesis; se analiza con `ast` y se calcula a mano (nunca `eval`), así que cualquier otra cosa da error. Resultado redondeado a 6 decimales; tiene que ser mayor que 0; dividir entre 0 da error.
+- `validar` acepta la fórmula, así que los contadores y el color (azul, rojo) ya la tienen en cuenta mientras se escribe. Al pulsar Intro, las flechas o salir de la casilla, la fórmula se sustituye por su resultado (como Excel, con coma decimal). Si no vale, se queda escrita en rojo y abajo dice por qué. Se guarda el resultado (en el catálogo y en la web), no la fórmula.
+- Texto de la ventana y del manual (leyenda 5), con captura regenerada.
+- **Pruebas:** cálculo, lo que no vale (también intentos de código como `__import__`), cambios con fórmula y, en la ventana, Intro sustituye por el resultado y una fórmula mala no deja guardar. Total: 562.
+- **No probado:** en Windows.
+
 ---
 
 ## Próximos pasos, en orden de prioridad

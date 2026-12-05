@@ -408,3 +408,63 @@ class TestScrollVentana(unittest.TestCase):
     def test_sale_ya_con_su_tamano(self):
         self.assertEqual(self.v.state(), "normal")
         self.assertGreater(self.v.winfo_width(), 300)
+
+
+class TestFormulas(unittest.TestCase):
+    """(v10.4.62, petición de Víctor, 5 dic 2026) La casilla acepta una fórmula simple como en Excel (=a/b)."""
+
+    def test_calcula_como_excel(self):
+        self.assertEqual(EQ.calcular_formula("=1000/12"), "83.333333")
+        self.assertEqual(EQ.calcular_formula("= 5/2"), "2.5")
+        self.assertEqual(EQ.calcular_formula("=0,5*2"), "1")
+        self.assertEqual(EQ.calcular_formula("=(1+1)/4"), "0.5")
+        self.assertEqual(EQ.calcular_formula("=12"), "12")
+        self.assertEqual(EQ.validar("=1000/12"), "83.333333")
+        self.assertEqual(EQ.mostrar(EQ.validar("=3/4")), "0,75")
+
+    def test_lo_que_no_vale(self):
+        for malo in ("=", "=1/0", "=2-5", "=abc", "=__import__('os')", "=2**10", "=1/", "=" + "1+" * 60 + "1"):
+            with self.assertRaises(ValueError, msg=malo):
+                EQ.calcular_formula(malo)
+            with self.assertRaises(ValueError):
+                EQ.validar(malo)
+        self.assertIn(30196, EQ.errores({30196: "=1/0"}))
+
+    def test_cambios_con_formula(self):
+        filas = [{"dali": 1, "conversion": None, "en_catalogo": True}]
+        self.assertEqual(EQ.cambios(filas, {1: "=1000/8"}), {1: "125"})
+
+
+@unittest.skipUnless(HAY_TK, "sin tkinter")
+class TestFormulaEnLaVentana(unittest.TestCase):
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.geometry("200x100+0+0")
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+        filas = [{"dali": d, "nombre_dali": "DEMO", "ud_dali": "CAJA", "sap": "10500000", "nombre_sap": "DEMO",
+                  "ud_sap": "UN", "conversion": None, "en_catalogo": True} for d in (1, 2)]
+        self.cerrado = []
+        self.v = VentanaEquivalencias(self.root, filas, al_cerrar=self.cerrado.append)
+        self.v.update()
+
+    def tearDown(self):
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
+        gc.collect()
+
+    def test_intro_sustituye_la_formula_por_su_resultado(self):
+        self.v._vars[1].set("=1000/12")
+        self.assertEqual(self.v._chips["camb"].cget("text"), "1")      # ya cuenta mientras se escribe
+        self.v._siguiente(1, 1)
+        self.assertEqual(self.v._vars[1].get(), "83,333333")
+        self.v._guardar()
+        self.assertEqual(self.cerrado, [{1: "83.333333"}])
+
+    def test_formula_que_no_vale_se_queda_y_no_deja_guardar(self):
+        self.v._vars[2].set("=1/0")
+        self.v._siguiente(2, -1)
+        self.assertEqual(self.v._vars[2].get(), "=1/0")
+        self.assertEqual(str(self.v._btn_guardar.cget("state")), "disabled")
+        self.assertIn("divide entre 0", self.v._lbl_estado.cget("text"))

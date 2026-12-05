@@ -85,14 +85,67 @@ def mostrar(valor):
     return "" if v is None else v.replace(".", ",")
 
 
+DECIMALES_FORMULA = 6
+
+
+def es_formula(texto):
+    return (texto or "").strip().startswith("=")
+
+
+def calcular_formula(texto):
+    """(v10.4.62, petición de Víctor, 5 dic 2026: «que la celda acepte fórmula como si fuera una celda de Excel… una
+    fórmula simple =a/b y que arroje el resultado») «=1000/12», «=0,5*2», «=(1+1)/4»: solo números (coma o punto
+    decimal), + - * / y paréntesis; nada más se evalúa (se analiza con `ast`, nunca con eval). Devuelve el resultado
+    redondeado a 6 decimales y sin ceros sobrantes, como texto («83.333333»); ValueError si no vale."""
+    import ast
+    import operator
+    t = (texto or "").strip()
+    if not t.startswith("="):
+        raise ValueError("una fórmula empieza por =")
+    expr = t[1:].strip().replace(",", ".")
+    if not expr:
+        raise ValueError("escribe la fórmula después del = (por ejemplo =1000/12)")
+    operaciones = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+    def valor(nodo):
+        if isinstance(nodo, ast.Expression):
+            return valor(nodo.body)
+        if isinstance(nodo, ast.Constant) and isinstance(nodo.value, (int, float)) and not isinstance(nodo.value, bool):
+            return float(nodo.value)
+        if isinstance(nodo, ast.BinOp) and type(nodo.op) in operaciones:
+            a, b = valor(nodo.left), valor(nodo.right)
+            if isinstance(nodo.op, ast.Div) and b == 0:
+                raise ValueError("la fórmula divide entre 0")
+            return operaciones[type(nodo.op)](a, b)
+        if isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, (ast.UAdd, ast.USub)):
+            v = valor(nodo.operand)
+            return -v if isinstance(nodo.op, ast.USub) else v
+        raise ValueError("en la fórmula solo valen números, + - * / y paréntesis")
+
+    if len(expr) > 100:
+        raise ValueError("la fórmula es demasiado larga")
+    try:
+        arbol = ast.parse(expr, mode="eval")
+    except SyntaxError:
+        raise ValueError("la fórmula no se entiende (por ejemplo =1000/12)") from None
+    resultado = round(valor(arbol), DECIMALES_FORMULA)
+    if resultado <= 0:
+        raise ValueError("el resultado de la fórmula tiene que ser mayor que 0")
+    texto_res = f"{resultado:.{DECIMALES_FORMULA}f}".rstrip("0").rstrip(".")
+    return texto_res
+
+
 def validar(texto):
-    """Lo que se escribe en la casilla: vacío (sin equivalencia), un número mayor que 0 (1, 1000, 0,7) o «NO».
-    Devuelve el valor normalizado (como la web) o None si está vacío; ValueError si no vale."""
+    """Lo que se escribe en la casilla: vacío (sin equivalencia), un número mayor que 0 (1, 1000, 0,7), «NO» o, desde
+    la v10.4.62, una fórmula como en Excel («=1000/12», ver calcular_formula). Devuelve el valor normalizado (como
+    la web) o None si está vacío; ValueError si no vale."""
     t = (texto or "").strip()
     if not t:
         return None
     if t.upper() == "NO":
         return "NO"
+    if t.startswith("="):
+        return EW.normalizar(calcular_formula(t))
     if not _NUMERO.match(t) or float(t.replace(",", ".")) <= 0:
         raise ValueError("escribe un número mayor que 0 (1, 1000, 0,7…) o NO")
     return EW.normalizar(t)

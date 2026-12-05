@@ -98,8 +98,8 @@ class VentanaEquivalencias(tk.Toplevel):
             self._chips[clave] = n
 
         tk.Label(self, text="La equivalencia es la «Conversión DALI - SAP» del catálogo: un número (1, 1000, 0,7…) o "
-                            "NO. Compara las dos unidades y cámbiala si no es correcta; vacía = sin equivalencia. "
-                            "Intro pasa a la siguiente.", bg=C_BG, fg="#3A4A5E", font=FONT_LABEL, justify="left",
+                            "NO, o una fórmula como en Excel (=1000/12). Compara las dos unidades y cámbiala si no es "
+                            "correcta; vacía = sin equivalencia. Intro pasa a la siguiente.", bg=C_BG, fg="#3A4A5E", font=FONT_LABEL, justify="left",
                  anchor="w", wraplength=1180).pack(fill="x", padx=16, pady=(8, 2))
 
         flt = tk.Frame(self, bg=C_BG)
@@ -199,6 +199,7 @@ class VentanaEquivalencias(tk.Toplevel):
             for tecla, paso in (("<Return>", 1), ("<KP_Enter>", 1), ("<Down>", 1), ("<Up>", -1)):
                 ent.bind(tecla, lambda _e, d=dali, s=paso: self._siguiente(d, s))
             ent.bind("<FocusIn>", lambda _e, w=ent: self._ver_fila(w), add="+")   # también con Tab
+            ent.bind("<FocusOut>", lambda _e, d=dali: self._resolver_formula(d), add="+")   # (v10.4.62)
             self._celdas[dali] = ent
             self._orden.append(dali)
             self._pintar(dali)
@@ -216,7 +217,20 @@ class VentanaEquivalencias(tk.Toplevel):
         """Códigos DALI en pantalla, en orden (para las pruebas y las capturas del manual)."""
         return list(self._orden)
 
+    def _resolver_formula(self, dali):
+        """(v10.4.62) Como en Excel: al pulsar Intro o salir de la casilla, una fórmula («=1000/12») se sustituye por su
+        resultado. Si no vale, se queda escrita (en rojo) y abajo se dice por qué."""
+        var = self._vars.get(dali)
+        if var is None or not EQ.es_formula(var.get()):
+            return
+        try:
+            resultado = EQ.calcular_formula(var.get())
+        except ValueError:
+            return
+        var.set(EQ.mostrar(resultado))
+
     def _siguiente(self, dali, paso):
+        self._resolver_formula(dali)
         if dali not in self._orden:
             return "break"
         i = self._orden.index(dali) + paso
