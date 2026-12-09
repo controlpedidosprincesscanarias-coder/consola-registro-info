@@ -120,7 +120,7 @@ python -m unittest discover -s tests -v
 |---|---|
 | `tarifa_app.py` | Punto de arranque y clase de la ventana principal (`APP_VERSION`) |
 | `app/principal/` | Métodos de la ventana principal por temas: interfaz, Acciones 1 (con el paso al catálogo, `accion_listado_dali.py`), 3, 4/6 y catálogo DALI |
-| `app/rinfo/` | Motor de generación de RINFO: `generador_existente.py`, `creador_rinfo.py`, `ventanas_rinfo.py`, `comun_rinfo.py` y `crear_registro_info.py` (entrada) |
+| `app/rinfo/` | Motor de generación de RINFO: `generador_existente.py` (desde v10.4.72 repartido en `generador_hoja1/2/3.py`, `generador_heredados_h3.py` y `generador_bajas.py`), `creador_rinfo.py`, `ventanas_rinfo.py`, `comun_rinfo.py` y `crear_registro_info.py` (entrada) |
 | `app/tarifas/transformar_tarifa.py` | Transformación de la tarifa del proveedor |
 | `app/acciones/organizar_dali.py` | Lógica de la Acción 1 (sin interfaz) |
 | `app/comun/` | Constantes, configuración, consola, `sap_helpers.py`, `credenciales.py`, `actualizaciones.py` y `manual.py` (abrir y consultar el manual) |

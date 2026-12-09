@@ -53,11 +53,16 @@ class ConsolaVisibleAlTerminarRinfo(unittest.TestCase):
         v.destroy()
 
     def test_creador_y_generador_no_ocultan_la_consola(self):
-        for mod in (creador_rinfo, generador_existente):
+        # (v10.4.72) generador_existente está repartido en varios módulos: se miran todos
+        from app.rinfo import (generador_hoja1, generador_hoja2, generador_hoja3, generador_heredados_h3,
+                               generador_bajas)
+        for mod in (creador_rinfo, generador_existente, generador_hoja1, generador_hoja2, generador_hoja3,
+                    generador_heredados_h3, generador_bajas):
             src = inspect.getsource(mod)
             self.assertNotIn("_safe_after(self._parent, self._parent.withdraw)", src, mod.__name__)
             self.assertNotIn("self._parent.master\n", src, mod.__name__)
-            self.assertIn("_ocultar_sin_tocar_la_consola", src, mod.__name__)
+        for mod in (creador_rinfo, generador_existente):
+            self.assertIn("_ocultar_sin_tocar_la_consola", inspect.getsource(mod), mod.__name__)
 
     def test_las_ventanas_finales_se_ponen_encima(self):
         for cls in (ventanas_rinfo.VentanaConfirmacionRINFO, ventanas_rinfo.VentanaConfirmacionGenerado,
