@@ -27,7 +27,7 @@ Desde la tarifa preparada se crea el **Registro Info SAP**, a partir del «Purch
 
 La **consola** de la derecha muestra cada paso con su hora y un color por nivel: `SISTEMA`, `INFO`, `OK`, `WARN` y `ERROR`.
 
-Si algo falla de forma inesperada (desde v10.4.70), la consola lo dice en rojo y el detalle completo queda en `RECURSOS/consola_errores.txt`, con la fecha, el usuario y el equipo: es el archivo que hay que mandar para revisarlo.
+Si algo falla de forma inesperada (desde v10.4.70), la consola lo dice en rojo y el detalle completo queda en `RECURSOS/consola_errores.txt`, con la fecha, el usuario y el equipo: es el archivo que hay que mandar para revisarlo. Desde la v10.4.74 también avisa en la consola (en naranja) si no puede leer o guardar su configuración (`tarifa_config.json`; si está dañado, guarda una copia como `tarifa_config.dañado.json`) o si no puede borrar un RINFO que quedó a medias tras un error.
 
 **Manual de usuario:** `assets/Manual_Usuario_ConsolaRegistroInfo.pdf` (desde la v10.4.70, la única copia; el Word se genera con `docs/manuales_fuente/`). Dentro de la app, el acceso rápido **Manual de usuario** lo abre y la barra **🔎 Consultar el manual** (encima de la consola) busca la duda que escribas en sus apartados, sin Internet.
 
