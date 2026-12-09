@@ -11,7 +11,6 @@ Víctor Alejandro Martín Andrade (VAMA).
 
 import os
 import re
-import subprocess
 import webbrowser
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -22,7 +21,7 @@ from app.comun.tarifa_constants import (
     FONT_TITLE, FONT_SUB, FONT_LABEL,
     FONT_BOLD, FONT_SMALL,
 )
-from app.comun.tarifa_core import cargar_icono_ventana, ajustar_geometria_pantalla
+from app.comun.tarifa_core import cargar_icono_ventana, ajustar_geometria_pantalla, abrir_con_su_programa
 from app.comun.selector_fecha import boton_calendario  # (13 nov 2026) calendario de las fechas de validez
 from app.comun import fechas_tarifa as FT  # (13 nov 2026) fechas propuestas según el periodo de la tarifa
 # normalizar_codigo_sap vive en sap_helpers.py (sin tkinter) para que
@@ -182,7 +181,7 @@ def _ventana_sin_tarifa(parent, pendientes: list) -> list:
     dlg.resizable(True, True)
     try:
         dlg.iconbitmap(resource_path("assets/logo.ico"))
-    except Exception:
+    except Exception:  # noqa: BLE001 — icono no disponible: se deja el de Tk
         pass
 
     # Modal: bloquea interacción con el resto de la app
@@ -621,7 +620,7 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
         try:
             if parent and parent.winfo_exists():
                 parent.deiconify()
-        except Exception:
+        except Exception:  # noqa: BLE001 — la ventana de debajo ya no existe
             pass
 
 class VentanaConfirmacionGenerado(tk.Toplevel):
@@ -735,12 +734,15 @@ class VentanaConfirmacionGenerado(tk.Toplevel):
                      padx=10, pady=6, relief="flat").pack(fill="x")
 
     def _abrir_y_cerrar(self):
+        # (v10.4.74) Con abrir_con_su_programa (Excel sale delante, como en el resto de la Consola) y, si no se puede
+        # abrir, se dice: antes se callaba y el botón parecía no hacer nada.
         try:
-            os.startfile(self._ruta_nuevo)
-        except AttributeError:
-            subprocess.call(["xdg-open", self._ruta_nuevo])
-        except Exception:
-            pass
+            abrir_con_su_programa(self._ruta_nuevo)
+        except OSError as exc:
+            messagebox.showwarning(
+                "No se pudo abrir el archivo",
+                f"No se pudo abrir:\n{self._ruta_nuevo}\n\n{exc}\n\nÁbralo desde la carpeta TARIFAS.",
+                parent=self)
         self._cerrar()
 
     def _cerrar(self):
@@ -751,7 +753,7 @@ class VentanaConfirmacionGenerado(tk.Toplevel):
         try:
             if parent and parent.winfo_exists():
                 parent.deiconify()
-        except Exception:
+        except Exception:  # noqa: BLE001 — la ventana de debajo ya no existe
             pass
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1596,12 +1598,15 @@ class VentanaConfirmacionRINFO(tk.Toplevel):
         tk.Frame(cuerpo, bg=C_BG, height=6).pack()
 
     def _abrir_y_cerrar(self):
+        # (v10.4.74) Con abrir_con_su_programa (Excel sale delante, como en el resto de la Consola) y, si no se puede
+        # abrir, se dice: antes se callaba y el botón parecía no hacer nada.
         try:
-            os.startfile(self._ruta_nuevo)
-        except AttributeError:
-            subprocess.call(["xdg-open", self._ruta_nuevo])
-        except Exception:
-            pass
+            abrir_con_su_programa(self._ruta_nuevo)
+        except OSError as exc:
+            messagebox.showwarning(
+                "No se pudo abrir el archivo",
+                f"No se pudo abrir:\n{self._ruta_nuevo}\n\n{exc}\n\nÁbralo desde la carpeta TARIFAS.",
+                parent=self)
         self._cerrar()
 
     def _cerrar(self):
@@ -1610,5 +1615,5 @@ class VentanaConfirmacionRINFO(tk.Toplevel):
         try:
             if parent and parent.winfo_exists():
                 parent.deiconify()
-        except Exception:
+        except Exception:  # noqa: BLE001 — la ventana de debajo ya no existe
             pass
