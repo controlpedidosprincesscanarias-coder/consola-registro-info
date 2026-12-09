@@ -831,43 +831,8 @@ def _buscar_purchasing_compatible(nombre_proveedor: str,
 #  HELPER: LOG EN CONSOLA
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _eliminar_filas_agrupadas(ws: "openpyxl.worksheet.worksheet.Worksheet",
-                               filas) -> None:
-    """
-    Elimina físicamente de `ws` todas las filas de `filas`, agrupando los
-    índices consecutivos en rangos y llamando a ws.delete_rows(inicio,
-    cantidad) UNA sola vez por rango contiguo (en orden descendente).
-
-    Motivo: openpyxl.delete_rows() desplaza hacia arriba todas las filas
-    que quedan por debajo del punto de borrado en cada llamada. Invocarlo
-    fila a fila (como se hacía antes) sobre miles de filas dispersas repite
-    ese desplazamiento una vez por fila, lo que da un coste ~O(n²) y es lo
-    que provocaba que la generación de un RINFO desde un Purchasing grande
-    tardase varios minutos en el paso "eliminación física (coherencia con
-    Hoja2)". Agrupando en rangos contiguos el número de desplazamientos se
-    reduce al mínimo imprescindible, sin cambiar el resultado final.
-
-    (19 nov 2026) Agrupar no bastaba cuando las filas están salteadas (caso real: 690 filas de la Hoja 3, una
-    de cada tres, en un Purchasing de PRO A PRO): seguían siendo 690 llamadas a delete_rows(), y cada una
-    recorre y mueve todas las celdas de la hoja (94 s). Ahora se recolocan todas las celdas en UNA pasada:
-    cada fila que se queda sube tantas posiciones como filas borradas tenga por encima. El resultado es el
-    mismo que con delete_rows() (que tampoco toca alturas de fila, celdas combinadas ni fórmulas); lo
-    comprueba tests/test_eliminar_filas.py.
-    """
-    if not filas:
-        return
-    from bisect import bisect_left
-    borrar = sorted(set(filas))
-    a_borrar = set(borrar)
-    nuevas = {}
-    for (fila, col), celda in sorted(ws._cells.items()):
-        if fila in a_borrar:
-            continue
-        nueva_fila = fila - bisect_left(borrar, fila)
-        celda.row = nueva_fila
-        nuevas[(nueva_fila, col)] = celda
-    ws._cells = nuevas
-    ws._current_row = ws.max_row if nuevas else 0
+# (v10.4.70) La implementación está en app/comun/sap_helpers.py (una sola versión, la que prueban las pruebas).
+from app.comun.sap_helpers import eliminar_filas_agrupadas as _eliminar_filas_agrupadas  # noqa: E402
 
 def _log(app_o_consola, mensaje: str, nivel: str = "INFO"):
     """
