@@ -25,9 +25,9 @@ PYTHON=/ruta/a/python docs/manuales_fuente/capturas.sh
 ```bash
 cd docs/manuales_fuente && ./generar.sh
 ```
-Después, copiar:
-- `salida/Manual_Usuario_ConsolaRegistroInfo.docx` y `.pdf` a `docs/`;
-- `salida/Manual_Usuario_ConsolaRegistroInfo.pdf` y `salida/manual_indice.json` a `assets/` (van dentro del `.exe`, ver `ASSETS_NECESARIOS` en `build_exe.py`).
+Después, copiar `salida/Manual_Usuario_ConsolaRegistroInfo.pdf` y `salida/manual_indice.json` a `assets/` (van dentro del `.exe`, ver `ASSETS_NECESARIOS` en `build_exe.py`). Es la única copia del manual en el repositorio.
+
+Desde la v10.4.70 el `.docx` **no se sube** (está en `.gitignore`): cada versión pesaba 11 MB y el PDF estaba dos veces (en `docs/` y en `assets/`), así que cada «Regenerar» sumaba unos 17 MB al repositorio. El Word se vuelve a generar cuando haga falta con `./generar.sh` (queda en `salida/`).
 
 `SOLO=c_principal` rehace solo esa captura; `VOLCAR=1` guarda el árbol de widgets de cada ventana (sirve para situar las marcas).
 

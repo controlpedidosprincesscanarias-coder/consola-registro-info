@@ -26,3 +26,6 @@ desktop.ini
 # Manual: capturas y salida de docs/manuales_fuente (se regeneran; el resultado va en docs/ y assets/)
 docs/manuales_fuente/cap/
 docs/manuales_fuente/salida/
+# (v10.4.70) Una sola copia del manual: assets/Manual_Usuario_ConsolaRegistroInfo.pdf. El Word se genera, no se sube.
+docs/Manual_Usuario_*.docx
+docs/Manual_Usuario_*.pdf

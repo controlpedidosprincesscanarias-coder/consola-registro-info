@@ -27,7 +27,7 @@ Desde la tarifa preparada se crea el **Registro Info SAP**, a partir del «Purch
 
 La **consola** de la derecha muestra cada paso con su hora y un color por nivel: `SISTEMA`, `INFO`, `OK`, `WARN` y `ERROR`.
 
-**Manual de usuario:** `docs/Manual_Usuario_ConsolaRegistroInfo.pdf`. Dentro de la app, el acceso rápido **Manual de usuario** lo abre y la barra **🔎 Consultar el manual** (encima de la consola) busca la duda que escribas en sus apartados, sin Internet.
+**Manual de usuario:** `assets/Manual_Usuario_ConsolaRegistroInfo.pdf` (desde la v10.4.70, la única copia; el Word se genera con `docs/manuales_fuente/`). Dentro de la app, el acceso rápido **Manual de usuario** lo abre y la barra **🔎 Consultar el manual** (encima de la consola) busca la duda que escribas en sus apartados, sin Internet.
 
 **Dónde dejar el `.exe`:** no se instala. Déjalo siempre en la misma carpeta y con su nombre (`TARIFA_Finder.exe`): las actualizaciones lo sustituyen en ese mismo sitio, así que los accesos directos (también el del Organizador) no hay que cambiarlos. También vale una carpeta de red (G:): ahí Windows no deja cambiar el programa mientras está abierto, así que la Consola se cierra, se actualiza y se vuelve a abrir sola en unos segundos.
 
