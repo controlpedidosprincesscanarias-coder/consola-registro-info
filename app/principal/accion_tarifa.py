@@ -1441,8 +1441,10 @@ class AccionesTarifa:
                     )
                     _desc_fila_inc[_frow] = _descripciones[_dcod]
                 wb_d2.close()
-            except Exception:
-                pass
+            except Exception as exc:  # noqa: BLE001 — la ventana sale igual, sin las descripciones
+                # (v10.4.74) Antes se callaba y la ventana salía sin descripciones sin decir por qué.
+                self.log_consola(
+                    f"  ⚠  No se pudieron leer las descripciones de la tarifa para la ventana ({exc}).", "WARN")
 
             def _mostrar_dialogo_inc(
                     falt=_sin_sap, rl=_ruta_listado,
