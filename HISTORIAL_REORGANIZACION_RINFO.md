@@ -2300,8 +2300,24 @@ Auditoría de todo el repositorio (seguridad, dependencias, código sin uso, arc
 
 ---
 
+## 140. Repartir GeneradorDesdeExistente por temas sin cambiar el código (9 dic 2026, próxima compilación: v10.4.72) — PR en GitHub
+
+Punto (1) de lo que quedaba de la auditoría (sección 139). `app/rinfo/generador_existente.py` tenía 4.441 líneas y una sola clase, `GeneradorDesdeExistente` (RINFO desde un Purchasing existente), con 6 de las 12 funciones más complejas de la Consola. Se reparte por hojas del Purchasing en clases *mixin*, como en la etapa 4, **sin cambiar el código de ningún método**:
+
+- `generador_existente.py` (~1.000 líneas): constantes, `__init__`, el orquestador `_ejecutar`, la lectura del Purchasing, la tarifa y el listado, la preparación del archivo y el resumen final. La clase hereda de las cinco partes y sigue exportando `_EstadoIndicesH3` (lo importa `crear_registro_info.py`).
+- `generador_hoja1.py` (`GeneradorHoja1`, ~360): filas nuevas de la Hoja 1, unidad de medida, teléfono, fechas y formato de la plantilla.
+- `generador_hoja2.py` (`GeneradorHoja2`, ~490): bloques de la Hoja 2, columnas fijas y obligatorias e IGIC.
+- `generador_hoja3.py` (`GeneradorHoja3`, ~1.010): periodos nuevos de la Hoja 3, unidad de medida, fechas de fin, filas absorbidas y columna K.
+- `generador_heredados_h3.py` (`GeneradorHeredadosH3` y `_EstadoIndicesH3`, ~900): periodos heredados de la Hoja 3 (pasos 6a-6c).
+- `generador_bajas.py` (`GeneradorBajas`, ~800): borrado lógico, su propagación entre hojas, bajas por hotel y materiales a reactivar.
+- **Cómo se hizo:** con un script que copia cada método tal cual y pone a cada módulo solo las importaciones que usa. Comprobación: la «huella» (SHA-256 del código fuente) de los 46 métodos y atributos de la clase es la misma antes y después; `pyflakes` no encuentra nombres sin definir (solo los dos avisos que ya había: `COL_AO_H2` y `_alguno_sin_solap`, que se dejan como dice la sección 139).
+- **Pruebas:** `tests/test_generador_partido.py` (4, nuevas): cada paso está en su módulo, ningún método se define en dos partes (ganaría la primera sin avisar), las constantes y la reexportación siguen valiendo, y ninguna parte pasa de 1.100 líneas. `tests/test_rinfo_consola_visible.py` mira también los módulos nuevos (ninguno oculta la Consola). Total: 612 (1 se salta), en verde en Linux con Xvfb.
+- **No probado:** en Windows con un Purchasing real (el código de cada paso es el mismo, pero conviene generar un RINFO completo con la v10.4.72 antes de dar el cambio por cerrado). No cambia ninguna pantalla: no hace falta regenerar el manual.
+
+---
+
 ## Próximos pasos, en orden de prioridad
-- **Auditoría del 9 dic 2026 (sección 139), lo que queda:** (1) trocear `generador_existente.py` (4.441 líneas, 6 de las 12 funciones de complejidad F) sin cambiar el código, por hojas del Purchasing, en su propia PR; (2) llevar lo anterior a noviembre de este historial a `docs/archivo/` y resumir `CLAUDE.md` (76 KB, mezcla la numeración antigua y la nueva de las acciones); (3) revisar uno a uno los 23 `except …: pass`; (4) cancelar los `after` pendientes al cerrar ventanas (avisos «invalid command name … _refrescar» en las pruebas); (5) a futuro, firmar el `.exe` (hoy el `.sha256` comprueba la descarga pero no quién la publica) y fijar las acciones del workflow por su commit.
+- **Auditoría del 9 dic 2026 (sección 139), lo que queda:** ~~(1) trocear `generador_existente.py`~~ hecho en la v10.4.72 (sección 140); (2) llevar lo anterior a noviembre de este historial a `docs/archivo/` y resumir `CLAUDE.md` (76 KB, mezcla la numeración antigua y la nueva de las acciones); (3) revisar uno a uno los 23 `except …: pass`; (4) cancelar los `after` pendientes al cerrar ventanas (avisos «invalid command name … _refrescar» en las pruebas); (5) a futuro, firmar el `.exe` (hoy el `.sha256` comprueba la descarga pero no quién la publica) y fijar las acciones del workflow por su commit.
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). ~~Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO~~ hecho (sección 138, v10.4.68).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
 - ~~Al cambiar el Proveedor Asignado, el precio del proveedor anterior no debe quedarse~~ hecho (sección 69, con la web v1.20.69).
@@ -2330,7 +2346,7 @@ Auditoría de todo el repositorio (seguridad, dependencias, código sin uso, arc
    - ~~etapa 2: carpetas por capas~~ hecha (sección 43);
    - ~~etapa 3: limpieza~~ hecha (sección 44); ~~trocear `crear_registro_info.py`~~ hecho (sección 45); ~~trocear `tarifa_app.py`~~ hecho (sección 46);
    - ~~compilación automática en GitHub~~ hecha y probada (sección 47); ~~actualizaciones automáticas~~ hechas (sección 48), probadas en Windows (10.2.40 → 10.2.42, sección 50);
-   - ~~manual de usuario con capturas~~ hecho (sección 49), con botón y consulta en la app; pendiente: aviso «Node.js 20 is deprecated» del workflow; si se quiere, seguir troceando `generador_existente.py` (`GeneradorDesdeExistente`, ~4.200 líneas) y `accion_tarifa.py` (~1.600), con el mismo método (sin cambiar código y comparando por AST).
+   - ~~manual de usuario con capturas~~ hecho (sección 49), con botón y consulta en la app; pendiente: aviso «Node.js 20 is deprecated» del workflow; ~~trocear `generador_existente.py`~~ hecho (sección 140); si se quiere, `accion_tarifa.py` (~1.600), con el mismo método (sin cambiar código y comparando por AST).
 1. Roadmap de limpieza — puntos **1, 2, 3, 4 y 5 CERRADOS**. Punto 6 con su **primera pasada hecha** (sección 32): boilerplate 100% idéntico consolidado; quedan 6 geometrías con fórmulas propias, sin tocar deliberadamente — no hay más trabajo pendiente salvo que en algún momento vuelvan a coincidir entre sí.
 2. Recomendación pendiente para el usuario: revisar en SAP los ~50 materiales que aparecieron con el mismo hueco de Hoja3 que 10101839, por si llevan tiempo sin condición de precio activa sin que nadie lo notara.
 3. Recomendación pendiente (sección 22): siguen existiendo ~1.594 materiales SAP más (además del 10102980, ya resuelto) sin cruce DALI en el LISTADO — el fallback a `Productos.xlsx` los cubre para la sincronización de UM, pero conviene revisar y completar el cruce DALI real cuando haya ocasión, ya que el fallback no puede aportar IGIC ni grupo de compras.
