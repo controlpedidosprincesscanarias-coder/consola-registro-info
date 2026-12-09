@@ -31,6 +31,10 @@ from app.comun.tarifa_constants import (
     C_DARK, C_MID, C_SIDEBAR, C_ACCENT, C_MUTED, C_LOG_BG,
     C_LOG_FG, C_LOG_INFO, C_LOG_WARN, C_LOG_ERR, C_LOG_OK,
 )
+from app.comun import tareas_tk
+
+# (v10.4.76) Las tareas programadas con after se cancelan solas al cerrar su ventana (ver tareas_tk.py).
+tareas_tk.instalar()
 
 
 
