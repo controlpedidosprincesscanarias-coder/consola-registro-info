@@ -919,11 +919,11 @@ class AccionesTarifa:
                                             + "; ".join(_motivos), "WARN")
                             elif resp is False:
                                 # Abrir el Excel directamente
+                                # (v10.4.70) Sin «start» con shell=True: una ruta con «&» (p. ej. «A & B») rompía el comando.
                                 try:
-                                    os.startfile(rl)
-                                except Exception:
-                                    import subprocess
-                                    subprocess.Popen(["start", "", rl], shell=True)
+                                    abrir_con_su_programa(rl)
+                                except Exception as _e:  # noqa: BLE001
+                                    self.log_consola(f"  ⚠ No se pudo abrir {rl}: {_e}", "WARN")
                                 messagebox.showinfo(
                                     "Modificar en Excel",
                                     f"Se abri\xf3 el archivo:\n{rl}\n\n"
@@ -1537,11 +1537,11 @@ class AccionesTarifa:
                             _barra_finalizada["v"] = True
 
                 elif resp is False:
+                    # (v10.4.70) Sin «start» con shell=True: una ruta con «&» (p. ej. «A & B») rompía el comando.
                     try:
-                        os.startfile(ri)
-                    except Exception:
-                        import subprocess
-                        subprocess.Popen(["start", "", ri], shell=True)
+                        abrir_con_su_programa(ri)
+                    except Exception as _e:  # noqa: BLE001
+                        self.log_consola(f"  ⚠ No se pudo abrir {ri}: {_e}", "WARN")
 
             self.after(200, _mostrar_dialogo_inc)
 
