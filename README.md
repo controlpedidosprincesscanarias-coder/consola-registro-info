@@ -137,3 +137,4 @@ python -m unittest discover -s tests -v
 | `HISTORIAL_REORGANIZACION_RINFO.md` | Historial de cambios y próximos pasos (desde la sección 42; las 1 a 41, de agosto a octubre de 2026, en `docs/archivo/HISTORIAL_RINFO_hasta_octubre_2026.md`) |
 | `docs/FUNCIONAMIENTO.md` | Cómo funciona cada parte de la Consola (qué hace, dónde está, decisiones y pruebas), con la numeración antigua y la nueva de las acciones |
 | `app/comun/tareas_tk.py` | Las tareas programadas de cada ventana se cancelan solas al cerrarla (v10.4.76) |
+| `.github/workflows/pruebas.yml` | Pruebas en cada PR (Windows); acciones fijadas por su commit, como en `compilar.yml`, que además firma el `.exe` si hay certificado en los secretos (v10.4.76) |

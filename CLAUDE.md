@@ -16,7 +16,7 @@ App de escritorio para Windows (Python + Tkinter) de la Central de Compras: prep
   - «solo-descarga»: el `.exe` queda como descarga del propio workflow.
   - «borrador»: además crea una Release en **borrador**, con las novedades generadas a partir de los PR. Se publica a mano con «Publish release».
 
-  Nunca publicar una Release directamente desde el workflow ni lanzarlo al subir código. Dependencias de la compilación: `compilacion/requisitos.txt`, **con versiones fijas** (las de la v10.2.70): para subir una, cambiarla allí y probar el `.exe` de una compilación «solo-descarga» antes de publicar.
+  Nunca publicar una Release directamente desde el workflow ni lanzarlo al subir código. (v10.4.76) Las acciones de los workflows van **fijadas por su commit** (la versión, en el comentario; lo vigila `tests/test_workflows.py`): para subir una, poner el commit de la nueva. **Firma del `.exe`**: si existen los secretos `FIRMA_PFX_BASE64` (certificado `.pfx` en base64) y `FIRMA_PFX_CLAVE`, se firma con `signtool` antes de calcular el `.sha256`; sin ellos, sin firmar como hasta ahora. Dependencias de la compilación: `compilacion/requisitos.txt`, **con versiones fijas** (las de la v10.2.70): para subir una, cambiarla allí y probar el `.exe` de una compilación «solo-descarga» antes de publicar.
 - **Versión automática** (`compilacion/version.py`, pruebas en `tests/test_version.py`):
   - La versión de cada compilación es la última Release ya creada (también los borradores) **+2**, siempre par y con el último número de **dos cifras** como mínimo: 10.4.00 → 10.4.02 … 10.4.98 → 10.4.100.
   - **Salto de versión** (petición de Víctor, 23 nov 2026: «la siguiente versión sumamos dos al del centro y 0 al final, v 10.4.00»): si `APP_VERSION` de `tarifa_app.py` es **mayor** que todas las Releases, se usa tal cual. Así, tras la v10.2.100 la siguiente compilación es la **v10.4.00** (`APP_VERSION = "v 10.4.00"`). Para el próximo salto, poner la nueva en `APP_VERSION` (p. ej. `"v 10.6.00"`). `actualizaciones.notas_de_version` busca la etiqueta con las cifras tal cual (`v10.4.00`, no `v10.4.0`).
@@ -164,7 +164,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 ```bash
 python -m unittest discover -s tests -v
 ```
-- 633 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
+- 637 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
 - Dependencias para probar: `pandas openpyxl xlrd pillow psutil python-calamine`. Para compilar, además `pyinstaller pywin32`.
 - Código muerto: `vulture tarifa_app.py app --min-confidence 60`, comprobando cada resultado con `grep` (también en cadenas) antes de quitar nada.
 - Nada de `shell=True` en `app/` (lo vigila `tests/test_errores.py`): para abrir un archivo, `abrir_con_su_programa`.
