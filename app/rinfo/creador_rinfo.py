@@ -128,7 +128,7 @@ class CreadorRINFO:
                 app.after(0, lambda t=texto: barra.completado(t))
             elif modo == "reset":
                 app.after(0, lambda t=texto: barra.reset(t))
-        except Exception:
+        except Exception:  # noqa: BLE001 — la barra solo informa; con la ventana cerrada no hay barra
             pass
 
     def _ejecutar(self):
@@ -1102,5 +1102,8 @@ class CreadorRINFO:
         try:
             if os.path.isfile(ruta):
                 os.remove(ruta)
-        except Exception:
-            pass
+        except OSError as exc:
+            # (v10.4.74) Antes se callaba y quedaba en TARIFAS un RINFO a medias que parecía bueno.
+            _log(self._parent,
+                 f"  ⚠  No se pudo borrar el archivo a medias «{os.path.basename(ruta)}» ({exc}): "
+                 "bórrelo a mano, no sirve para SAP.", "WARN")

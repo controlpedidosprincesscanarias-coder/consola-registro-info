@@ -61,7 +61,7 @@ class InterfazApp:
         try:
             self._lbl_clock.config(text=now.strftime("%H:%M:%S"))
             self._lbl_clock_date.config(text=now.strftime("%A, %d %b %Y").upper())
-        except Exception:
+        except Exception:  # noqa: BLE001 — reloj de la cabecera: con la ventana cerrándose no hay dónde pintarlo
             pass
         self.after(1000, self._tick_clock)
 
@@ -404,14 +404,14 @@ class InterfazApp:
                       list(frm_sap_inner.winfo_children()) + \
                       list(frm_sap_txt.winfo_children()):
                 try: w.configure(bg=_SAP_HOV)
-                except Exception: pass
+                except Exception: pass  # noqa: BLE001 — solo el color al pasar el ratón
 
         def _sap_leave(e):
             for w in [frm_sap, frm_sap_inner, _sap_icon, frm_sap_txt] + \
                       list(frm_sap_inner.winfo_children()) + \
                       list(frm_sap_txt.winfo_children()):
                 try: w.configure(bg=_SAP_BG)
-                except Exception: pass
+                except Exception: pass  # noqa: BLE001 — solo el color al pasar el ratón
 
         for _w in [frm_sap, frm_sap_inner, _sap_icon, frm_sap_txt] + \
                    list(frm_sap_inner.winfo_children()) + \
@@ -457,13 +457,13 @@ class InterfazApp:
             for w in [frm_ri, frm_ri_inner, _ri_icon, frm_ri_txt,
                       _ri_lbl_title, _ri_lbl_sub]:
                 try: w.configure(bg=_RI_HOV)
-                except Exception: pass
+                except Exception: pass  # noqa: BLE001 — solo el color al pasar el ratón
 
         def _ri_leave(e):
             for w in [frm_ri, frm_ri_inner, _ri_icon, frm_ri_txt,
                       _ri_lbl_title, _ri_lbl_sub]:
                 try: w.configure(bg=_RI_BG)
-                except Exception: pass
+                except Exception: pass  # noqa: BLE001 — solo el color al pasar el ratón
 
         for _w in [frm_ri, frm_ri_inner, _ri_icon, frm_ri_txt,
                    _ri_lbl_title, _ri_lbl_sub]:
@@ -784,6 +784,13 @@ class InterfazApp:
         self.report_callback_exception = (
             lambda tipo, exc, tb: self._registrar_error_inesperado("ventana", tipo, exc, tb))
 
+    def _avisos_de_configuracion(self):
+        """(v10.4.74) Enseña en la consola (WARN) lo que fue mal al leer o guardar tarifa_config.json
+        (tarifa_core.AVISOS_CONFIG), una vez cada aviso. Se llama al entrar y cada 10 s con _vigilar_incompletos."""
+        from app.comun import tarifa_core
+        while tarifa_core.AVISOS_CONFIG:
+            self.log_consola(f"⚠  {tarifa_core.AVISOS_CONFIG.pop(0)}", "WARN")
+
     def _registrar_error_inesperado(self, origen, tipo, exc, tb, de_hilo=False):
         """Escribe el error en la consola y en el archivo. Si venía de un hilo, el trabajo de ese hilo no ha
         terminado: la barra deja de girar (reset respeta los trabajos que siguen ocupándola)."""
@@ -961,6 +968,7 @@ class InterfazApp:
     def _vigilar_incompletos(self):
         self._refrescar_btn_incompletos()
         self._refrescar_btn_accion2()
+        self._avisos_de_configuracion()
         try:
             self.after(10000, self._vigilar_incompletos)
         except tk.TclError:

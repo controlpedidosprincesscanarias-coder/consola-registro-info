@@ -638,7 +638,7 @@ class VentanaSAPFaltantes(tk.Toplevel):
         for w in self.winfo_children():
             try:
                 w.config(state="disabled")
-            except Exception:
+            except Exception:  # noqa: BLE001 — widget sin estado (marcos, etiquetas)
                 pass
 
         def _tarea_guardar():
@@ -710,7 +710,7 @@ class VentanaSAPFaltantes(tk.Toplevel):
                             for w in self.winfo_children():
                                 try:
                                     w.config(state="normal")
-                                except Exception:
+                                except Exception:  # noqa: BLE001 — widget sin estado (marcos, etiquetas)
                                     pass
                         self.after(0, _restaurar_botones)
                         return
@@ -836,7 +836,7 @@ class VentanaSAPFaltantes(tk.Toplevel):
 
                 try:
                     self.after(0, _fin_ok)
-                except Exception:
+                except Exception:  # noqa: BLE001 — ventana ya destruida
                     pass  # ventana ya destruida; _guardado y _escritos_en_tarifa ya están puestos
 
             except PermissionError:
@@ -851,7 +851,7 @@ class VentanaSAPFaltantes(tk.Toplevel):
                     for w in self.winfo_children():
                         try:
                             w.config(state="normal")
-                        except Exception:
+                        except Exception:  # noqa: BLE001 — widget sin estado (marcos, etiquetas)
                             pass
                 self.after(0, _err_perm)
 
@@ -864,7 +864,7 @@ class VentanaSAPFaltantes(tk.Toplevel):
                     for w in self.winfo_children():
                         try:
                             w.config(state="normal")
-                        except Exception:
+                        except Exception:  # noqa: BLE001 — widget sin estado (marcos, etiquetas)
                             pass
                 self._log(f"  ✘ Error al guardar: {ex}", "ERROR")
                 self.after(0, _err_gen)

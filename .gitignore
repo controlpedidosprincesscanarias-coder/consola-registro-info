@@ -9,6 +9,7 @@ __pycache__/
 *.pyc
 # Configuración local de cada equipo: carpeta del proyecto y credenciales (¡nunca al repositorio!)
 tarifa_config.json
+tarifa_config.dañado.json
 # Datos reales (tarifas, listados SAP/DALI); las plantillas de assets/ sí se suben
 *.xlsx
 *.xls

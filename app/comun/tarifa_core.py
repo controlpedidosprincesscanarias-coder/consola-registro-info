@@ -47,14 +47,32 @@ def get_config_path():
     return os.path.join(base, "tarifa_config.json")
 
 
+# (v10.4.74) Lo que fue mal al leer o guardar tarifa_config.json. Antes se callaba: con el archivo dañado la Consola
+# olvidaba la carpeta del proyecto (y el siguiente guardado lo pisaba) y, si no se podía guardar, la pedía cada vez
+# sin decir por qué. La consola de log aún no existe al leerla: App._avisos_de_configuracion() los enseña después.
+AVISOS_CONFIG = []
+_ULTIMO_AVISO_GUARDAR = [None]
+
+
 def cargar_config():
     path = get_config_path()
     if os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
+                datos = json.load(f)
+            if isinstance(datos, dict):
+                return datos
+            raise ValueError("no es un diccionario")
+        except (OSError, ValueError) as exc:
+            copia = path[:-len(".json")] + ".dañado.json"
+            try:
+                shutil.copy2(path, copia)
+                donde = f" Se ha guardado una copia en «{os.path.basename(copia)}»."
+            except OSError:
+                donde = ""
+            AVISOS_CONFIG.append(
+                f"No se pudo leer la configuración guardada ({os.path.basename(path)}: {exc}). "
+                f"Se empieza con la configuración vacía: elija de nuevo la carpeta del proyecto.{donde}")
     return {}
 
 
@@ -63,8 +81,13 @@ def guardar_config(config: dict):
     try:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(config, f, indent=2, ensure_ascii=False)
-    except Exception:
-        pass
+        _ULTIMO_AVISO_GUARDAR[0] = None
+    except (OSError, TypeError, ValueError) as exc:
+        texto = (f"No se pudo guardar la configuración en {path} ({exc}). "
+                 "Lo elegido (carpeta del proyecto, ajustes) se perderá al cerrar la Consola.")
+        if _ULTIMO_AVISO_GUARDAR[0] != texto:       # una vez por motivo, no en cada guardado
+            _ULTIMO_AVISO_GUARDAR[0] = texto
+            AVISOS_CONFIG.append(texto)
 
 
 # ---------------------------------------------------------
@@ -141,7 +164,7 @@ def cargar_icono_ventana(win):
     """
     try:
         win.iconbitmap(resource_path("assets/logo.ico"))
-    except Exception:
+    except Exception:  # noqa: BLE001 — icono no disponible: se deja el de Tk
         pass
 
 
@@ -156,7 +179,7 @@ def poner_icono_aplicacion(root):
     ruta = resource_path("assets/logo.ico")
     try:
         root.iconbitmap(default=ruta)
-    except Exception:
+    except Exception:  # noqa: BLE001 — icono no disponible: se deja el de Tk
         pass
     try:
         from PIL import Image, ImageTk
@@ -171,7 +194,7 @@ def poner_icono_aplicacion(root):
         if imagenes:
             root.iconphoto(True, *imagenes)
             root._iconos_app = imagenes          # que no los borre el recolector
-    except Exception:
+    except Exception:  # noqa: BLE001 — icono no disponible: se deja el de Tk
         pass
 
 

@@ -2316,8 +2316,24 @@ Punto (1) de lo que quedaba de la auditoría (sección 139). `app/rinfo/generado
 
 ---
 
+## 141. Errores que la Consola ignoraba sin decir nada (9 dic 2026, próxima compilación: v10.4.74) — PR en GitHub
+
+Punto (3) de lo que quedaba de la auditoría (sección 139). Se han revisado los 44 `except` que ignoraban cualquier error sin hacer nada. Siete escondían problemas reales y ahora avisan (cada uno en su commit, son errores que ya estaban):
+
+- **Configuración dañada o que no se guarda** (`tarifa_core.cargar_config` / `guardar_config`): con `tarifa_config.json` dañado la Consola olvidaba la carpeta del proyecto sin decir por qué, y el siguiente guardado lo pisaba; si no se podía guardar (unidad de red, permisos), pedía la carpeta cada vez. Ahora el dañado se copia a `tarifa_config.dañado.json` (en `.gitignore`) y los dos casos salen en la consola en WARN (`AVISOS_CONFIG`, que `InterfazApp._avisos_de_configuracion` enseña al entrar y cada 10 s; el de guardar, una vez por motivo).
+- **Códigos DALI que faltan** (`organizar_dali.detectar_codigos_faltantes`, Acción 1): un CODIGO que no era un número dejaba la comprobación sin hacer y parecía que no faltaba ninguno. Ahora WARN.
+- **Descripciones de un [INCOMPLETO]** (`accion_tarifa.py`): si no se podían leer, la ventana de SAP faltantes salía sin ellas sin decir por qué. Ahora WARN.
+- **RINFO a medias** (`_intentar_eliminar` del Creador y del Generador): si tras un error no se podía borrar el archivo a medias (abierto, permisos), quedaba en TARIFAS pareciendo bueno. Ahora WARN con el nombre y «bórrelo a mano».
+- **Paso perdido en `_safe_after`** (`comun_rinfo.py`): si el paso fallaba en su último intento, se perdía sin rastro. Ahora pasa al registro de errores de la v10.4.70 (consola y `RECURSOS/consola_errores.txt`) sin cortar a quien llamó, como antes.
+- **«Abrir» del RINFO terminado** (`VentanaConfirmacionGenerado` y `VentanaConfirmacionRINFO`): si no se podía abrir, el botón parecía no hacer nada. Ahora usa `abrir_con_su_programa` (Excel sale delante, como en el resto de la Consola) y, si falla, una ventana dice por qué y que se abra desde TARIFAS.
+- **Los demás** (37) son de verdad sin importancia (color al pasar el ratón, icono, barra o ventana que ya se cerró, widgets sin estado) y llevan el motivo en la misma línea (`# noqa: BLE001 — motivo`). Los `except` de un error concreto (`tk.TclError`, `OSError`, `ValueError`…) no se han tocado: ya dicen qué esperan.
+- **Pruebas:** `tests/test_errores_silenciosos.py` (14, nuevas): ningún `except Exception: pass` sin motivo, configuración (sin archivo, bien, dañada con copia, que no es un diccionario, no se puede guardar con un solo aviso, la consola lo enseña una vez), huecos DALI (código que no es número y caso normal), RINFO a medias en el Creador y el Generador, `_safe_after` y «Abrir» (falla y bien). Total: 626 (1 se salta), en verde en Linux con Xvfb.
+- **No probado:** en Windows (configuración en G: sin permiso de escritura, un RINFO abierto en Excel al fallar la generación y «Abrir» sin Excel instalado).
+
+---
+
 ## Próximos pasos, en orden de prioridad
-- **Auditoría del 9 dic 2026 (sección 139), lo que queda:** ~~(1) trocear `generador_existente.py`~~ hecho en la v10.4.72 (sección 140); (2) llevar lo anterior a noviembre de este historial a `docs/archivo/` y resumir `CLAUDE.md` (76 KB, mezcla la numeración antigua y la nueva de las acciones); (3) revisar uno a uno los 23 `except …: pass`; (4) cancelar los `after` pendientes al cerrar ventanas (avisos «invalid command name … _refrescar» en las pruebas); (5) a futuro, firmar el `.exe` (hoy el `.sha256` comprueba la descarga pero no quién la publica) y fijar las acciones del workflow por su commit.
+- **Auditoría del 9 dic 2026 (sección 139), lo que queda:** ~~(1) trocear `generador_existente.py`~~ hecho en la v10.4.72 (sección 140); (2) llevar lo anterior a noviembre de este historial a `docs/archivo/` y resumir `CLAUDE.md` (76 KB, mezcla la numeración antigua y la nueva de las acciones); ~~(3) revisar uno a uno los `except …: pass`~~ hecho en la v10.4.74 (sección 141); (4) cancelar los `after` pendientes al cerrar ventanas (avisos «invalid command name … _refrescar» en las pruebas); (5) a futuro, firmar el `.exe` (hoy el `.sha256` comprueba la descarga pero no quién la publica) y fijar las acciones del workflow por su commit.
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). ~~Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO~~ hecho (sección 138, v10.4.68).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).
 - ~~Al cambiar el Proveedor Asignado, el precio del proveedor anterior no debe quedarse~~ hecho (sección 69, con la web v1.20.69).

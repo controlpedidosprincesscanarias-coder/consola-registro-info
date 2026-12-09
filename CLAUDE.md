@@ -177,9 +177,10 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 ```bash
 python -m unittest discover -s tests -v
 ```
-- 612 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
+- 626 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
 - Dependencias para probar: `pandas openpyxl xlrd pillow psutil python-calamine`. Para compilar, además `pyinstaller pywin32`.
 - Código muerto: `vulture tarifa_app.py app --min-confidence 60`, comprobando cada resultado con `grep` (también en cadenas) antes de quitar nada.
 - Nada de `shell=True` en `app/` (lo vigila `tests/test_errores.py`): para abrir un archivo, `abrir_con_su_programa`.
+- **Errores que no se callan** (v10.4.74): un `except Exception: pass` (o `BaseException`, o desnudo) solo para lo que de verdad no importa (color al pasar el ratón, icono, barra o ventana ya cerrada) y con el motivo en la misma línea (`# noqa: BLE001 — motivo`); lo vigila `tests/test_errores_silenciosos.py`. Si el error puede dejar algo mal hecho, se dice en la consola (WARN). Lo que falla al leer o guardar `tarifa_config.json` se apunta en `tarifa_core.AVISOS_CONFIG` (la consola aún no existe al leerla) y `InterfazApp._avisos_de_configuracion` lo enseña al entrar y cada 10 s; un archivo dañado se copia a `tarifa_config.dañado.json`.
 - `tests/test_crear_registro_info.py` prueba el código real a través de `sap_helpers.py` y de `crear_registro_info`; no se deben reimplementar funciones dentro de la prueba.
 - Comprobación de la compilación: `build_exe.py` también funciona en Linux (genera un ejecutable de Linux). Sirve para ver que PyInstaller incluye todo `app/` y que la app arranca.

@@ -560,8 +560,10 @@ def detectar_codigos_faltantes(df_final, ultimo_cod_art1, log):
                     inicio = cod
                 prev = cod
             saltos.append((inicio, prev, prev - inicio + 1))
-    except Exception:
-        pass
+    except (KeyError, TypeError, ValueError) as exc:
+        # (v10.4.74) Antes se callaba y parecía que no faltaba ningún código: un CODIGO que no es un número
+        # (o ninguno) dejaba la comprobación sin hacer.
+        log(f"  └ ⚠ No se pudieron comprobar los códigos que faltan ({exc}).", "WARN")
 
     if faltantes_lista:
         log(f"  └ ✘ {len(faltantes_lista)} código(s) faltante(s) "
