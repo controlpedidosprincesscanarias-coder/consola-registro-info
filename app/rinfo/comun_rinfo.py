@@ -1017,8 +1017,13 @@ def _safe_after(widget, fn, delay: int = 0):
     except Exception:
         try:
             fn()   # último recurso
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001
+            # (v10.4.74) Antes se callaba: el paso siguiente del RINFO no se hacía y no quedaba rastro.
+            # Se pasa al registro de errores de la Consola (consola y RECURSOS/consola_errores.txt) sin cortar a quien
+            # llamó, como antes.
+            import threading
+            threading.excepthook(threading.ExceptHookArgs(
+                (type(exc), exc, exc.__traceback__, threading.current_thread())))
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  PASO 4 (PURCHASING ENCONTRADO) — GeneradorDesdeExistente
