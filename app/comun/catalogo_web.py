@@ -610,7 +610,3 @@ def anotar_sin_cambios(cache, grupo, por_proveedor, resultado):
             if distinto:
                 corregidos.append(cod)
     return corregidos
-
-
-def ahora_texto():
-    return datetime.now().strftime("%d/%m/%Y %H:%M")

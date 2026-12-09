@@ -106,13 +106,6 @@ class TestLeer(Base):
 
 
 class TestEscribir(Base):
-    def test_escribe_por_codigo_dali(self):
-        crear_catalogo(self.cat, [{"clave": 1, "cod_sap": 10}, {"clave": 2}, {"clave": 3, "cod_sap": "30"}])
-        escritos, no = C.escribir_codigos_sap(self.cat, {2: 20, 3: None, 9: 90})
-        self.assertEqual((escritos, no), (2, [9]))
-        tabla = C.leer_tabla_sap(self.cat)
-        self.assertEqual((tabla["1"]["cod_sap"], tabla["2"]["cod_sap"], tabla["3"]["cod_sap"]), ("10", "20", None))
-
     def test_mapas_para_duplicados(self):
         crear_catalogo(self.cat, [{"clave": 1, "cod_sap": "10"}, {"clave": 2}])
         wb, ws, mapa = C.abrir_para_editar(self.cat)

@@ -13,4 +13,4 @@ node manual_usuario.js "salida/$NOMBRE.docx"
 soffice --headless --convert-to pdf --outdir salida "salida/$NOMBRE.docx" >/dev/null
 python3 paginar_indice.py salida/manual_indice.json "salida/$NOMBRE.pdf"
 echo "Listo: salida/$NOMBRE.docx, .pdf y manual_indice.json"
-echo "Revisarlos y copiar: el .docx y el .pdf a docs/, y el .pdf y manual_indice.json a assets/ (van dentro del .exe)."
+echo "Revisarlos y copiar el .pdf y manual_indice.json a assets/ (van dentro del .exe). El .docx no se sube (v10.4.70)."

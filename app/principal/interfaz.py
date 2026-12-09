@@ -28,6 +28,7 @@ from app.comun.tarifa_core import (
     buscar_tarifa, listar_xls, ConsolaLog, CanvasProgressBar, abrir_con_su_programa,
 )
 from app.comun import incompletos
+from app.comun import errores
 from app.ui.tarifa_dialogs import (
     VentanaSeleccionXLS, VentanaCrearProyecto,
 )
@@ -344,8 +345,6 @@ class InterfazApp:
         _ACC_BG    = "#04090F"
         _SAP_BG    = "#0A4A7A"
         _SAP_HOV   = "#0D5F9A"
-        _WIP_BG    = "#1E1A2E"
-        _WIP_FG    = "#5A4A7A"
 
         frm_accesos = tk.Frame(right, bg=_ACC_BG)
         frm_accesos.pack(fill="x", side="bottom")
@@ -775,6 +774,33 @@ class InterfazApp:
             _escribir()
         else:
             self.after(0, _escribir)
+
+    def _instalar_registro_de_errores(self, version):
+        """(v10.4.70) Los errores sin capturar de los hilos y de Tk van a la consola y a RECURSOS/consola_errores.txt
+        (app/comun/errores.py). Antes se perdían: el .exe no tiene consola y la barra se quedaba girando."""
+        self._version_para_errores = version
+        errores.instalar_en_hilos(
+            lambda origen, tipo, exc, tb: self._registrar_error_inesperado(origen, tipo, exc, tb, de_hilo=True))
+        self.report_callback_exception = (
+            lambda tipo, exc, tb: self._registrar_error_inesperado("ventana", tipo, exc, tb))
+
+    def _registrar_error_inesperado(self, origen, tipo, exc, tb, de_hilo=False):
+        """Escribe el error en la consola y en el archivo. Si venía de un hilo, el trabajo de ese hilo no ha
+        terminado: la barra deja de girar (reset respeta los trabajos que siguen ocupándola)."""
+        resumen, detalle = errores.texto_error(tipo, exc, tb, origen)
+        carpeta = getattr(self, "_carpeta_proyecto_txt", "") or ""
+        ruta = errores.guardar(os.path.join(carpeta, FOLDER_RECURSOS) if carpeta else "",
+                               getattr(self, "_version_para_errores", ""), resumen, detalle)
+        try:
+            self.log_consola(f"✖ Error inesperado: {resumen}", "ERROR")
+            for linea in errores.donde(detalle):
+                self.log_consola(f"    {linea}", "ERROR")
+            self.log_consola(f"  Detalle completo en {ruta}" if ruta else
+                             "  No se pudo guardar el detalle (sin carpeta del proyecto).", "WARN")
+            if de_hilo:
+                self.after(0, lambda: self._barra.reset("Error inesperado: ver la consola"))
+        except Exception:  # noqa: BLE001 — con la ventana ya cerrada no hay dónde escribirlo
+            pass
 
     def log_consola_batch(self, lineas_niveles):
         """

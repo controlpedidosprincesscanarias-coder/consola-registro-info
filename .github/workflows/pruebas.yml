@@ -1,0 +1,51 @@
+# Pruebas de la Consola Registro Info SAP en cada PR (v10.4.70).
+#
+# La idea y el desarrollo de la aplicación, incluidas sus pruebas, son de Víctor Alejandro Martín
+# Andrade, para el Departamento de Central de Compras de Princess Hotels en Canarias.
+#
+# Hasta la v10.4.68 las pruebas solo se pasaban al compilar (a mano), así que una PR podía fusionarse con
+# alguna rota y no se sabía hasta la compilación siguiente. Este workflow las pasa en cada PR contra main,
+# en Windows y con las mismas dependencias fijas de la compilación (compilacion/requisitos.txt). No compila
+# ni crea ninguna Release: solo lee el código.
+name: Pruebas Consola Registro Info
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: compilacion/requisitos.txt
+
+      - name: Instalar dependencias
+        shell: pwsh
+        run: |
+          python -m pip install -r compilacion/requisitos.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Comprobar el código
+        shell: pwsh
+        run: |
+          python -m compileall -q tarifa_app.py app compilacion
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -m unittest discover -s tests
+          if ($LASTEXITCODE -ne 0) { exit 1 }

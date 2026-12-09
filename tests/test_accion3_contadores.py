@@ -33,14 +33,6 @@ class Contar(unittest.TestCase):
                 open(os.path.join(d, n), "w").close()
             self.assertEqual(incompletos.contar_por_renombrar(d), 2)
 
-    def test_por_generar_son_los_xls(self):
-        with tempfile.TemporaryDirectory() as d:
-            for n in ("TARIFA.xls", "MEDIA DEMO.XLS", "~$abierto.xls", "A [INCOMPLETO] [01-12-2026].xlsx",
-                      "Purchasing Info Records.xlsx"):
-                open(os.path.join(d, n), "w").close()
-            self.assertEqual(incompletos.contar_por_generar(d), 2)
-        self.assertEqual(incompletos.contar_por_generar("/no/existe"), 0)
-
 
 class Botones(unittest.TestCase):
     def setUp(self):

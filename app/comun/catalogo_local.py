@@ -15,7 +15,7 @@ LISTADO: filas desde la 8, columnas A..O por posición (ver COLUMNAS_LISTADO). A
 - quien solo leía el LISTADO (tarifas, RINFO) cambia la línea que abría el archivo por `abrir_como_listado`;
 - quien escribía en él (Acción 3) trabaja sobre ese libro en memoria y luego se pasa al catálogo por código DALI
   (`tabla_sap_desde_libro` + regenerar el catálogo).
-- La ventana de SAP faltantes escribe el código SAP directamente en el catálogo (`escribir_codigos_sap`).
+- La ventana de SAP faltantes escribe el código SAP directamente en el catálogo (`abrir_para_editar` / `mapas_dali_sap`).
 
 Además se corrige un riesgo del LISTADO: la Acción 2 escribía los códigos DALI por POSICIÓN de fila y el código SAP
 (col D) se quedaba en su fila; si DALI quitaba o intercalaba un código, los SAP de debajo se desplazaban. En el
@@ -204,26 +204,6 @@ def mapas_dali_sap(ws, mapa):
         if isinstance(sap, int):
             sap_de[sap] = (dali, n)
     return fila_de, sap_de
-
-
-def escribir_codigos_sap(ruta, codigos):
-    """Escribe {dali_int: sap_int o None} en la columna «Código SAP» del catálogo, buscando por código DALI.
-    Devuelve (escritos, no_encontrados)."""
-    wb, ws, mapa = abrir_para_editar(ruta)
-    try:
-        fila_de, _ = mapas_dali_sap(ws, mapa)
-        escritos, no_encontrados = 0, []
-        for dali, sap in codigos.items():
-            fila = fila_de.get(dali)
-            if fila is None:
-                no_encontrados.append(dali)
-                continue
-            ws.cell(row=fila, column=mapa["cod_sap"]).value = sap
-            escritos += 1
-        wb.save(ruta)
-        return escritos, no_encontrados
-    finally:
-        wb.close()
 
 
 def escribir_campos(ruta, cambios):

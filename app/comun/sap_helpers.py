@@ -180,29 +180,32 @@ def eliminar_filas_agrupadas(ws: "openpyxl.worksheet.worksheet.Worksheet",
     Hoja2)". Agrupando en rangos contiguos el número de desplazamientos se
     reduce al mínimo imprescindible, sin cambiar el resultado final.
 
-    Nota: se deduplica con set() antes de agrupar. Si `filas` contuviera
-    el mismo número repetido (no debería ocurrir: cada llamador construye
-    la lista en una única pasada por fila), el código antiguo fila-a-fila
-    habría llamado a delete_rows() dos veces sobre esa posición, borrando
-    de facto una fila distinta la segunda vez -- un bug latente. Aquí se
-    deduplica explícitamente para evitarlo.
+    (19 nov 2026) Agrupar no bastaba cuando las filas están salteadas (caso real: 690 filas de la Hoja 3, una
+    de cada tres, en un Purchasing de PRO A PRO): seguían siendo 690 llamadas a delete_rows(), y cada una
+    recorre y mueve todas las celdas de la hoja (94 s). Ahora se recolocan todas las celdas en UNA pasada:
+    cada fila que se queda sube tantas posiciones como filas borradas tenga por encima. El resultado es el
+    mismo que con delete_rows() (que tampoco toca alturas de fila, celdas combinadas ni fórmulas); lo
+    comprueba tests/test_eliminar_filas.py.
+
+    (v10.4.70) Una sola versión: hasta entonces había aquí una copia antigua (la de delete_rows() por
+    rangos) y la aplicación usaba la de app/rinfo/comun_rinfo.py, así que estas pruebas no comprobaban la
+    real. comun_rinfo la importa de aquí como _eliminar_filas_agrupadas. Usa partes internas de openpyxl
+    (ws._cells, ws._current_row): al subir openpyxl, pasar tests/test_eliminar_filas.py antes de compilar.
     """
     if not filas:
         return
-    filas_ordenadas = sorted(set(filas))
-    rangos = []
-    inicio = anterior = filas_ordenadas[0]
-    for f in filas_ordenadas[1:]:
-        if f == anterior + 1:
-            anterior = f
+    from bisect import bisect_left
+    borrar = sorted(set(filas))
+    a_borrar = set(borrar)
+    nuevas = {}
+    for (fila, col), celda in sorted(ws._cells.items()):
+        if fila in a_borrar:
             continue
-        rangos.append((inicio, anterior))
-        inicio = anterior = f
-    rangos.append((inicio, anterior))
-
-    # Rangos en orden descendente para no desplazar los que faltan por borrar.
-    for inicio_r, fin_r in sorted(rangos, reverse=True):
-        ws.delete_rows(inicio_r, fin_r - inicio_r + 1)
+        nueva_fila = fila - bisect_left(borrar, fila)
+        celda.row = nueva_fila
+        nuevas[(nueva_fila, col)] = celda
+    ws._cells = nuevas
+    ws._current_row = ws.max_row if nuevas else 0
 
 
 # ─────────────────────────────────────────────────────────────────────────────

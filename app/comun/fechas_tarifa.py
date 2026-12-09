@@ -93,20 +93,6 @@ def periodo_a_fechas(texto):
     return None
 
 
-def leer_periodo_tarifa(ruta_tarifa):
-    """El texto de «Periodo:» de la tarifa final (celda C3, la escribe la Acción 4), o "" si no se puede leer."""
-    try:
-        import openpyxl
-        wb = openpyxl.load_workbook(ruta_tarifa, read_only=True, data_only=True)
-        try:
-            valor = wb.active.cell(3, 3).value
-        finally:
-            wb.close()
-        return "" if valor is None else str(valor).strip()
-    except Exception:  # noqa: BLE001 — sin periodo se proponen otras fechas
-        return ""
-
-
 # ── Últimas fechas usadas en este PC ─────────────────────────────────────────────────────────────────
 def ruta_ultimas():
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
