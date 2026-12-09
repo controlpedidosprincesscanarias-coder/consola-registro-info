@@ -109,6 +109,8 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
         self._ruta_resultado   = None
         self._logo_img         = None
         self._build_ui()
+        # (v10.4.70) Errores sin capturar de los hilos y de Tk → consola y RECURSOS/consola_errores.txt
+        self._instalar_registro_de_errores(APP_VERSION)
         self._centrar()
         # (v10.2.50) Inicio de sesión de Catálogo Asignaciones antes de usar la Consola; lo de abajo
         # (_tras_iniciar_sesion) se hace solo si entra.
