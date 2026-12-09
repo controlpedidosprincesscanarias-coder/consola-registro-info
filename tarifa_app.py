@@ -122,6 +122,7 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
     def _tras_iniciar_sesion(self):
         self.log_consola("Sistema iniciado. Listo para operar.", "SISTEMA")
         self.log_consola("Cargando configuraci\xf3n guardada...", "INFO")
+        self._avisos_de_configuracion()
         if self._carpeta_proyecto.get():
             self.log_consola(f"Carpeta PROYECTO: {self._carpeta_proyecto.get()}", "INFO")
             self._actualizar_indicadores_sub()
