@@ -15,9 +15,8 @@ import os
 import tkinter as tk
 from tkinter import messagebox
 import threading
-import time
 from app.comun.tarifa_constants import (
-    C_DARK, C_ACCENT, C_ACCENT2, C_TEXT, C_TEXT_LIGHT, C_MUTED, FONT_SUB,
+    C_DARK, C_ACCENT, C_ACCENT2, C_TEXT_LIGHT, C_MUTED, FONT_SUB,
     FONT_LABEL, FONT_SMALL,
 )
 from app.comun.tarifa_core import (
@@ -34,15 +33,6 @@ from app.comun.sap_helpers import (
     mapa_columnas_catalogo, es_precio_valido, codigo_como_texto,
 )
 
-# URL del worker de Cloudflare que hace de proxy inverso hacia el backend
-# de la app web "Catálogo Asignaciones" (dali-sap-articulos-app). Usada
-# solo por _descargar_catalogo_dali_web() para la descarga automática del
-# catálogo completo (desde el 13 nov 2026 no se usa: se quitaron las preguntas de descarga). Si esta URL
-# cambia algún día (redespliegue del Worker con otro nombre), solo hay
-# que actualizarla aquí.
-# (Hasta nov 2026, en tarifa_app.py.)
-# Desde v10.2.50 la URL está en app/comun/catalogo_web.py (la usa también el envío de cambios a la web).
-from app.comun.catalogo_web import DALI_APP_API_BASE  # noqa: E402
 from app.comun import renombres_proveedor  # noqa: E402
 from app.comun import catalogo_cambios  # noqa: E402
 
@@ -239,8 +229,9 @@ class CatalogoDali:
         """
         Adquiere self._catalogo_lock antes de que cualquiera de los tres
         métodos que escriben catalogo-dali-completo.xlsx empiece a tocar
-        el archivo (_descargar_catalogo_dali_web, _regenerar_catalogo_
-        dali_completo, _actualizar_codigo_proveedor_catalogo). Si el
+        el archivo (_regenerar_catalogo_dali_completo,
+        _actualizar_codigo_proveedor_catalogo; la descarga antigua del catálogo
+        se quitó en la v10.4.70). Si el
         lock ya está ocupado por otra de estas operaciones (p.ej. el
         usuario lanzó Acción 3 mientras el cierre de una transformación
         aún estaba escribiendo el código proveedor de otra tarifa), avisa
@@ -254,261 +245,6 @@ class CatalogoDali:
                 "Esperando a que termine otra operación sobre el catálogo "
                 "DALI completo antes de continuar...", "INFO")
             self._catalogo_lock.acquire(blocking=True)
-
-    def _descargar_catalogo_dali_web(self, email, password):
-        """
-        Wrapper con bloqueo global (ver _adquirir_lock_catalogo_con_aviso):
-        adquiere self._catalogo_lock antes de tocar catalogo-dali-completo.xlsx
-        y lo libera siempre al terminar, delegando en _descargar_catalogo_
-        dali_web_impl() para la lógica real (sin tocarla).
-        """
-        self._adquirir_lock_catalogo_con_aviso()
-        try:
-            return self._descargar_catalogo_dali_web_impl(email, password)
-        finally:
-            self._catalogo_lock.release()
-
-    def _descargar_catalogo_dali_web_impl(self, email, password):
-        """
-        Descarga catalogo-dali-completo.xlsx directamente desde la app
-        web «Catálogo Asignaciones» (POST /auth/login + GET
-        /admin/export-completo, vía DALI_APP_API_BASE), sobrescribiendo
-        RECURSOS/catalogo-dali-completo.xlsx. Autenticación por sesión
-        (cookie), no por token -- se usa un CookieJar para mantenerla
-        entre las dos peticiones.
-
-        Recibe `email`/`password` ya resueltos (ver
-        _obtener_credenciales_dali_app(), que crea una ventana Tkinter y
-        por eso debe llamarse SIEMPRE desde el hilo principal, nunca
-        desde aquí) -- este método hace solo peticiones de red y E/S de
-        fichero, sin tocar Tkinter directamente salvo via self.after(),
-        por lo que es seguro llamarlo desde un hilo de fondo (ver
-        _descargar_catalogo_dali_web_bloqueante(), que es quien realmente
-        lo invoca, en su propio hilo, para no congelar la interfaz
-        mientras esperamos respuesta del servidor).
-
-        Devuelve True si la descarga se completó correctamente, False
-        en cualquier otro caso (credenciales incorrectas, verificación
-        en dos pasos pendiente, sin conexión, permiso insuficiente...)
-        -- siempre dejando un mensaje claro en el log y, si procede, una
-        ventana de aviso, antes de devolver False.
-        """
-        import json as _json
-        import urllib.request as _urlreq
-        import urllib.error as _urlerr
-        import http.cookiejar as _cookiejar
-
-        carpeta = self._carpeta_proyecto.get().strip()
-        if not carpeta:
-            return False
-
-        self.log_consola("Descargando catálogo actualizado desde Catálogo Asignaciones...", "INFO")
-        self.after(0, lambda: self._barra.indeterminate("Descargando catálogo actualizado..."))
-
-        cookie_jar = _cookiejar.CookieJar()
-        opener = _urlreq.build_opener(_urlreq.HTTPCookieProcessor(cookie_jar))
-        # Cloudflare (WAF/Bot Fight Mode) puede rechazar con 403 el
-        # User-Agent por defecto de urllib ("Python-urllib/3.x"),
-        # identificable como tráfico de script -- se sustituye por uno
-        # de navegador normal para que la petición pase igual que la
-        # de cualquier persona usando la app desde Chrome/Edge/Firefox.
-        opener.addheaders = [("User-Agent",
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")]
-
-        # ── 1. Login ────────────────────────────────────────────────
-        try:
-            cuerpo = _json.dumps({"email": email, "password": password}).encode("utf-8")
-            peticion = _urlreq.Request(
-                f"{DALI_APP_API_BASE}/auth/login", data=cuerpo, method="POST",
-                headers={"Content-Type": "application/json"})
-            with opener.open(peticion, timeout=20) as resp:
-                datos_login = _json.loads(resp.read().decode("utf-8"))
-        except _urlerr.HTTPError as e:
-            try:
-                detalle = _json.loads(e.read().decode("utf-8")).get("error", "")
-            except Exception:
-                detalle = ""
-            if e.code in (401, 403):
-                self.log_consola(
-                    f"Login en Catálogo Asignaciones rechazado (HTTP {e.code}"
-                    f"{': ' + detalle if detalle else ''}) — se han borrado las "
-                    f"credenciales guardadas, vuelva a intentarlo.", "ERROR")
-                borrar_credenciales_dali(self.config_data)
-                guardar_config(self.config_data)
-            else:
-                self.log_consola(f"Error al iniciar sesión en Catálogo Asignaciones "
-                                 f"(HTTP {e.code}): {detalle or e.reason}", "ERROR")
-            self.after(0, lambda: self._barra.reset("Descarga cancelada"))
-            return False
-        except Exception as e:
-            self.log_consola(f"No se pudo conectar con Catálogo Asignaciones: {e}", "ERROR")
-            self.after(0, lambda: self._barra.reset("Descarga cancelada"))
-            return False
-
-        if datos_login.get("requiereVerificacion"):
-            self.log_consola(
-                "Catálogo Asignaciones pide un código de verificación (email "
-                "enviado) — inicie sesión una vez desde el navegador para "
-                "completarlo, y vuelva a intentar esta acción después.", "WARN")
-            self.after(0, lambda: self._barra.reset("Descarga cancelada"))
-            self.after(0, lambda: messagebox.showwarning(
-                "Verificación pendiente",
-                "Catálogo Asignaciones ha pedido un código de verificación "
-                "por email (por inactividad prolongada de la cuenta).\n\n"
-                "Inicie sesión una vez desde el navegador para completarlo, "
-                "y vuelva a intentar esta acción después."))
-            return False
-
-        if not datos_login.get("ok"):
-            self.log_consola(
-                f"Login en Catálogo Asignaciones sin éxito: "
-                f"{datos_login.get('error', '(sin detalle)')}", "ERROR")
-            self.after(0, lambda: self._barra.reset("Descarga cancelada"))
-            return False
-
-        # ── 2. Descargar el Excel completo ─────────────────────────────
-        try:
-            peticion = _urlreq.Request(f"{DALI_APP_API_BASE}/admin/export-completo")
-            with opener.open(peticion, timeout=60) as resp:
-                contenido = resp.read()
-        except _urlerr.HTTPError as e:
-            if e.code == 403:
-                self.log_consola(
-                    "Su cuenta no tiene permiso para exportar el catálogo completo "
-                    "en Catálogo Asignaciones — pídaselo al administrador principal.",
-                    "ERROR")
-            else:
-                self.log_consola(f"Error al descargar el catálogo "
-                                 f"(HTTP {e.code}): {e.reason}", "ERROR")
-            self.after(0, lambda: self._barra.reset("Descarga cancelada"))
-            return False
-        except Exception as e:
-            self.log_consola(f"No se pudo descargar el catálogo: {e}", "ERROR")
-            self.after(0, lambda: self._barra.reset("Descarga cancelada"))
-            return False
-
-        # ── 3. Guardar (escritura atómica: fichero temporal + reemplazo) ──
-        # Fix (2026-09-25, error real: WinError 5 Acceso denegado en
-        # os.replace): el archivo destino puede estar bloqueado un
-        # instante por OneDrive sincronizando, un antivirus escaneándolo,
-        # o Excel con el archivo abierto -- un bloqueo casi siempre
-        # transitorio. Se reintenta unas pocas veces con una pequeña
-        # espera antes de dar el guardado por fallido de verdad.
-        try:
-            recursos_path = os.path.join(carpeta, FOLDER_RECURSOS)
-            os.makedirs(recursos_path, exist_ok=True)
-            ruta_final = os.path.join(recursos_path, "catalogo-dali-completo.xlsx")
-            ruta_tmp = ruta_final + ".tmp"
-            with open(ruta_tmp, "wb") as f:
-                f.write(contenido)
-
-            # v10.2.50: sin LISTADO, un código SAP escrito en la Consola y aún no enviado a la web solo está en
-            # el catálogo local: si en el descargado ese artículo no tiene SAP, se conserva el local.
-            if os.path.isfile(ruta_final):
-                try:
-                    from app.comun import catalogo_local
-                    _conservados = catalogo_local.conservar_sap_local(
-                        ruta_tmp, catalogo_local.leer_tabla_sap(ruta_final))
-                    if _conservados:
-                        self.log_consola(
-                            f"  └ {len(_conservados)} artículo(s) sin código SAP en la web conservan el que tenían "
-                            f"en este equipo (pendiente de enviar): "
-                            f"{', '.join(_conservados[:15])}{' …' if len(_conservados) > 15 else ''}", "WARN")
-                except Exception as _e_cons:
-                    self.log_consola(f"  ⚠  No se pudieron comparar los códigos SAP locales con los "
-                                     f"descargados: {_e_cons}", "WARN")
-
-            _INTENTOS_REEMPLAZO = 5
-            _ESPERA_ENTRE_INTENTOS = 1.0  # segundos
-            for _intento in range(1, _INTENTOS_REEMPLAZO + 1):
-                try:
-                    os.replace(ruta_tmp, ruta_final)
-                    break
-                except PermissionError:
-                    if _intento == _INTENTOS_REEMPLAZO:
-                        raise
-                    self.log_consola(
-                        f"  ⚠ catalogo-dali-completo.xlsx está en uso "
-                        f"(OneDrive, antivirus o Excel abierto) -- "
-                        f"reintentando ({_intento}/{_INTENTOS_REEMPLAZO})...",
-                        "WARN")
-                    time.sleep(_ESPERA_ENTRE_INTENTOS)
-        except Exception as e:
-            self.log_consola(f"Catálogo descargado pero no se pudo guardar: {e}", "ERROR")
-            self.after(0, lambda: self._barra.reset("Descarga cancelada"))
-            return False
-
-        self.log_consola(
-            f"  └ catalogo-dali-completo.xlsx actualizado desde Catálogo "
-            f"Asignaciones ({len(contenido):,} bytes).".replace(",", "."), "OK")
-        self.after(0, lambda: self._barra.completado("Catálogo actualizado"))
-        return True
-
-    def _descargar_catalogo_dali_web_bloqueante(self, email, password):
-        """
-        Ejecuta _descargar_catalogo_dali_web(email, password) en un
-        hilo de fondo, mostrando una ventana modal de "Descargando..."
-        mientras tanto, y no devuelve el control hasta que termina --
-        pero SIN congelar la interfaz mientras espera (la GUI sigue
-        respondiendo: la espera se hace con wait_window(), que corre su
-        propio bucle de eventos local, y el hilo se comprueba por
-        sondeo con after() en vez de con join() bloqueante).
-
-        Corrige un bug real (2026-09-20): antes, _descargar_catalogo_
-        dali_web() se llamaba directamente desde el hilo principal --
-        las peticiones de red (hasta 20s+60s de timeout) bloqueaban
-        Tkinter entero, mostrando "(No responde)" en la barra de
-        título de Windows durante toda la espera.
-        """
-        resultado = {"ok": False}
-
-        def _trabajo():
-            resultado["ok"] = self._descargar_catalogo_dali_web(email, password)
-
-        win = tk.Toplevel(self)
-        win.title("Descargando catálogo")
-        win.configure(bg=C_DARK)
-        win.resizable(False, False)
-        win.transient(self)
-        win.protocol("WM_DELETE_WINDOW", lambda: None)  # no cerrable a mano
-        tk.Label(
-            win, text="Descargando catálogo actualizado desde\n"
-                      "Catálogo Asignaciones, espere un momento...",
-            bg=C_DARK, fg=C_TEXT, font=FONT_LABEL, justify="center",
-            padx=36,
-        ).pack(pady=(28, 4))
-        lbl_tiempo = tk.Label(
-            win, text="Llevamos 0s...", width=24,
-            bg=C_DARK, fg=C_MUTED, font=FONT_SMALL, justify="center",
-        )
-        lbl_tiempo.pack(pady=(0, 20))
-        win.update_idletasks()
-        win.grab_set()
-
-        # ── Centrar (mismo patrón que el resto de ventanas del proyecto) ──
-        _w = win.winfo_reqwidth()
-        _h = win.winfo_reqheight()
-        _sw = win.winfo_screenwidth()
-        _sh = win.winfo_screenheight()
-        win.geometry(f"{_w}x{_h}+{(_sw-_w)//2}+{max(60, (_sh-_h)//3)}")
-
-        hilo = threading.Thread(target=_trabajo, daemon=True)
-        _inicio = time.monotonic()
-        hilo.start()
-
-        def _comprobar():
-            if hilo.is_alive():
-                _segundos = int(time.monotonic() - _inicio)
-                lbl_tiempo.config(text=f"Llevamos {_segundos}s... (suele tardar ~1 min)")
-                win.after(150, _comprobar)
-            else:
-                win.grab_release()
-                win.destroy()
-
-        win.after(150, _comprobar)
-        win.wait_window()
-        return resultado["ok"]
 
     def _ejecutar_en_hilo_principal_y_esperar(self, funcion):
         """

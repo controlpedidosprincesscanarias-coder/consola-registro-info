@@ -30,7 +30,7 @@ from app.comun.credenciales import (
 # ─── Versión de la aplicación ────────────────────────────────────────────────
 APP_VERSION = "v 10.4.00"   # ← salto de versión: si es mayor que todas las Releases, la compilación la usa tal cual (compilacion/version.py)
 
-# DALI_APP_API_BASE (URL del Worker de Catálogo Asignaciones) vive en app/principal/catalogo_dali.py.
+# DALI_APP_API_BASE (URL del Worker de Catálogo Asignaciones) vive en app/comun/catalogo_web.py.
 # ─────────────────────────────────────────────────────────────────────────────
 from app.comun.estado_web import EstadoConexion
 from app.comun.bloqueo_catalogo import BloqueoCatalogo
@@ -45,7 +45,6 @@ from app.principal.accion_tarifa import AccionesTarifa
 from app.principal.publicar_catalogo_web import PublicarCatalogoWeb
 from app.principal.accion_asignar_sap import AccionAsignarSap
 from app.principal.accion_rinfo_expres import AccionRinfoExpres
-from app.principal.catalogo_dali import DALI_APP_API_BASE  # noqa: F401
 
 
 # (nov 2026, etapa 4) Los métodos de App están repartidos por temas en app/principal/ (mixins):
