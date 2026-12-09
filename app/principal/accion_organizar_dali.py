@@ -187,7 +187,6 @@ class AccionOrganizarDali:
                     ruta_htm=ruta_htm if _origen == articulos_htm.HTM else None)
 
                 df_final          = _resultado["df_final"]
-                df1               = _resultado["df1"]
                 _ultimo_cod_art1  = _resultado["ultimo_cod_art1"]
                 _incidencias_dup  = _resultado["incidencias_dup"]
                 output_cols       = _resultado["output_cols"]

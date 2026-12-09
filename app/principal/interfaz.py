@@ -344,8 +344,6 @@ class InterfazApp:
         _ACC_BG    = "#04090F"
         _SAP_BG    = "#0A4A7A"
         _SAP_HOV   = "#0D5F9A"
-        _WIP_BG    = "#1E1A2E"
-        _WIP_FG    = "#5A4A7A"
 
         frm_accesos = tk.Frame(right, bg=_ACC_BG)
         frm_accesos.pack(fill="x", side="bottom")

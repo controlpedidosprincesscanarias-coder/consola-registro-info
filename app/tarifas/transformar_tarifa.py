@@ -207,7 +207,6 @@ def _detectar_formato(src) -> dict:
     Si está vacía y F2 col 5 tiene valor → Formato B.
     """
     val_col4 = _celda(src, 2, 4)
-    val_col5 = _celda(src, 2, 5)
 
     if val_col4 not in ("", None):
         return {

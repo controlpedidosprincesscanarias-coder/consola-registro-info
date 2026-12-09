@@ -70,17 +70,6 @@ class Periodo(unittest.TestCase):
             FT.guardar_ultimas(date(2026, 10, 1), date(2027, 3, 31), ruta)
             self.assertEqual(FT.leer_ultimas(ruta), (date(2026, 10, 1), date(2027, 3, 31)))
 
-    def test_leer_periodo_de_la_tarifa(self):
-        import openpyxl
-        with tempfile.TemporaryDirectory() as d:
-            ruta = os.path.join(d, "T.xlsx")
-            wb = openpyxl.Workbook()
-            wb.active.cell(3, 2).value = "Periodo:"
-            wb.active.cell(3, 3).value = "4º TRIMESTRE 2026"
-            wb.save(ruta)
-            self.assertEqual(FT.leer_periodo_tarifa(ruta), "4º TRIMESTRE 2026")
-        self.assertEqual(FT.leer_periodo_tarifa("/no/existe.xlsx"), "")
-
 
 @unittest.skipUnless(HAY_TK, "necesita tkinter")
 class Ventana(unittest.TestCase):

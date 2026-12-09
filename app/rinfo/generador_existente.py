@@ -1144,7 +1144,6 @@ class GeneradorDesdeExistente:
             [(reg_info, tipo_reg, desc_cat, org_comp, centro, material,
               txt_mat, grp_art), ...]
         """
-        COL_AN_BORRADO = 40   # AN — «Organización de compras marcada para borrado»
 
         if self.HOJA_2 not in wb.sheetnames:
             _log(self._parent,
@@ -2198,7 +2197,6 @@ class GeneradorDesdeExistente:
         # Antes definidas aquí mismo; consolidadas en sap_helpers.py
         # (lógica pura, sin dependencias de self/wb/ws).
         _clave_pir_h3 = clave_pir_h3
-        _mat_de_clave = material_de_clave_pir
 
         # ── Punto D: guardar TODOS los períodos heredados por clave PIR ──────
         #
@@ -3697,7 +3695,6 @@ class GeneradorDesdeExistente:
             ws_h3_baja = wb[self.HOJA_3]
             COL_Y_H3 = 25    # Y  — «Indicador borrado»
             COL_J_H3 = 10    # J  — «Fin validez»
-            COL_I_H3 =  9    # I  — «Inicio validez»
 
             # ── Calcular fecha de cierre: día anterior al inicio de la nueva tarifa.
             # Si _fecha_inicio no se puede parsear, se usa ayer como fallback seguro.
@@ -4076,8 +4073,6 @@ class GeneradorDesdeExistente:
 
         ws_h2 = wb[self.HOJA_2]
         ws_h1 = wb[self.HOJA_PRINCIPAL]
-
-        COL_AN_BORRADO = 40
 
         # Última fila de H2 con dato (para añadir al final)
         ultima_fila_h2 = 1
