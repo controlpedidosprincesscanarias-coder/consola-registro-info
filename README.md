@@ -134,4 +134,6 @@ python -m unittest discover -s tests -v
 | `app/comun/catalogo_web.py`, `app/principal/publicar_catalogo_web.py`, `app/ui/ventana_publicar_catalogo.py` | Envío de los cambios a Catálogo Asignaciones (v10.2.50) |
 | `build_exe.py`, `compilacion/`, `.github/workflows/compilar.yml` | Compilación (en GitHub, con versión automática) |
 | `COMPILAR_TARIFA.bat`, `_bat_helper.py` | Compilación local en Windows |
-| `HISTORIAL_REORGANIZACION_RINFO.md` | Historial de cambios y próximos pasos |
+| `HISTORIAL_REORGANIZACION_RINFO.md` | Historial de cambios y próximos pasos (desde la sección 42; las 1 a 41, de agosto a octubre de 2026, en `docs/archivo/HISTORIAL_RINFO_hasta_octubre_2026.md`) |
+| `docs/FUNCIONAMIENTO.md` | Cómo funciona cada parte de la Consola (qué hace, dónde está, decisiones y pruebas), con la numeración antigua y la nueva de las acciones |
+| `app/comun/tareas_tk.py` | Las tareas programadas de cada ventana se cancelan solas al cerrarla (v10.4.76) |
