@@ -13,6 +13,11 @@
 #   - destino «borrador»: además crea una Release en BORRADOR con el .exe y el .sha256 y las novedades
 #     (los PR fusionados desde la Release anterior). Se publica a mano con «Publish release».
 # Antes de compilar se pasan todas las pruebas (tests/).
+# (v10.4.76) Las acciones de GitHub van fijadas por su commit (la etiqueta, en el comentario): una etiqueta se
+# puede mover y así nadie puede cambiar lo que se ejecuta aquí. Para subir una, poner el commit de la versión nueva.
+# (v10.4.76) Firma del .exe: si el repositorio tiene los secretos FIRMA_PFX_BASE64 (el certificado .pfx en base64)
+# y FIRMA_PFX_CLAVE, se firma con signtool y sello de tiempo antes de calcular el .sha256; sin ellos se compila
+# como siempre, sin firmar, y se dice en el registro del workflow.
 name: Compilar Consola Registro Info
 
 on:
@@ -46,9 +51,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.12"
 
@@ -87,12 +92,43 @@ jobs:
           $exe = "dist\TARIFA_Finder.exe"
           if (-not (Test-Path $exe)) { throw "No se generó $exe" }
           "{0:N1} MB" -f ((Get-Item $exe).Length / 1MB)
+
+      - name: Firmar el ejecutable (si hay certificado)
+        shell: pwsh
+        env:
+          FIRMA_PFX_BASE64: ${{ secrets.FIRMA_PFX_BASE64 }}
+          FIRMA_PFX_CLAVE: ${{ secrets.FIRMA_PFX_CLAVE }}
+        run: |
+          if (-not $env:FIRMA_PFX_BASE64 -or -not $env:FIRMA_PFX_CLAVE) {
+            "Sin certificado (secretos FIRMA_PFX_BASE64 y FIRMA_PFX_CLAVE): el .exe va sin firmar, como hasta ahora."
+            exit 0
+          }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "No se encontró signtool.exe" }
+          $pfx = Join-Path $env:RUNNER_TEMP "firma.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:FIRMA_PFX_BASE64))
+            & $signtool.FullName sign /f $pfx /p $env:FIRMA_PFX_CLAVE /fd sha256 /tr http://timestamp.digicert.com /td sha256 `
+              /d "Consola Registro Info SAP" "dist\TARIFA_Finder.exe"
+            if ($LASTEXITCODE -ne 0) { throw "signtool no pudo firmar el .exe" }
+            & $signtool.FullName verify /pa /v "dist\TARIFA_Finder.exe"
+            if ($LASTEXITCODE -ne 0) { throw "La firma del .exe no se pudo comprobar" }
+            "Ejecutable firmado."
+          } finally {
+            Remove-Item $pfx -ErrorAction SilentlyContinue
+          }
+
+      - name: Calcular el SHA-256
+        shell: pwsh
+        run: |
+          $exe = "dist\TARIFA_Finder.exe"
           $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
           "$hash  TARIFA_Finder.exe" | Out-File -Encoding ascii "$exe.sha256"
           Get-Content "$exe.sha256"
 
       - name: Guardar el ejecutable como descarga
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
         with:
           name: TARIFA_Finder_${{ steps.version.outputs.version }}
           path: |
