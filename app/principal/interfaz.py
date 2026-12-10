@@ -28,6 +28,7 @@ from app.comun.tarifa_core import (
     buscar_tarifa, listar_xls, ConsolaLog, CanvasProgressBar, abrir_con_su_programa,
 )
 from app.comun import incompletos
+from app.comun.selector_fecha import fecha_cabecera
 from app.comun import errores
 from app.ui.tarifa_dialogs import (
     VentanaSeleccionXLS, VentanaCrearProyecto,
@@ -60,7 +61,7 @@ class InterfazApp:
         now = datetime.now()
         try:
             self._lbl_clock.config(text=now.strftime("%H:%M:%S"))
-            self._lbl_clock_date.config(text=now.strftime("%A, %d %b %Y").upper())
+            self._lbl_clock_date.config(text=fecha_cabecera(now))
         except Exception:  # noqa: BLE001 — reloj de la cabecera: con la ventana cerrándose no hay dónde pintarlo
             pass
         self.after(1000, self._tick_clock)

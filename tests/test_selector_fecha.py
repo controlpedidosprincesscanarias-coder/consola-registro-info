@@ -37,6 +37,26 @@ class Logica(unittest.TestCase):
 
 
 @unittest.skipUnless(HAY_TK, "necesita tkinter")
+class FechaCabecera(unittest.TestCase):
+    """La fecha de la cabecera sale en español, sea cual sea el idioma de Windows (v10.4.78)."""
+
+    def test_en_espanol(self):
+        from datetime import datetime
+        from app.comun.selector_fecha import fecha_cabecera
+        self.assertEqual(fecha_cabecera(datetime(2026, 12, 10, 14, 26)), "JUEVES, 10 DIC 2026")
+        self.assertEqual(fecha_cabecera(date(2027, 1, 3)), "DOMINGO, 03 ENE 2027")
+        self.assertEqual(fecha_cabecera(date(2026, 9, 2)), "MIÉRCOLES, 02 SEP 2026")
+        self.assertEqual(fecha_cabecera(date(2026, 8, 1)), "SÁBADO, 01 AGO 2026")
+
+    def test_la_cabecera_no_depende_del_idioma_del_sistema(self):
+        ruta = os.path.join(os.path.dirname(__file__), "..", "app", "principal", "interfaz.py")
+        with open(ruta, encoding="utf-8") as f:
+            codigo = f.read()
+        self.assertNotIn("%A", codigo)
+        self.assertNotIn("%b", codigo)
+        self.assertIn("fecha_cabecera(now)", codigo)
+
+
 class VentanaFechas(unittest.TestCase):
     def setUp(self):
         try:

@@ -1396,6 +1396,15 @@ Puntos (4), (2) y (5) de lo que quedaba de la auditoría (sección 139), cada un
 
 ---
 
+## 143. Fecha de la cabecera en español (10 dic 2026, próxima compilación: v10.4.78) — PR en GitHub
+
+- **Error que ya estaba:** la fecha de la cabecera, debajo de la hora, salía en inglés en Windows («THURSDAY, 10 DEC 2026»), porque se escribía con `strftime("%A, %d %b %Y")`, que depende del idioma del sistema. Visto en la v10.4.76 ya publicada.
+- **Cambio:** `selector_fecha.fecha_cabecera` (junto a los meses en español que ya tenía el calendario) la escribe siempre en español, sin tocar el idioma del sistema: «JUEVES, 10 DIC 2026». `InterfazApp._tick_clock` la usa.
+- **Pruebas:** 2 nuevas en `tests/test_selector_fecha.py` (días con tilde, ceros a la izquierda, y que la cabecera ya no use `%A` / `%b`). Total: 639 (1 se salta), en verde en Linux con Xvfb.
+- **No probado:** en Windows (solo es texto; se verá en la cabecera al abrir la v10.4.78).
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - **Auditoría del 9 dic 2026 (sección 139):** hecha. (1) v10.4.72 (sección 140); (3) v10.4.74 (sección 141); (2), (4) y (5) v10.4.76 (sección 142). Queda: comprar un certificado de firma de código y ponerlo en los secretos `FIRMA_PFX_BASE64` / `FIRMA_PFX_CLAVE` (decisión de Víctor); con el `.exe` firmado, se podría además comprobar la firma en la actualización automática. Si se quiere, repartir `accion_tarifa.py` (~1.900 líneas) como el generador.
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). ~~Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO~~ hecho (sección 138, v10.4.68).
