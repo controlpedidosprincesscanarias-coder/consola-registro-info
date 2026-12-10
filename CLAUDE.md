@@ -164,7 +164,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 ```bash
 python -m unittest discover -s tests -v
 ```
-- 637 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
+- 639 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
 - Dependencias para probar: `pandas openpyxl xlrd pillow psutil python-calamine`. Para compilar, además `pyinstaller pywin32`.
 - Código muerto: `vulture tarifa_app.py app --min-confidence 60`, comprobando cada resultado con `grep` (también en cadenas) antes de quitar nada.
 - Nada de `shell=True` en `app/` (lo vigila `tests/test_errores.py`): para abrir un archivo, `abrir_con_su_programa`.

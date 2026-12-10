@@ -24,6 +24,18 @@ DIAS = ("L", "M", "X", "J", "V", "S", "D")
 _RE = re.compile(r"^\s*(\d{1,2})[-./, ]?(\d{1,2})[-./, ]?(\d{4})\s*$")
 
 
+DIAS_SEMANA = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+
+def fecha_cabecera(d):
+    """date/datetime → «JUEVES, 10 DIC 2026» (fecha de la cabecera, v10.4.78).
+
+    Antes se hacía con strftime("%A, %d %b %Y"), que depende del idioma del sistema y en Windows salía en
+    inglés («THURSDAY, 10 DEC 2026»). Así sale siempre en español, sin tocar el locale.
+    """
+    return f"{DIAS_SEMANA[d.weekday()]}, {d.day:02d} {MESES[d.month - 1][:3]} {d.year}".upper()
+
+
 def formatear(d):
     """date → «dd.mm.aaaa» (el formato que se pega en el RINFO)."""
     return d.strftime("%d.%m.%Y")
