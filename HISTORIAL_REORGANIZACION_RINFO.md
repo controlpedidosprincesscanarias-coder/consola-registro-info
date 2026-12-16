@@ -1403,6 +1403,16 @@ Puntos (4), (2) y (5) de lo que quedaba de la auditoría (sección 139), cada un
 - **Pruebas:** 2 nuevas en `tests/test_selector_fecha.py` (días con tilde, ceros a la izquierda, y que la cabecera ya no use `%A` / `%b`). Total: 639 (1 se salta), en verde en Linux con Xvfb.
 - **No probado:** en Windows (solo es texto; se verá en la cabecera al abrir la v10.4.78).
 
+## 144. RINFO exprés: «Crear desde cero» con un artículo sin proveedor asignado en DALI (16 dic 2026, próxima compilación: v10.4.80) — PR en GitHub
+
+Víctor, con captura del RINFO exprés de 10101644: «no me deja avanzar desde cero». El aviso decía «Para crearlo desde cero, todos los materiales tienen que ser del mismo proveedor en el catálogo (no tienen proveedor)» y el botón salía apagado: su artículo DALI no tiene Proveedor Asignado.
+
+- Desde la v10.4.10 el proveedor SAP se elige en la ventana (y desde la v10.4.14, por su código), así que el de DALI solo servía para proponerlo. Ahora, sin proveedor en DALI, `_rx_datos_desde_cero` sigue: sin candidatos (comparar con un nombre vacío daba una lista sin sentido), sin buscar el teléfono en una TARIFA (con nombre vacío podría coger cualquiera) y la ventana dice «Sin proveedor asignado en DALI: escribe el código SAP del proveedor». Sin elegirlo no se genera, como siempre; al elegirlo se busca su teléfono.
+- El precio no pasa al catálogo (no hay Proveedor Asignado con el que casarlo; se dice en la consola). Con materiales de **varios** proveedores en DALI sigue sin dejar.
+- Manual: el párrafo del RINFO exprés desde cero.
+- **Pruebas:** la búsqueda con un artículo sin proveedor (`cero` con lista vacía y sin teléfono) y la ventana (el botón se puede pulsar, pide el código y con él deja seguir). Total: 641.
+- **No probado:** en Windows con el 10101644 real.
+
 ---
 
 ## Próximos pasos, en orden de prioridad
