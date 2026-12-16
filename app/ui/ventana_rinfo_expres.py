@@ -315,7 +315,8 @@ class VentanaRinfoExpres(tk.Toplevel):
         if modo_cero:
             self._lbl_purchasing.config(
                 text="🆕 Registro Info nuevo, desde cero · proveedor en el catálogo: "
-                     f"{self._datos.get('proveedor_dali') or self._datos.get('nombre', '')}", fg="#1A7A40")
+                     f"{self._datos.get('proveedor_dali') or self._datos.get('nombre') or 'sin proveedor asignado en DALI'}",
+                fg="#1A7A40")
             self._frm_tel.pack(side="left")
             self._var_tel.set(self._datos.get("telefono", ""))
             self._preparar_proveedor()
@@ -332,7 +333,10 @@ class VentanaRinfoExpres(tk.Toplevel):
         elegido = self._datos.get("proveedor_elegido")
         self._var_prov.set(list(self._opciones_prov)[elegido] if elegido is not None and lista else "")
         self._var_cod_prov.set("")
-        if not lista:
+        if not self._datos.get("proveedor_dali"):     # (v10.4.66) el artículo no tiene proveedor en DALI
+            self._lbl_prov.config(text="Sin proveedor asignado en DALI: escribe el código SAP del proveedor",
+                                  fg=C_ERROR)
+        elif not lista:
             self._lbl_prov.config(text="Ninguno parecido: escribe su código SAP", fg=C_ERROR)
         elif elegido is None:
             self._lbl_prov.config(text="Hay varios parecidos: elige el bueno o escribe su código", fg=C_ERROR)

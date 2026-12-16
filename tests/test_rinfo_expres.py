@@ -395,6 +395,37 @@ class Accion7(unittest.TestCase):
         self.assertEqual(cero["telefono"], "928123456")
         self.assertIn(("OTRO PROVEEDOR SA", "1001111"), cero["proveedores_sap"])     # para elegir por código
 
+    def test_desde_cero_sin_proveedor_en_dali_se_elige_por_codigo(self):
+        """(v10.4.66, caso real 10101644) El artículo no tiene Proveedor Asignado en DALI: «Crear desde cero» sigue
+        disponible y el proveedor SAP se elige en la ventana por su código."""
+        from app.principal.accion_rinfo_expres import AccionRinfoExpres
+        from tests.test_catalogo_local import crear_catalogo
+        with tempfile.TemporaryDirectory() as d:
+            tarifas, recursos = os.path.join(d, "TARIFAS"), os.path.join(d, "RECURSOS")
+            os.makedirs(tarifas)
+            crear_catalogo(os.path.join(recursos, "catalogo-dali-completo.xlsx"), [
+                {"clave": 10003, "cod_sap": 10101644, "desc_sap": "GUANTE NITRILO M", "unidad_sap": "CJ",
+                 "activo": "SI"}])
+            crear_purchasing(os.path.join(recursos, "Purchasing Info Records.xlsx"))
+            wb = openpyxl.Workbook()
+            wb.active.append(["SUMINISTROS DEMO SL", "1009999"])
+            wb.save(os.path.join(recursos, "Proveedores.xlsx"))
+            wb = openpyxl.Workbook()                       # una TARIFA cualquiera: no se coge su teléfono
+            wb.active.title = "TARIFA"
+            wb.active["C2"], wb.active["B4"], wb.active["C4"] = "OTRO DEMO SL", "Teléfono:", "928000000"
+            wb.save(os.path.join(tarifas, "OTRO DEMO SL [01-10-2026].xlsx"))
+            app = object.__new__(AccionRinfoExpres)
+            app._rx_carpeta = d
+            r = app._rx_buscar(["10101644"])
+        self.assertEqual(r["motivo_sin_cero"], "")
+        cero = r["cero"]
+        self.assertEqual(cero["proveedor_dali"], "")
+        self.assertEqual(cero["candidatos_proveedor"], [])
+        self.assertIsNone(cero["proveedor_elegido"])
+        self.assertEqual(cero["telefono"], "")
+        self.assertIn(("SUMINISTROS DEMO SL", "1009999"), cero["proveedores_sap"])
+        self.assertEqual(RX.proveedor_por_codigo(cero["proveedores_sap"], "1009999"), ("SUMINISTROS DEMO SL", "1009999"))
+
     def test_sin_purchasing_ofrece_desde_cero_o_dice_por_que_no(self):
         from app.principal.accion_rinfo_expres import AccionRinfoExpres
         with tempfile.TemporaryDirectory() as d:
@@ -684,6 +715,46 @@ class ProveedorPorCodigo(unittest.TestCase):
             self.assertIn("no está en Proveedores.xlsx", v._lbl_prov.cget("text"))
             _pet, errores, _a = v.peticion()
             self.assertIn("Elige el proveedor SAP.", errores)
+            if v._pendiente:
+                v.after_cancel(v._pendiente)
+            v.destroy()
+        finally:
+            root.destroy()
+
+    @unittest.skipUnless(HAY_TK and _hay_pantalla(), "necesita tkinter y pantalla")
+    def test_en_la_ventana_sin_proveedor_en_dali(self):
+        """(v10.4.66, caso real 10101644) Sin Proveedor Asignado en DALI: «Crear desde cero» se puede pulsar y pide el
+        código SAP del proveedor; con él, deja seguir."""
+        import tkinter as tk
+        from app.ui.ventana_rinfo_expres import VentanaRinfoExpres
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            datos = {"sin_registro": ["10101644"], "nombre": "", "detalle": {}, "motivo_sin_cero": "",
+                     "cero": {"detalle": {"10101644": {"texto": "GUANTE NITRILO M", "um": "CJ", "precio_ref": None,
+                                                       "centros": [], "periodos": {}, "dali": "10003",
+                                                       "cod_prov": ""}},
+                              "nombre": "", "proveedor": "", "telefono": "", "proveedor_dali": "",
+                              "candidatos_proveedor": [], "proveedor_elegido": None,
+                              "proveedores_sap": [("SUMINISTROS DEMO SL", "1009999")]}}
+            v = VentanaRinfoExpres(root, lambda c: datos, lambda pet: None, hoy=HOY, texto_inicial="10101644")
+            v.update()
+            v.mostrar(datos)
+            v.update()
+            cero = None
+            pila = list(v.winfo_children())
+            while pila:
+                w = pila.pop()
+                pila.extend(w.winfo_children())
+                if isinstance(w, tk.Button) and "Crear desde cero" in w.cget("text"):
+                    cero = w
+            self.assertEqual(str(cero.cget("state")), "normal")
+            cero.invoke()
+            v.update()
+            self.assertIn("Sin proveedor asignado en DALI", v._lbl_prov.cget("text"))
+            self.assertIsNone(v.proveedor_elegido())
+            v._var_cod_prov.set("1009999")
+            self.assertEqual(v.proveedor_elegido(), ("SUMINISTROS DEMO SL", "1009999"))
             if v._pendiente:
                 v.after_cancel(v._pendiente)
             v.destroy()

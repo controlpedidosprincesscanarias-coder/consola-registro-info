@@ -116,12 +116,13 @@ class AccionRinfoExpres:
                 "buscar: del artículo salen el IGIC, el grupo de compras, la descripción y la unidad que pide SAP.")
             return salida
         proveedores = {i["proveedor"] for i in encontrados.values() if i["proveedor"]}
-        if len(proveedores) != 1:
+        if len(proveedores) > 1:
             salida["motivo_sin_cero"] = ("Para crearlo desde cero, todos los materiales tienen que ser del mismo "
-                                         "proveedor en el catálogo" + (f" (hay {len(proveedores)})." if proveedores
-                                                                        else " (no tienen proveedor)."))
+                                         f"proveedor en el catálogo (hay {len(proveedores)}).")
             return salida
-        prov_dali = proveedores.pop()
+        # (v10.4.66, caso real 10101644, 16 dic 2026: «no me deja avanzar desde cero») Si el artículo no tiene
+        # Proveedor Asignado en DALI, se sigue igual: el proveedor SAP se elige en la ventana por su código.
+        prov_dali = proveedores.pop() if proveedores else ""
         salida["nombre"] = prov_dali
         recursos = os.path.join(carpeta, FOLDER_RECURSOS)
         if not os.path.isfile(os.path.join(recursos, ARCHIVO_TEMPLATE)):
@@ -143,11 +144,12 @@ class AccionRinfoExpres:
                     wb.close()
             except Exception:  # noqa: BLE001
                 filas_prov = []
-        cand = RX.candidatos_proveedor(filas_prov, prov_dali, _similitud, UMBRAL_SIMILITUD)
+        cand = (RX.candidatos_proveedor(filas_prov, prov_dali, _similitud, UMBRAL_SIMILITUD) if prov_dali
+                else {"lista": [], "elegido": None})      # sin proveedor en DALI no hay con qué comparar
         elegido = cand["lista"][cand["elegido"]] if cand["elegido"] is not None else None
         nombre_sap, codigo_sap = (elegido[1], elegido[2]) if elegido else (prov_dali, "")
         telefono = ""
-        ultima = RX.ultima_tarifa_de(os.path.join(carpeta, FOLDER_TARIFAS), prov_dali)
+        ultima = RX.ultima_tarifa_de(os.path.join(carpeta, FOLDER_TARIFAS), prov_dali) if prov_dali else None
         if ultima:
             from app.comun import datos_tarifa as DT
             try:
