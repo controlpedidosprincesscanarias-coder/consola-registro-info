@@ -1415,6 +1415,18 @@ Víctor, con captura del RINFO exprés de 10101644: «no me deja avanzar desde c
 
 ---
 
+## 145. La ventana de equivalencias, siempre delante de la Consola (21 dic 2026, próxima compilación: v10.4.82) — PR en GitHub
+
+Caso real (v10.4.80, CADELSA CIA. ALIM. DE EXCL. LOGISTICA SA): tras la Acción 3 con el [INCOMPLETO], la barra decía «Revisa las equivalencias en su ventana…», pero la ventana no se veía y la Consola «no avanzaba». Según el log, la ventana tenía ya todos los datos a los 2 s (279 artículos, 274 con equivalencia). Estaba detrás de la Consola maximizada y, como es modal (`grab`), bloqueaba la Consola. Salió al cambiar el tamaño de la Consola, unos minutos después.
+
+- `VentanaEquivalencias`: `transient(parent)` antes de `deiconify` (antes, después), y `traer_delante()` (la saca si está minimizada u oculta, `lift` y `focus_force`) al salir y al completarse con los datos del catálogo.
+- `AccionesTarifa._eq_enganchar_consola`: mientras la ventana esté abierta, al activar, restaurar o pulsar la Consola (`<FocusIn>`, `<Map>`, `<Button-1>`) la ventana vuelve delante (`_eq_traer_delante`). Se engancha una sola vez.
+- No cambia ninguna pantalla: el manual no se regenera.
+- **Pruebas:** `TestSiempreDelante` (hija de la Consola, delante al completarse, sale si estaba oculta, vuelve delante al activar la Consola y no hace nada cerrada, enganche una sola vez). Total: 646.
+- **No probado:** en Windows con la Consola maximizada (el caso real). La causa exacta de que Windows la dejara detrás no se ha podido reproducir en Linux.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - **Auditoría del 9 dic 2026 (sección 139):** hecha. (1) v10.4.72 (sección 140); (3) v10.4.74 (sección 141); (2), (4) y (5) v10.4.76 (sección 142). Queda: comprar un certificado de firma de código y ponerlo en los secretos `FIRMA_PFX_BASE64` / `FIRMA_PFX_CLAVE` (decisión de Víctor); con el `.exe` firmado, se podría además comprobar la firma en la actualización automática. Si se quiere, repartir `accion_tarifa.py` (~1.900 líneas) como el generador.
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). ~~Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO~~ hecho (sección 138, v10.4.68).
