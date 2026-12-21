@@ -557,3 +557,70 @@ class TestCargaPorPartes(unittest.TestCase):
             v.update()
         self.assertFalse(v.pintando())
         self.assertEqual(len(v._filas_visibles()), 200)
+
+
+@unittest.skipUnless(HAY_TK, "sin tkinter")
+class TestSiempreDelante(unittest.TestCase):
+    """(v10.4.82, caso real: CADELSA, 21 dic 2026) La ventana quedó detrás de la Consola maximizada y la Consola
+    parecía colgada. Es hija de la Consola desde que sale, vuelve delante al completarse y al activar la Consola."""
+
+    def setUp(self):
+        self.root = tk.Tk()
+        self.root.geometry("200x100+0+0")
+
+    def tearDown(self):
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
+        gc.collect()
+
+    def _ventana(self, **kw):
+        from app.ui.ventana_equivalencias import VentanaEquivalencias
+        return VentanaEquivalencias(self.root, EQ.filas_ventana([(30168, "10100001", "LECHUGA", "KG")], {}), **kw)
+
+    def test_hija_de_la_consola(self):
+        v = self._ventana()
+        self.assertEqual(str(v.transient()), str(self.root))
+        self.assertEqual(v.state(), "normal")
+
+    def test_al_completarse_vuelve_delante(self):
+        v = self._ventana(cargando=True)
+        llamadas = []
+        v.traer_delante = lambda: llamadas.append(1)
+        v.completar(EQ.filas_ventana([(30168, "10100001", "LECHUGA", "KG")], {}))
+        self.assertEqual(llamadas, [1])
+
+    def test_traer_delante_la_saca_si_estaba_oculta(self):
+        v = self._ventana()
+        v.withdraw()
+        v.traer_delante()
+        self.assertEqual(v.state(), "normal")
+
+    def test_al_activar_la_consola_vuelve_delante(self):
+        from app.principal.accion_tarifa import AccionesTarifa
+        app = object.__new__(AccionesTarifa)
+        llamadas = []
+
+        class VentanaFalsa:
+            def winfo_exists(self):
+                return True
+
+            def traer_delante(self):
+                llamadas.append(1)
+        app._ventana_equivalencias = VentanaFalsa()
+        app.after_idle = lambda fn: fn()
+        app._eq_traer_delante()
+        self.assertEqual(llamadas, [1])
+        app._ventana_equivalencias = None          # cerrada: no hace nada
+        app._eq_traer_delante()
+        self.assertEqual(llamadas, [1])
+
+    def test_el_enganche_de_la_consola_se_pone_una_vez(self):
+        from app.principal.accion_tarifa import AccionesTarifa
+        app = object.__new__(AccionesTarifa)
+        enganches = []
+        app.bind = lambda ev, fn, add=None: enganches.append(ev)
+        app._eq_enganchar_consola()
+        app._eq_enganchar_consola()
+        self.assertEqual(sorted(enganches), ["<Button-1>", "<FocusIn>", "<Map>"])
