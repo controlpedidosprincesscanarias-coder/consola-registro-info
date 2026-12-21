@@ -66,12 +66,29 @@ class VentanaEquivalencias(tk.Toplevel):
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         w, h = min(1240, sw - 40), min(760, sh - 80)
         self.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(5, (sh - h) // 4)}")
-        self.deiconify()
+        # (v10.4.82, caso real: CADELSA, 21 dic 2026) La ventana quedó detrás de la Consola maximizada y la Consola
+        # parecía colgada (la ventana tiene el grab). Ahora es hija de la Consola antes de salir (transient antes de
+        # deiconify) y vuelve delante al completarse y cada vez que se activa la Consola (App._abrir_ventana_equivalencias).
         try:
             self.transient(parent)
+        except tk.TclError:
+            pass
+        self.deiconify()
+        self.traer_delante()
+        try:
+            self.grab_set()
+        except tk.TclError:
+            pass
+
+    def traer_delante(self):
+        """(v10.4.82) Pone la ventana delante de la Consola (y la saca si estaba minimizada u oculta)."""
+        try:
+            if not self.winfo_exists():
+                return
+            if self.state() in ("iconic", "withdrawn"):
+                self.deiconify()
             self.lift()
             self.focus_force()
-            self.grab_set()
         except tk.TclError:
             pass
 
@@ -89,6 +106,7 @@ class VentanaEquivalencias(tk.Toplevel):
         self._cargando = False
         self._poner_filas(filas)
         self._refrescar()
+        self.traer_delante()          # (v10.4.82) por si mientras cargaba se puso otra ventana delante
 
     def error_de_carga(self, mensaje):
         """(v10.4.64) No se ha podido leer el catálogo: la ventana se queda solo para consultar y continuar."""

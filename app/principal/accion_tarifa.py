@@ -1841,6 +1841,30 @@ class AccionesTarifa:
         self._eq_barra_rotular("Revisa las equivalencias en su ventana…")
         self._ventana_equivalencias = VentanaEquivalencias(self, filas, ruta_tarifa=ruta_tarifa, al_cerrar=al_cerrar,
                                                            cargando=cargando)
+        self._eq_enganchar_consola()
+
+    def _eq_enganchar_consola(self):
+        """(v10.4.82, caso real: CADELSA, 21 dic 2026: la ventana quedó detrás de la Consola maximizada y la Consola
+        «no avanzaba») Mientras la ventana de equivalencias está abierta, al activar o restaurar la Consola la ventana
+        vuelve delante. Se engancha una sola vez."""
+        if getattr(self, "_eq_consola_enganchada", False):
+            return
+        self._eq_consola_enganchada = True
+        try:
+            for evento in ("<FocusIn>", "<Map>", "<Button-1>"):
+                self.bind(evento, self._eq_traer_delante, add="+")
+        except (tk.TclError, AttributeError):    # sin ventana (pruebas con object.__new__)
+            self._eq_consola_enganchada = False
+
+    def _eq_traer_delante(self, _evento=None):
+        v = getattr(self, "_ventana_equivalencias", None)
+        if v is None:
+            return
+        try:
+            if v.winfo_exists():
+                self.after_idle(v.traer_delante)
+        except tk.TclError:
+            pass
 
     def _guardar_equivalencias_tarifa(self, ruta_cat, cambios):
         """(En un hilo) Escribe las equivalencias cambiadas en el catálogo y las fija en Catálogo Asignaciones. Si la
