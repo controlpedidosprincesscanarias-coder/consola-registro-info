@@ -84,7 +84,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 - Datos reales (tarifas, Purchasing, listados `.xls`/`.xlsx`, logs) **nunca** al repositorio.
 
 ## Forma de trabajar con Víctor (común a todas las aplicaciones)
-> Esta sección es **la misma en los siete `CLAUDE.md`**: Control Pedidos, chat (`control-pedidos-chat`), chat móvil (`chat-movil-princess`), Organizador, Catálogo Asignaciones (`dali-sap-articulos-app`), Activo Operacional y Consola Registro Info. Si cambia, se cambia igual en todos (decisión de Víctor, 18 nov 2026). Lo propio de cada aplicación está en el resto de este archivo y manda sobre lo general.
+> Esta sección es **la misma en los siete `CLAUDE.md`**: Control Pedidos, chat (`control-pedidos-chat`), chat móvil (`chat-movil-princess`), Organizador, Catálogo Asignaciones (`dali-sap-articulos-app`), Activo Operacional y Consola Registro Info. Si cambia, se cambia igual en los siete (comprobarlo con `diff`). Lo propio de cada aplicación está en el resto de este archivo y manda sobre lo general.
 
 **Las aplicaciones y cómo se publican** (todo el acceso público, a través de los Workers de Cloudflare; nunca directo a onrender.com):
 
@@ -98,24 +98,19 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 | `consola-registro-info` | Consola Registro Info (Windows) | Igual que el Organizador |
 | `chat-movil-princess` | Chat en el móvil (Android) | Igual que el Organizador |
 
-**Al empezar un hilo:** leer este archivo y el de los repositorios que toque. Si la tarea afecta a otra aplicación (contrato del chat o del puente, base de datos compartida, historial compartido), añadir ese repositorio al hilo en vez de suponer cómo está. Responder siempre en **español**, claro y sin jerga: Víctor no siempre ve los comandos ni su salida.
-
-**Cada sesión trabaja sola, de punta a punta** (decisión de Víctor, 20 nov 2026: «cuando pido hacer algo en cualquiera de los 7 proyectos, trabajar directamente en el que corresponda, abrir automáticamente las PR necesarias y solo pedir fusionar»):
-- Cualquier sesión de Claude Code trabaja igual, la abra Víctor desde donde la abra. Decide ella sola en qué repositorio va cada cosa, mirando la tabla de arriba y el código.
-- **Repositorio que falta en la sesión:** si la petición toca un repositorio que no está en la sesión (también el historial compartido, que está en Control Pedidos y en el Organizador), lo añade ella misma con la herramienta para añadir repositorios y lo clona, sin esperar a que se lo pida. Si no puede, dice qué paso de GitHub falla (clonar, subir la rama o abrir la PR) y cómo arreglarlo: conectar GitHub en https://claude.ai/connect-github e instalar la app de Claude en la organización `controlpedidosprincesscanarias-coder`, con acceso a todos los repositorios.
-- **Al terminar el trabajo, abre siempre las PR** (la del cambio y las del historial compartido) sin preguntar, y da los enlaces. **Nunca fusiona** hasta que Víctor diga «fusionar». Tampoco hace push a `main`.
-- **Pregunta solo** lo que únicamente puede decidir Víctor (criterio de negocio, qué manda sobre qué, dónde va algo en pantalla), con opciones y una recomendada. Lo demás lo decide y lo dice.
-- **Para que funcione así**, Víctor abre las sesiones en **claude.ai/code** (no en un chat normal de Claude, que no puede tocar los repositorios), con los 7 repositorios seleccionados (o al menos el principal de la tarea), el entorno «Default» y los permisos en modo automático.
+**Cada sesión trabaja sola, de punta a punta:** decide en qué repositorio va cada cosa (tabla de arriba y código), hace el trabajo, abre las PR y solo pide fusionar.
+- **Al empezar:** leer este archivo y el de cada repositorio que toque. Si la tarea afecta a otra aplicación (contrato del chat o del puente, base de datos compartida, historial compartido) o a un repositorio que no está en la sesión, añadirlo con la herramienta para añadir repositorios y clonarlo, sin esperar a que se pida y sin suponer cómo está. Si no se puede, decir qué paso de GitHub falla (clonar, subir la rama o abrir la PR) y cómo arreglarlo: conectar GitHub en https://claude.ai/connect-github e instalar la app de Claude en la organización `controlpedidosprincesscanarias-coder`, con acceso a todos los repositorios.
+- Responder siempre en **español**, claro y sin jerga: Víctor no siempre ve los comandos ni su salida.
 
 **Cómo se trabaja una petición:**
-1. Investigar en el código real antes de proponer. Lo que solo puede decidir Víctor (un criterio de negocio, qué manda sobre qué) se le pregunta con opciones y una recomendada; lo demás se decide y se dice.
+1. Investigar en el código real antes de proponer. Preguntar a Víctor **solo** lo que únicamente puede decidir él (criterio de negocio, qué manda sobre qué, dónde va algo en pantalla), con opciones y una recomendada; lo demás se decide y se dice.
 2. Rama nueva desde `main` al día, commits pequeños con la versión en el mensaje y cada error encontrado en su **propio commit**.
-3. Cada entrega lleva, sin esperar a que se pida: versión (con la regla de numeración de cada repositorio), CHANGELOG, historial, README, pruebas al día y, si cambia una pantalla que sale en un manual, **regenerar el manual** con el generador del repositorio (`docs/manuales_fuente/` o el que diga su apartado), siempre con **datos inventados**.
-   **CHANGELOG, historiales y notas de versión** (decisión de Víctor, 5 dic 2026): describen solo la actualización realizada (qué cambia, la causa si la hay, lo probado y lo no probado), sin «Víctor pide», «Víctor dice», «petición de Víctor» ni citas suyas. No se reescriben las entradas anteriores.
-4. **Historial compartido:** el mismo texto en `docs/HISTORIAL_CAMBIOS.md` de Control Pedidos y en `HISTORIAL_CAMBIOS.md` del Organizador (entrada nueva arriba, `## AAAA-MM-DD HH:MM — [Componente] Título (versión)`), aunque la entrega sea de otra aplicación: entonces hay PR también en esos dos repositorios. Comprobar que quedan idénticos.
+3. Cada entrega lleva, sin esperar a que se pida: versión (con la regla de numeración de cada repositorio), CHANGELOG, historial, README, pruebas al día y, si cambia una pantalla que sale en un manual, el manual **regenerado** con el generador del repositorio (`docs/manuales_fuente/` o el que diga su apartado), siempre con **datos inventados**. Un cambio **solo de documentación** (sin código ni pantallas) no sube versión ni lleva CHANGELOG: solo la entrada del historial compartido.
+   **CHANGELOG, historiales y notas de versión** describen solo la actualización realizada (qué cambia, la causa si la hay, lo probado y lo no probado), sin «Víctor pide», «Víctor dice», «petición de Víctor» ni citas suyas; la petición de Víctor va solo en el cuerpo de la PR. No se reescriben las entradas anteriores.
+4. **Historial compartido:** el mismo texto en `docs/HISTORIAL_CAMBIOS.md` de Control Pedidos y en `HISTORIAL_CAMBIOS.md` del Organizador (entrada nueva arriba, `## AAAA-MM-DD HH:MM — [Componente] Título (versión)`), aunque la entrega sea de otra aplicación: entonces hay PR también en esos dos repositorios. Componentes: Control Pedidos, Organizador, Chat, Chat móvil, Catálogo Asignaciones, Activo Operacional, Consola Registro Info e Infra (documentación y lo que no es código de una app). Comprobar con `diff` que quedan idénticos.
 5. Pruebas siempre en **local** (nunca contra Supabase, Render ni Control de Pedidos de producción). Decir siempre qué se ha probado y qué no (y qué queda por probar en Windows, en el móvil o con datos reales).
-6. Abrir la PR con `gh api repos/controlpedidosprincesscanarias-coder/<repo>/pulls`. Cuerpo: qué cambia (con la petición de Víctor), «Probado» y «No probado», y las dependencias con otras PR o aplicaciones. Citar siempre las PR como enlace completo (`owner/repo#n`).
-7. Mantener informado: una frase cuando un trabajo largo va por la mitad. Al terminar, resumen corto: qué cambia, enlace a la PR, qué queda por probar y qué tiene que hacer Víctor (aplicar una migración, lanzar una compilación, publicar una Release, comprobar un despliegue).
+6. Al terminar, abrir **siempre** las PR (la del cambio y las del historial compartido) sin preguntar, con `gh api repos/controlpedidosprincesscanarias-coder/<repo>/pulls`. Cuerpo: qué cambia (con la petición de Víctor), «Probado» y «No probado», y las dependencias con otras PR o aplicaciones. Citar siempre las PR como enlace completo (`owner/repo#n`).
+7. Mantener informado: una frase cuando un trabajo largo va por la mitad. Al terminar, resumen corto: qué cambia, enlaces a las PR, qué queda por probar y qué tiene que hacer Víctor (aplicar una migración, lanzar una compilación, publicar una Release, comprobar un despliegue).
 
 **Qué quiere decir Víctor con…**
 - «Sí», «adelante», «prepara la PR»: hacer el trabajo y abrir la PR, **sin fusionar**.
@@ -123,7 +118,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 - «Regenerar»: los manuales afectados, con su generador.
 - Un log o una captura de Render, GitHub, Cloudflare o cron-job.org: diagnosticarlo y decirle el paso concreto que tiene que dar en esa pantalla.
 
-**Nunca sin que Víctor lo confirme:** push a `main`; publicar una Release (los workflows solo crean borradores) o borrar o renombrar Releases y etiquetas; cambiar datos de producción (y entonces idempotente, avisado y con ⚠️ en el historial); credenciales, tokens o correos de cuentas en el código, commits o documentos.
+**Nunca sin que Víctor lo confirme:** fusionar una PR; push a `main`; publicar una Release (los workflows solo crean borradores) o borrar o renombrar Releases y etiquetas; cambiar datos de producción (y entonces idempotente, avisado y con ⚠️ en el historial); credenciales, tokens o correos de cuentas en el código, commits o documentos.
 
 **Después de fusionar:** las apps de Render se despliegan solas (pedir que confirme «Live», o revisar el log si lo pega). Las de Windows y Android esperan a que Víctor lance la compilación y publique el borrador. Recordar las migraciones SQL que haya que aplicar a mano y anotar lo que quede pendiente (pruebas del lunes, logs que va a mandar…) en el apartado de pendientes del repositorio.
 
