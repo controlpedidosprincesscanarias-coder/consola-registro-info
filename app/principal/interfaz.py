@@ -2,7 +2,7 @@
 """
 interfaz.py
 Construcción de la ventana (panel lateral, consola, botones), consola de log,
-estado de los botones y acciones sencillas (carpeta del proyecto, buscar TARIFA.xls, abrir resultado).
+estado de los botones y acciones sencillas (carpeta del proyecto, buscar TARIFA.xls).
 
 Mixin de App (tarifa_app.py): sus métodos se usan como self.metodo(). Separado de tarifa_app.py
 en la etapa 4 (nov 2026) sin cambiar el código.
