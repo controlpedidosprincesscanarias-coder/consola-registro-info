@@ -749,6 +749,8 @@ class CatalogoDali:
         """
         try:
             import openpyxl
+            from app.comun import precios_periodo as PP
+            from app.comun.fechas_tarifa import periodo_a_fechas
 
             carpeta       = self._carpeta_proyecto.get().strip()
             recursos_path = os.path.join(carpeta, FOLDER_RECURSOS)
@@ -765,6 +767,9 @@ class CatalogoDali:
             ws_tar = wb_tar.active
             _nombre_prov_tarifa = ws_tar["C2"].value
             _nombre_prov_tarifa = str(_nombre_prov_tarifa).strip() if _nombre_prov_tarifa else ""
+            _periodo = PP.rango(periodo_a_fechas(ws_tar["C3"].value))   # (24 dic 2026) fechas de los precios
+            _vale_hoy = PP.vale_hoy(_periodo)
+            _precios_con_fechas = []
             _cod_prov_tarifa = {}     # clave DALI (str) -> código proveedor (tarifa col C)
             _precio_tarifa = {}       # clave DALI (str) -> PRECIO de la tarifa final (tarifa col F)
             _fila_tarifa_por_clave = {}   # clave DALI (str) -> nº de fila en la tarifa (para completar col C luego)
@@ -908,7 +913,12 @@ class CatalogoDali:
                 for _k_sap in CATALOGO_CLAVES_SAP:
                     valores[_k_sap] = s.get(_k_sap)
                 _precio = _precio_tarifa.get(clave)
-                if es_precio_valido(_precio):
+                if es_precio_valido(_precio) and _periodo:
+                    _precios_con_fechas.append(PP.fila(clave, _proveedor_asignado, _precio, _periodo,
+                                                       archivo=os.path.basename(str(ruta_tarifa))))
+                if es_precio_valido(_precio) and not _vale_hoy:
+                    pass        # empieza más adelante (o ya acabó): lo pone Catálogo Asignaciones en su fecha
+                elif es_precio_valido(_precio):
                     valores["precio"] = _precio
                     _precios_escritos += 1
                     if _col_precio:
@@ -930,6 +940,7 @@ class CatalogoDali:
 
             wb_cat.save(ruta_catalogo)
             wb_cat.close()
+            PP.anotar_pendientes(recursos_path, _precios_con_fechas)
 
             self.log_consola(
                 f"  └ Catálogo DALI actualizado desde la tarifa: "
@@ -941,6 +952,10 @@ class CatalogoDali:
                     "los precios de la tarifa no se han guardado; se incorporarán "
                     "cuando se regenere el catálogo (Acción 1 o 3).", "WARN")
             else:
+                if _precios_con_fechas and not _vale_hoy:
+                    self.log_consola(
+                        f"  └ {len(_precios_con_fechas)} precio(s) de la tarifa, {PP.texto_fechas(_periodo)}: el catálogo "
+                        "sigue con el de hoy y Catálogo Asignaciones pondrá cada uno en su fecha.", "INFO")
                 self.log_consola(
                     f"  └ Precio €: {_precios_escritos} precio(s) pegado(s) desde la "
                     f"tarifa ({_precios_sustituidos} sustituyen un valor anterior "

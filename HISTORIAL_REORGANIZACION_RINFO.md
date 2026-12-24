@@ -1427,7 +1427,24 @@ Caso real (v10.4.80, CADELSA CIA. ALIM. DE EXCL. LOGISTICA SA): tras la Acción 
 
 ---
 
+## 146. Precios con fechas de validez (24 dic 2026, próxima compilación: v10.4.84) — PR en GitHub
+
+La Consola escribía el precio de una tarifa en el catálogo en cuanto se completaba, aunque empezara un mes después, y las fechas del Registro Info no se guardaban en ningún sitio. Las ofertas puntuales no llegaban a la web.
+
+- `app/comun/precios_periodo.py` (sin tkinter): qué precio vale hoy, la fila para la web y los pendientes de enviar (`RECURSOS/consola_precios_pendientes.json`).
+- **Acción 3:** los precios van a la web con el periodo de C3. Si no ha empezado, el catálogo sigue con el de hoy y se dice en la consola.
+- **Al guardar el RINFO:** todos los precios de la tarifa, con las fechas confirmadas en la ventana.
+- **RINFO exprés:** cada precio con sus fechas. La oferta puntual sale en la web y después vuelve el precio anterior (no, si es de solo algunos hoteles). «Sustituir materiales» pone los precios el día del cambio.
+- `ClienteCatalogo.precios_periodo` y `PublicarCatalogoWeb._enviar_precios_periodo`, después de los lotes. Si la web cambia un precio ese día, baja al Excel en el mismo envío.
+- Manual regenerado.
+- **Dependencia:** la web v1.22.26 y su migración. Sin ellas, los precios con fechas quedan pendientes y lo demás funciona como antes.
+- **Pruebas:** `tests/test_precios_periodo.py` (12). Total: 658, en Linux con Xvfb.
+- **No probado:** en Windows, con tarifas reales y contra la web real.
+
+---
+
 ## Próximos pasos, en orden de prioridad
+- **Probar en Windows los precios con fechas (sección 146):** una tarifa que empiece más adelante, una oferta puntual y un RINFO completo, y ver las fechas en la ficha del artículo de Catálogo Asignaciones.
 - **Auditoría del 9 dic 2026 (sección 139):** hecha. (1) v10.4.72 (sección 140); (3) v10.4.74 (sección 141); (2), (4) y (5) v10.4.76 (sección 142). Queda: comprar un certificado de firma de código y ponerlo en los secretos `FIRMA_PFX_BASE64` / `FIRMA_PFX_CLAVE` (decisión de Víctor); con el `.exe` firmado, se podría además comprobar la firma en la actualización automática. Si se quiere, repartir `accion_tarifa.py` (~1.900 líneas) como el generador.
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). ~~Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO~~ hecho (sección 138, v10.4.68).
 - ~~La rama CASO B del paso 6c no resuelve nunca nada~~ hecho (sección 68): el periodo posterior solapado se retrasa a J_nueva + 1 y el nuevo queda íntegro (decisión de Víctor).

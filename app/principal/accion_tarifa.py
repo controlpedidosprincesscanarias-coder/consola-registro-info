@@ -126,22 +126,26 @@ class AccionesTarifa:
                 "un Purchasing Info Records con precios vigentes."))
 
     # ── (v10.4.68) PRECIO NUEVO de la plantilla de la Acción 6 al catálogo y a Catálogo Asignaciones ───────────
-    def _precio_nuevo_al_catalogo(self, ruta_tarifa, nombres_proveedor=()):
+    def _precio_nuevo_al_catalogo(self, ruta_tarifa, nombres_proveedor=(), fechas=None):
         """Al guardar un RINFO hecho con una plantilla de la Acción 6 devuelta por el proveedor, el PRECIO NUEVO
         pasa al catálogo y a la web en los artículos DALI de la tarifa cuyo Proveedor Asignado es el de la tarifa
         (`nombres_proveedor`: nombre SAP y nombre de la tarifa; vale el que se parezca al 90 %). Sin PRECIO NUEVO,
-        no hace nada. Trabaja en su propio hilo (lo llaman los generadores del RINFO al terminar)."""
+        el catálogo no cambia. Con `fechas` (las confirmadas en el RINFO), todos los precios de la tarifa van a la web con
+        ellas (24 dic 2026). Trabaja en su propio hilo (lo llaman los generadores del RINFO al terminar)."""
         threading.Thread(target=self._precio_nuevo_al_catalogo_hilo,
-                         args=(ruta_tarifa, tuple(n for n in nombres_proveedor if n)), daemon=True).start()
+                         args=(ruta_tarifa, tuple(n for n in nombres_proveedor if n), fechas), daemon=True).start()
 
-    def _precio_nuevo_al_catalogo_hilo(self, ruta_tarifa, nombres_proveedor):
+    def _precio_nuevo_al_catalogo_hilo(self, ruta_tarifa, nombres_proveedor, fechas=None):
         from app.comun import catalogo_local
         from app.comun import datos_tarifa as DT
+        from app.comun import precios_periodo as PP
         from app.comun.rinfo_expres import fmt_precio
         from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
         try:
+            r = PP.rango(fechas)
             nuevos = DT.precios_nuevos(ruta_tarifa)
-            if not nuevos:
+            todos = DT.precios_nuevos(ruta_tarifa, todas=True) if r else []
+            if not nuevos and not todos:
                 return
             carpeta_tarifas = os.path.dirname(os.path.abspath(ruta_tarifa))
             ruta = catalogo_local.localizar_catalogo(carpeta_tarifas=carpeta_tarifas)
@@ -157,21 +161,30 @@ class AccionesTarifa:
                 return bool(prov) and any(_norm(prov) == _norm(n) or _similitud(_norm(n), _norm(prov)) >= UMBRAL_SIMILITUD
                                           for n in nombres_proveedor)
 
-            self.log_consola(f"PRECIO NUEVO de {os.path.basename(ruta_tarifa)}: {len(nuevos)} línea(s) "
-                             "al catálogo y a Catálogo Asignaciones.", "INFO")
+            if nuevos:
+                self.log_consola(f"PRECIO NUEVO de {os.path.basename(ruta_tarifa)}: {len(nuevos)} línea(s) "
+                                 "al catálogo y a Catálogo Asignaciones.", "INFO")
             self._adquirir_lock_catalogo_con_aviso()
             try:
-                cambios, omitidos = DT.precio_nuevo_para_catalogo(catalogo_local.leer_catalogo(ruta), nuevos, mismo)
+                catalogo = catalogo_local.leer_catalogo(ruta)
+                cambios, omitidos = DT.precio_nuevo_para_catalogo(catalogo, nuevos, mismo)
+                casados = []
+                DT.precio_nuevo_para_catalogo(catalogo, todos, mismo, casados)
                 for sap, dali, motivo in omitidos:
                     self.log_consola(f"  ⚠ SAP {sap or '—'}" + (f" (DALI {dali})" if dali else "") +
                                      f" {motivo}: su precio en el catálogo no cambia.", "WARN")
-                if not cambios:
-                    if not omitidos:
-                        self.log_consola("  Catálogo: ya tenía esos precios.", "INFO")
+                if cambios and not PP.vale_hoy(r):
+                    self.log_consola(f"  └ {len(cambios)} precio(s) nuevo(s), {PP.texto_fechas(r)}: el catálogo sigue con "
+                                     "el de hoy y Catálogo Asignaciones pondrá cada uno en su fecha.", "INFO")
+                    cambios = {}
+                elif nuevos and not cambios and not omitidos:
+                    self.log_consola("  Catálogo: ya tenía esos precios.", "INFO")
+                if not cambios and not casados:
                     return
                 try:
-                    catalogo_local.escribir_campos(ruta, {(int(d) if d.isdigit() else d): {"precio": c["precio"]}
-                                                          for d, c in cambios.items()})
+                    if cambios:
+                        catalogo_local.escribir_campos(ruta, {(int(d) if d.isdigit() else d): {"precio": c["precio"]}
+                                                              for d, c in cambios.items()})
                 except PermissionError:
                     self.log_consola("  ⚠ catalogo-dali-completo.xlsx está abierto en Excel: el PRECIO NUEVO no se ha "
                                      "pasado al catálogo ni a Catálogo Asignaciones. Ciérralo y vuelve a crear el "
@@ -183,7 +196,10 @@ class AccionesTarifa:
                 antes = fmt_precio(c["antes"]) + " €" if c["antes"] is not None else "sin precio"
                 self.log_consola(f"  └ Catálogo: DALI {dali} (SAP {c['sap']}) {antes} → {fmt_precio(c['precio'])} €",
                                  "OK")
-            self._publicar_catalogo_web("PRECIO NUEVO de la plantilla (Acción 6)")
+            PP.anotar_pendientes(os.path.dirname(ruta), [
+                PP.fila(d, prov, precio, r, archivo=os.path.basename(ruta_tarifa)) for d, prov, precio in casados])
+            self._publicar_catalogo_web("PRECIO NUEVO de la plantilla (Acción 6)" if nuevos else
+                                        "fechas de los precios del Registro Info")
         except Exception as e:  # noqa: BLE001 — el RINFO ya está guardado: solo se avisa
             self.log_consola(f"  ⚠ No se pudo pasar el PRECIO NUEVO al catálogo: {e}", "WARN")
 

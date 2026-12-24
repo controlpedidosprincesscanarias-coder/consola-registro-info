@@ -24,6 +24,7 @@ Resumen de lo que dicen los apartados de `docs/FUNCIONAMIENTO.md` (allí, el por
 - Los nombres internos `accion2/3/4` del envío y las rutas `/admin/catalogo/…` son contrato con `dali-sap-articulos-app`: no cambiarlos sin adaptarla.
 - Si «Listas de productos.xlsx» no casa con Productos.xlsx, la Acción 2 se para **antes de escribir** (`_leer_categoria_valoracion` lanza `ValueError`): no quitar esa protección.
 - Si los códigos SAP guardados no están en Productos.xlsx, el envío a la web espera a la guía de los listados (`_sap_esperando_listados`).
+- **Precios con fechas** (v10.4.84, `app/comun/precios_periodo.py`): en el Excel, solo el precio que vale hoy; uno que empieza más adelante y las ofertas van solo a la web (`POST /admin/catalogo/precios-periodo`, contrato), que los pone en su fecha. No escribir nunca un precio futuro en el catálogo.
 - El código del proveedor siempre como **texto** (`codigo_como_texto` y formato «@»), nunca como número.
 - Una lectura de un Excel grande en solo lectura va con `lector_excel` (python-calamine); para escribir, openpyxl.
 
@@ -135,7 +136,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 ```bash
 python -m unittest discover -s tests -v
 ```
-- 646 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
+- 658 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
 - Dependencias para probar: `pandas openpyxl xlrd pillow psutil python-calamine`. Para compilar, además `pyinstaller pywin32`.
 - Código muerto: `vulture tarifa_app.py app --min-confidence 60`, comprobando cada resultado con `grep` (también en cadenas) antes de quitar nada.
 - Nada de `shell=True` en `app/` (lo vigila `tests/test_errores.py`): para abrir un archivo, `abrir_con_su_programa`.

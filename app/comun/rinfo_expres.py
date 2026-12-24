@@ -661,13 +661,14 @@ def precio_general(cfg):
     return max(set(valores), key=lambda v: (valores.count(v), -valores.index(v)))
 
 
-def precios_para_catalogo(filas_catalogo, materiales, tipo, mismo_proveedor):
+def precios_para_catalogo(filas_catalogo, materiales, tipo, mismo_proveedor, casados=None):
     """Qué precios del catálogo cambia un RINFO exprés: ({dali: {"precio", "antes", "sap"}}, [(sap, dali, motivo)]).
 
     Solo con `tipo` en TIPOS_PRECIO_CATALOGO, salvo un borrado (precio 0 y «Marcar para borrado»), que pone el 0
     siempre. Cada artículo DALI con ese código SAP cuyo Proveedor Asignado sea el
     del exprés (`mismo_proveedor(nombre_dali)`): el catálogo guarda el precio del proveedor asignado, como hace la
-    tarifa (Acción 3). Si ya tiene ese precio, no se toca. `filas_catalogo`: catalogo_local.leer_catalogo."""
+    tarifa (Acción 3). Si ya tiene ese precio, no se toca. `filas_catalogo`: catalogo_local.leer_catalogo.
+    `casados`: si se pasa una lista, se le añade (sap, dali, proveedor, precio) de cada artículo que casa, cambie o no."""
     por_sap = {}
     for _clave, d in filas_catalogo or ():
         sap = _txt(d.get("cod_sap"))
@@ -690,6 +691,8 @@ def precios_para_catalogo(filas_catalogo, materiales, tipo, mismo_proveedor):
             if not mismo_proveedor(prov):
                 omitidos.append((mat, dali, f"tiene asignado otro proveedor ({prov or 'ninguno'})"))
                 continue
+            if casados is not None:
+                casados.append((mat, dali, prov, round(precio, 4)))
             antes = _num(d.get("precio"))
             if antes is not None and abs(antes - precio) < 0.00005:
                 continue

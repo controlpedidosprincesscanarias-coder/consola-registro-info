@@ -261,7 +261,8 @@ class AccionRinfoExpres:
                          f"{s['quitadas']} sustituido(s)" + (f", {s['bajas']} material(es) y hotel(es) marcados para "
                                                               f"borrado" if s.get("bajas") else "")
                          + ". Revísalo e impórtalo en SAP.", "OK")
-        self._rx_precio_al_catalogo(peticion, nombre_sap=datos.get("nombre"))
+        vuelven = {mat for (mat, _c), t in r["plan"].items() if any(x[3] == "reanuda" for x in t["resultado"])}
+        self._rx_precio_al_catalogo(peticion, nombre_sap=datos.get("nombre"), vuelven=vuelven)
         self.consola.separador("FIN RINFO EXPRÉS")
         self.after(0, lambda: self._barra.completado("RINFO exprés generado"))
 
@@ -344,8 +345,8 @@ class AccionRinfoExpres:
         self.log_consola(f"  Salen (baja): {', '.join(salen)}", "INFO")
         self.log_consola("  Entran: " + ", ".join(f"{m} a {RX.fmt_precio(p)} €" for m, p in peticion["precios"].items())
                          + f", hasta el {RX.fmt_fecha(fin)}", "INFO")
-        materiales_cat = {m: {"precios": {c: 0 for c in centros}, "cero": RX.CERO_BORRAR} for m in salen}
-        materiales_cat.update({m: {"precios": {c: p for c in centros}, "precio": p, "cero": None}
+        materiales_cat = {m: {"precios": {c: 0 for c in centros}, "cero": RX.CERO_BORRAR, "baja_desde": ini} for m in salen}
+        materiales_cat.update({m: {"precios": {c: p for c in centros}, "precio": p, "cero": None, "inicio": ini, "fin": fin}
                                for m, p in peticion["precios"].items()})
         GeneradorDesdeExistente(
             self, ruta_mini, nombre_mini, datos.get("nombre"), datos.get("proveedor"),
@@ -358,17 +359,30 @@ class AccionRinfoExpres:
                 {"tipo": "nuevo", "materiales": materiales_cat}, nombre_sap=datos.get("nombre")))
 
     # ── Precio al catálogo y a Catálogo Asignaciones (2 dic 2026, petición y decisión de Víctor) ───────────────
-    def _rx_precio_al_catalogo(self, peticion, nombre_sap=None, proveedor_dali=None):
-        """«Corregir» y «Precio nuevo desde» pasan el precio general al catálogo y lo envían a la web; la «Oferta
-        puntual» no (al acabar vuelve el anterior). Solo en los artículos DALI de ese código SAP cuyo Proveedor
-        Asignado es el del exprés. Se llama desde un hilo."""
+    def _rx_precio_al_catalogo(self, peticion, nombre_sap=None, proveedor_dali=None, vuelven=()):
+        """El precio general pasa al catálogo y a la web, solo en los artículos DALI de ese código SAP cuyo Proveedor
+        Asignado es el del exprés. Se llama desde un hilo.
+
+        (24 dic 2026, decisión de Víctor) Va con sus fechas (app/comun/precios_periodo.py): al Excel, solo si vale hoy.
+        La «Oferta puntual», y un precio tras el que en SAP vuelve el anterior (`vuelven`), van solo a la web, que lo
+        enseña en sus fechas y después vuelve al de antes; una oferta de solo algunos hoteles no se manda."""
         from app.comun import catalogo_local
+        from app.comun import precios_periodo as PP
         from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
+        hoy = _dt.date.today()
         tipo = peticion.get("tipo")
-        hay_bajas = any(c.get("cero") == RX.CERO_BORRAR for c in peticion["materiales"].values())
-        if tipo not in RX.TIPOS_PRECIO_CATALOGO and not hay_bajas:
-            self.log_consola("  Oferta puntual: el precio del catálogo y de Catálogo Asignaciones no cambia "
-                             "(al acabar la oferta vuelve el anterior).", "INFO")
+        excel, solo_web, fechas = {}, {}, {}
+        for mat, cfg in peticion["materiales"].items():
+            baja = cfg.get("cero") == RX.CERO_BORRAR
+            r = PP.rango((cfg.get("baja_desde") or hoy, PP.SIN_FIN) if baja else (cfg.get("inicio"), cfg.get("fin")))
+            oferta = not baja and (tipo not in RX.TIPOS_PRECIO_CATALOGO or mat in vuelven)
+            if oferta and not self._rx_todos_los_hoteles(peticion, mat, cfg):
+                self.log_consola(f"  {mat}: precio de solo algunos hoteles durante unas fechas: el del catálogo y el de "
+                                 "Catálogo Asignaciones no cambian.", "INFO")
+                continue
+            fechas[mat] = (r, "oferta" if oferta else "tarifa")
+            (excel if not oferta and PP.vale_hoy(r, hoy) else solo_web)[mat] = cfg
+        if not fechas:
             return
         ruta = catalogo_local.localizar_catalogo(self._rx_carpeta)
         if not ruta:
@@ -388,18 +402,21 @@ class AccionRinfoExpres:
 
         self._catalogo_lock.acquire()
         try:
-            cambios, omitidos = RX.precios_para_catalogo(catalogo_local.leer_catalogo(ruta), peticion["materiales"],
-                                                         tipo, mismo)
+            catalogo, casados = catalogo_local.leer_catalogo(ruta), []
+            cambios, omitidos = RX.precios_para_catalogo(catalogo, excel, "nuevo", mismo, casados)
+            omitidos += RX.precios_para_catalogo(catalogo, solo_web, "nuevo", mismo, casados)[1]
             for mat, dali, motivo in omitidos:
                 self.log_consola(f"  ⚠ {mat}" + (f" (DALI {dali})" if dali else "") + f" {motivo}: su precio en el "
                                  "catálogo no cambia.", "WARN")
-            if not cambios:
-                if not omitidos:
-                    self.log_consola("  Catálogo: ya tenía esos precios.", "INFO")
+            if not cambios and excel and not omitidos:
+                self.log_consola("  Catálogo: ya tenía esos precios.", "INFO")
+            con_fechas = [(mat, dali, prov, precio) for mat, dali, prov, precio in casados if fechas[mat][0]]
+            if not cambios and not con_fechas:
                 return
             try:
-                catalogo_local.escribir_campos(ruta, {(int(d) if d.isdigit() else d): {"precio": c["precio"]}
-                                                      for d, c in cambios.items()})
+                if cambios:
+                    catalogo_local.escribir_campos(ruta, {(int(d) if d.isdigit() else d): {"precio": c["precio"]}
+                                                          for d, c in cambios.items()})
             except PermissionError:
                 self.log_consola("  ⚠ catalogo-dali-completo.xlsx está abierto en Excel: el precio no se ha pasado al "
                                  "catálogo ni a Catálogo Asignaciones. Ciérralo y vuelve a generar el exprés.", "WARN")
@@ -410,4 +427,19 @@ class AccionRinfoExpres:
             antes = RX.fmt_precio(c["antes"]) + " €" if c["antes"] is not None else "sin precio"
             self.log_consola(f"  └ Catálogo: DALI {dali} (SAP {c['sap']}) {antes} → {RX.fmt_precio(c['precio'])} €",
                              "OK")
+        for mat, dali, _prov, precio in con_fechas:
+            if mat in solo_web:
+                r, clase = fechas[mat]
+                self.log_consola(f"  └ Catálogo Asignaciones: DALI {dali} (SAP {mat}) {RX.fmt_precio(precio)} € "
+                                 f"{PP.texto_fechas(r)}" + ("; después vuelve el precio anterior." if clase == "oferta"
+                                                            else "."), "OK")
+        PP.anotar_pendientes(os.path.dirname(ruta), [PP.fila(dali, prov, precio, *fechas[mat], archivo="RINFO exprés")
+                                                     for mat, dali, prov, precio in con_fechas])
         self._publicar_catalogo_web("RINFO exprés (Acción 7)")
+
+    @staticmethod
+    def _rx_todos_los_hoteles(peticion, mat, cfg):
+        """True si el precio es el mismo en todos los hoteles donde está el material: el catálogo enseña uno solo."""
+        info = ((peticion.get("datos") or {}).get("detalle") or {}).get(mat) or {}
+        precios = cfg.get("precios") or {}
+        return len(set(precios.values())) <= 1 and set(info.get("centros") or ()) <= set(precios)
