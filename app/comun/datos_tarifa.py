@@ -304,10 +304,11 @@ def precios_tarifa(ws):
     return precios, nuevos
 
 
-def precios_nuevos(ruta_tarifa):
+def precios_nuevos(ruta_tarifa, todas=False):
     """(v10.4.68) Las filas de la tarifa con PRECIO NUEVO relleno (número mayor que 0): [(dali, sap, precio)], en el
     orden de la tabla (B = código DALI, A = código SAP; el DALI puede venir vacío si el material no está en el
-    catálogo). [] si la tarifa no tiene la columna PRECIO NUEVO o no se puede leer."""
+    catálogo). [] si la tarifa no tiene la columna PRECIO NUEVO o no se puede leer. Con `todas`, también las que no lo
+    traen, con su PRECIO (F): todos los precios de la tarifa."""
     from app.comun.sap_helpers import normalizar_codigo_sap
     try:
         import openpyxl
@@ -317,13 +318,15 @@ def precios_nuevos(ruta_tarifa):
     try:
         ws = wb["TARIFA"] if "TARIFA" in wb.sheetnames else wb.active
         col_nuevo, _ = columnas_proveedor(ws)
-        if col_nuevo is None:
+        if col_nuevo is None and not todas:
             return []
         salida = []
         for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA + 1, values_only=True):
-            if not fila or len(fila) <= col_nuevo:
+            if not fila:
                 continue
-            precio = numero(fila[col_nuevo])
+            precio = numero(fila[col_nuevo]) if col_nuevo is not None and len(fila) > col_nuevo else None
+            if todas and (precio is None or precio <= 0) and len(fila) > 5:
+                precio = numero(fila[5])
             if precio is None or precio <= 0:
                 continue
             sap = str(normalizar_codigo_sap(fila[0])).strip() if fila[0] is not None else ""
@@ -340,14 +343,15 @@ def precios_nuevos(ruta_tarifa):
         wb.close()
 
 
-def precio_nuevo_para_catalogo(filas_catalogo, nuevos, mismo_proveedor):
+def precio_nuevo_para_catalogo(filas_catalogo, nuevos, mismo_proveedor, casados=None):
     """(v10.4.68) Qué precios del catálogo cambia el PRECIO NUEVO de una plantilla de la Acción 6 devuelta por el
     proveedor: ({dali: {"precio", "antes", "sap"}}, [(sap, dali, motivo)]).
 
     `nuevos`: precios_nuevos(ruta). Cada fila va a su artículo DALI (columna B); si no trae DALI, a los artículos del
     catálogo con ese código SAP. Solo si su Proveedor Asignado es el de la tarifa (`mismo_proveedor(nombre)`): el
     catálogo guarda el precio del proveedor asignado, como la tarifa de la Acción 3 y el RINFO exprés. Si ya tiene
-    ese precio, no se toca. `filas_catalogo`: catalogo_local.leer_catalogo."""
+    ese precio, no se toca. `filas_catalogo`: catalogo_local.leer_catalogo. `casados`: si se pasa una lista, se le añade
+    (dali, proveedor, precio) de cada artículo que casa, cambie o no."""
     def _t(v):
         if isinstance(v, float) and v.is_integer():
             v = int(v)
@@ -371,6 +375,8 @@ def precio_nuevo_para_catalogo(filas_catalogo, nuevos, mismo_proveedor):
             if not mismo_proveedor(prov):
                 omitidos.append((sap, clave, f"tiene asignado otro proveedor ({prov or 'ninguno'})"))
                 continue
+            if casados is not None:
+                casados.append((clave, prov, precio))
             antes = numero(d.get("precio"))
             if antes is not None and abs(antes - precio) < 0.00005:
                 continue

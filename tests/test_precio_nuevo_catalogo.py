@@ -178,9 +178,10 @@ class TestEnganche(unittest.TestCase):
         llamada = mock.Mock()
         app = mock.Mock(_precio_nuevo_al_catalogo=llamada)
         f = _precio_nuevo_al_terminar(app, "t.xlsx", "SUMINISTROS DEMO SL", None,
-                                      "SUMINISTROS DEMO SL (GY-IT) [05-12-2026].xlsx")
+                                      "SUMINISTROS DEMO SL (GY-IT) [05-12-2026].xlsx", fechas=("01.01.2027", "31.03.2027"))
         f("RINFO x.xlsx")
-        llamada.assert_called_once_with("t.xlsx", ("SUMINISTROS DEMO SL", "SUMINISTROS DEMO SL (GY-IT)"))
+        llamada.assert_called_once_with("t.xlsx", ("SUMINISTROS DEMO SL", "SUMINISTROS DEMO SL (GY-IT)"),
+                                        ("01.01.2027", "31.03.2027"))
 
     def test_los_tres_generadores_lo_reciben(self):
         import inspect

@@ -25,6 +25,7 @@ from app.comun import catalogo_local
 from app.comun import catalogo_web as W
 from app.comun import equivalencias_web
 from app.comun import estado_web
+from app.comun import precios_periodo as PP
 from app.comun import renombres_proveedor
 from app.comun.credenciales import borrar_credenciales_dali
 from app.comun.tarifa_constants import C_ERROR, C_MUTED, C_SUCCESS
@@ -257,6 +258,43 @@ class PublicarCatalogoWeb:
                 log(f"  ⬆ Equivalencias: {r['completadas']} del Excel completada(s) en Catálogo Asignaciones "
                     "(estaban vacías en la web).", "OK")
 
+    def _enviar_precios_periodo(self, cliente, cache, ruta_local):
+        """(24 dic 2026) Envía los precios con fechas que esperan (app/comun/precios_periodo.py) y, si la web ha cambiado
+        alguno hoy (una oferta que ya vale), lo baja al Excel. Devuelve cuántos se han enviado. Nunca para el envío de lo
+        demás: si falla, se dice en la consola y se reintenta la próxima vez."""
+        log = self.log_consola
+        recursos = os.path.dirname(ruta_local)
+        enviados = cambiados = 0
+        try:
+            for archivo, filas in PP.envios(PP.leer_pendientes(recursos)):
+                try:
+                    r = cliente.precios_periodo(filas, archivo)
+                except W.ErrorWeb as e:
+                    if e.codigo == 400:             # no lo aceptará nunca: que no se quede atascado
+                        PP.quitar_pendientes(recursos, filas)
+                        log(f"  ⚠ Precios con fechas de {archivo or 'la Consola'}: la web no los acepta ({e}). No se "
+                            "volverán a enviar: revisa la tarifa y vuelve a hacerla.", "WARN")
+                        continue
+                    motivo = "necesita la web v1.22.26" if e.codigo == 404 else e
+                    log(f"  ⚠ Precios con fechas: {len(filas)} sin enviar a Catálogo Asignaciones ({motivo}); saldrán "
+                        "con el próximo envío.", "WARN")
+                    break
+                PP.quitar_pendientes(recursos, filas)
+                enviados += len(filas)
+                cambiados += int(r.get("cambiados") or 0)
+                futuras = int(r.get("futuras") or 0)
+                log(f"  ⬆ Precios con fechas: {len(filas)} enviado(s) a Catálogo Asignaciones"
+                    + (f"; {futuras} empieza(n) más adelante y la web los pondrá ese día." if futuras else "."), "OK")
+                for o in (r.get("omitidos") or [])[:20]:
+                    log(f"    ⚠ DALI {o.get('codigo_dali')}: sin guardar, {o.get('motivo')}.", "WARN")
+            if cambiados:
+                cache.sincronizar(cliente)
+                self._bajar_de_la_web(cache, ruta_local)
+                cache.guardar()
+        except Exception as e:  # noqa: BLE001
+            log(f"  ⚠ Precios con fechas: fallo al enviarlos ({e}); se intentará la próxima vez.", "WARN")
+        return enviados
+
     def _enviar_equivalencias_pendientes(self, carpeta_recursos, cliente=None):
         """(v10.4.56) Envía a Catálogo Asignaciones (POST /admin/catalogo/equivalencias/fijar) las equivalencias
         guardadas en el Excel desde la ventana «Equivalencias DALI → SAP» que aún no han llegado. Devuelve los códigos
@@ -380,7 +418,8 @@ class PublicarCatalogoWeb:
             W.quitar_campos(dif, fus["bajar"])  # no bajó (Excel abierto): tampoco se sube, para no pisar la web
             if not any(dif.values()):
                 cache.guardar()
-                log("  └ La web ya coincide con el catálogo local: no hay nada que enviar.", "OK")
+                if not self._enviar_precios_periodo(cliente, cache, ruta_local):
+                    log("  └ La web ya coincide con el catálogo local: no hay nada que enviar.", "OK")
                 return
 
             # (19 nov 2026, decisión de Víctor) Cambios de nombre del proveedor en DALI: la web lo renombra en vez de
@@ -450,6 +489,7 @@ class PublicarCatalogoWeb:
             W.actualizar_protegidos(cache, restantes, incluir_editados=True)
             W.acordar(cache, local)
             cache.guardar()
+            self._enviar_precios_periodo(cliente, cache, ruta_local)   # después de los lotes: ya están las altas
             pendientes = {g: len(v) for g, v in restantes.items() if v}
             if pendientes:
                 detalle = ", ".join(f"{W.NOMBRE_GRUPO[g]}: {n}" for g, n in pendientes.items())

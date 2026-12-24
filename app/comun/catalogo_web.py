@@ -509,6 +509,12 @@ class ClienteCatalogo:
         y un valor vacío (None) la borra."""
         return self._peticion("POST", "/admin/catalogo/equivalencias/fijar", {"filas": filas}, timeout=120)
 
+    def precios_periodo(self, filas, archivo=None):
+        """(web v1.22.26) Precios con sus fechas de validez: la web pone cada uno el día que empieza."""
+        campos = ("codigo_dali", "proveedor", "precio", "desde", "hasta", "tipo")
+        return self._peticion("POST", "/admin/catalogo/precios-periodo",
+                              {"archivo": archivo, "filas": [{c: f[c] for c in campos} for f in filas]}, timeout=120)
+
     def lote(self, origen, filas, simular, proveedor_tarifa=None, archivo=None, sincronizado_desde=None,
              renombres_proveedor=None):
         cuerpo = {"origen": origen, "simular": bool(simular), "filas": filas}
