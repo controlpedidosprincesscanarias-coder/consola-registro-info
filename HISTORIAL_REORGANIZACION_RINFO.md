@@ -1443,6 +1443,15 @@ La Consola escribía el precio de una tarifa en el catálogo en cuanto se comple
 
 ---
 
+## 147. Aviso de un código SAP que no es un número al traerlo de la web (29 dic 2026, próxima compilación: v10.4.86) — PR en GitHub
+
+- Caso real (registro del 29 dic 2026): DALI 19579 bajó de Catálogo Asignaciones con el código SAP «GIN BROCKMANS 0,70 L» y la descripción «10200598», cambiados de sitio en la ficha de la web. Se escribió así en el catálogo y la Acción 2 lo dio como «sin coincidencia en Productos.xlsx / Listas de productos.xlsx», sin decir por qué.
+- `catalogo_web.codigos_sap_raros` y `texto_codigo_sap_raro`: `_bajar_de_la_web` avisa en WARN de cada código SAP que baja y no es un número, y si la descripción sí lo es, dice que parecen cambiados y que se corrija en la ficha de Catálogo Asignaciones. No se bloquea nada (la web, desde la v1.22.33, ya no deja guardarlo).
+- **Pruebas:** `tests/test_codigo_sap_raro.py`. Total: 660.
+- **No probado:** en Windows.
+
+---
+
 ## Próximos pasos, en orden de prioridad
 - **Probar en Windows los precios con fechas (sección 146):** una tarifa que empiece más adelante, una oferta puntual y un RINFO completo, y ver las fechas en la ficha del artículo de Catálogo Asignaciones.
 - **Auditoría del 9 dic 2026 (sección 139):** hecha. (1) v10.4.72 (sección 140); (3) v10.4.74 (sección 141); (2), (4) y (5) v10.4.76 (sección 142). Queda: comprar un certificado de firma de código y ponerlo en los secretos `FIRMA_PFX_BASE64` / `FIRMA_PFX_CLAVE` (decisión de Víctor); con el `.exe` firmado, se podría además comprobar la firma en la actualización automática. Si se quiere, repartir `accion_tarifa.py` (~1.900 líneas) como el generador.

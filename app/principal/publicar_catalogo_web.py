@@ -187,6 +187,9 @@ class PublicarCatalogoWeb:
                         log(f"     DALI {cod}: {detalle}", "INFO")
                     if len(fus["bajar"]) > 20:
                         log(f"     … y {len(fus['bajar']) - 20} artículo(s) más.", "INFO")
+                    # (v10.4.86) Un código SAP que no es un número (p. ej. cambiado con la descripción en la web)
+                    for dali, cod, desc in W.codigos_sap_raros(fus["bajar"]):
+                        log("  ⚠ " + W.texto_codigo_sap_raro(dali, cod, desc), "WARN")
                     local = W.leer_catalogo_local(ruta_local)
                     fus["bajar"] = {}             # ya está en el Excel
                 except PermissionError:
