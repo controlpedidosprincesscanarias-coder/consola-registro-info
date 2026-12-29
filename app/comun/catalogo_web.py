@@ -74,6 +74,32 @@ CLAVE_LOCAL = {web: local for local, web in CLAVE_WEB.items()}
 NOMBRE_GRUPO = {"accion2": "Datos DALI", "accion3": "Datos SAP", "accion4": "Precio y código de proveedor"}
 
 
+
+def codigos_sap_raros(bajar):
+    """(v10.4.86) De lo que baja de Catálogo Asignaciones ({dali: {campo_web: valor}}), los artículos cuyo código SAP
+    no es un número: [(dali, código, descripción)]. Caso real del 29 dic 2026: en la ficha de la web se guardaron
+    cambiados de sitio el código SAP y la descripción («GIN BROCKMANS 0,70 L» / 10200598) y bajó así al catálogo."""
+    raros = []
+    for dali, campos in (bajar or {}).items():
+        if "codigo_sap" not in campos:
+            continue
+        cod = str(campos.get("codigo_sap") or "").strip()
+        if cod.endswith(".0"):
+            cod = cod[:-2]
+        if cod and not cod.isdigit():
+            raros.append((dali, cod, str(campos.get("descripcion_sap") or "").strip()))
+    return raros
+
+
+def texto_codigo_sap_raro(dali, cod, desc):
+    """La línea de la consola para un código SAP que no es un número."""
+    base = f"DALI {dali}: en Catálogo Asignaciones el código SAP es «{cod}», que no es un número"
+    d = desc[:-2] if desc.endswith(".0") else desc
+    if d.isdigit():
+        return (base + f", y la descripción es «{desc}»: parecen cambiados de sitio. Corrígelo en la ficha del "
+                "artículo en Catálogo Asignaciones (código SAP y descripción SAP).")
+    return base + ". Corrígelo en la ficha del artículo en Catálogo Asignaciones."
+
 # ── Valores: misma normalización que la web (controllers/catalogo/lote.js) ─────────────────────────────
 def texto(v):
     if v is None:
