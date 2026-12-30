@@ -1003,18 +1003,20 @@ class CatalogoDali:
                         f"recuperados en la tarifa: {_e_completar}", "WARN")
 
             if _omitidas_proveedor:
-                self.log_consola(
-                    f"  ⚠  CASO IRREGULAR: {len(_omitidas_proveedor)} código(s) DALI de la "
-                    f"tarifa NO tienen «{_nombre_prov_tarifa}» como Proveedor Asignado en "
-                    f"ARTICULOS_DALI.xlsx — fila(s) NO modificada(s):",
-                    "WARN")
+                # (30 dic 2026) Con algunos hoteles marcados no es irregular: irán como asignación local al crear el
+                # Registro Info (asignaciones_locales.aviso_otro_proveedor).
+                from app.comun import asignaciones_locales as AL
+                from app.comun import datos_tarifa as DT
+                _nivel_om, _texto_om = AL.aviso_otro_proveedor(
+                    len(_omitidas_proveedor), _nombre_prov_tarifa, DT.leer_datos_tarifa(ruta_tarifa)["siglas"])
+                self.log_consola(_texto_om, _nivel_om)
                 for _clave_om, _prov_om in _omitidas_proveedor[:30]:
                     self.log_consola(
                         f"      · DALI {_clave_om}: Proveedor Asignado real = "
-                        f"«{_prov_om or '(vacío)'}»", "WARN")
+                        f"«{_prov_om or '(vacío)'}»", _nivel_om)
                 if len(_omitidas_proveedor) > 30:
                     self.log_consola(
-                        f"      … y {len(_omitidas_proveedor) - 30} más (omitidos del log)", "WARN")
+                        f"      … y {len(_omitidas_proveedor) - 30} más (omitidos del log)", _nivel_om)
 
                 # (20 nov 2026, petición de Víctor: quitar los avisos obsoletos) sin ventana: el CASO IRREGULAR ya está en la consola.
 

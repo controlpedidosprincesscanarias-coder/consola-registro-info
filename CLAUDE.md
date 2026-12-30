@@ -25,12 +25,12 @@ Resumen de lo que dicen los apartados de `docs/FUNCIONAMIENTO.md` (allí, el por
 - Si «Listas de productos.xlsx» no casa con Productos.xlsx, la Acción 2 se para **antes de escribir** (`_leer_categoria_valoracion` lanza `ValueError`): no quitar esa protección.
 - Si los códigos SAP guardados no están en Productos.xlsx, el envío a la web espera a la guía de los listados (`_sap_esperando_listados`).
 - **Precios con fechas** (v10.4.84, `app/comun/precios_periodo.py`): en el Excel, solo el precio que vale hoy; uno que empieza más adelante y las ofertas van solo a la web (`POST /admin/catalogo/precios-periodo`, contrato), que los pone en su fecha. No escribir nunca un precio futuro en el catálogo.
-- **Asignaciones locales desde el RINFO** (v10.4.88, `app/comun/asignaciones_locales.py`): una TARIFA con **algunos** hoteles marcados manda a la web, como asignación local de esos hoteles, solo los artículos cuyo proveedor asignado **no** es el de la tarifa (`POST /admin/catalogo/asignaciones-locales`, contrato); esos no van al catálogo general. Los del mismo proveedor siguen al general: no quitar esa distinción (las tarifas de la Acción 6 marcan solo los hoteles con Registro Info).
+- **Asignaciones locales desde el RINFO** (v10.4.88, `app/comun/asignaciones_locales.py`): una TARIFA con **algunos** hoteles marcados manda a la web, como asignación local de esos hoteles, solo los artículos cuyo proveedor asignado **no** es el de la tarifa (`POST /admin/catalogo/asignaciones-locales`, contrato); esos no van al catálogo general. Los del mismo proveedor siguen al general: no quitar esa distinción (las tarifas de la Acción 6 marcan solo los hoteles con Registro Info). En la Acción 3 esos artículos salen como INFO, no como «CASO IRREGULAR» (`aviso_otro_proveedor`).
 - El código del proveedor siempre como **texto** (`codigo_como_texto` y formato «@»), nunca como número.
 - Una lectura de un Excel grande en solo lectura va con `lector_excel` (python-calamine); para escribir, openpyxl.
 
 **Hilos, ventanas y avisos**
-- Nunca llamar a Tk desde un hilo: se vuelve al hilo principal con `after` o sondeando. Desde un hilo, la carpeta del proyecto se lee de `App._carpeta_proyecto_txt`, no de la StringVar.
+- Nunca llamar a Tk desde un hilo: se vuelve al hilo principal con `after` o sondeando. `log_consola`, el separador y el borrado de la consola y la barra de progreso ya lo hacen solos (`_en_hilo_principal`, v10.4.92). Desde un hilo, la carpeta del proyecto se lee de `App._carpeta_proyecto_txt`, no de la StringVar.
 - Una acción que trae lo de la web o lee el catálogo en un hilo pone la barra en marcha (`indeterminate`) **antes** de lanzarlo; un trabajo que completa datos SAP en un hilo se cuenta con `datos_sap_en_marcha` (la ventana de equivalencias lo espera).
 - Una ventana (`messagebox`) solo para pedir una decisión, para un error que impide seguir o para lo que hay que corregir antes de seguir; lo que solo informa va a la consola (`log_consola`, en WARN si conviene revisarlo). Sin «Completado con advertencias» (lo vigila una prueba) ni ventanas de resumen antes del envío a la web.
 - La Consola **no se oculta** al terminar un RINFO: `_ocultar_sin_tocar_la_consola` y, en las ventanas finales, `_encima_de_la_consola`. La ventana de equivalencias sale siempre al terminar una tarifa y ninguna ventana final va antes que ella.
@@ -137,7 +137,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 ```bash
 python -m unittest discover -s tests -v
 ```
-- 684 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
+- 689 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
 - Dependencias para probar: `pandas openpyxl xlrd pillow psutil python-calamine`. Para compilar, además `pyinstaller pywin32`.
 - Código muerto: `vulture tarifa_app.py app --min-confidence 60`, comprobando cada resultado con `grep` (también en cadenas) antes de quitar nada.
 - Nada de `shell=True` en `app/` (lo vigila `tests/test_errores.py`): para abrir un archivo, `abrir_con_su_programa`.

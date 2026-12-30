@@ -217,7 +217,7 @@ s.push(h2("Acción 4 — Corregir a mano un archivo [INCOMPLETO]"));
 s.push(...imagen("c_incompletos_a6", 12, "Acción 4: tarifas incompletas para edición manual."));
 s.push(...leyenda([[1, "Los pasos a seguir."], [2, "Tarifas [INCOMPLETO]."], [3, "**Abrir en Excel**: corrige (líneas duplicadas, códigos pendientes), guarda, cierra Excel y vuelve a pasar la **Acción 3**."]]));
 s.push(p("El botón **4** sale **sombreado** mientras no haya ninguna tarifa [INCOMPLETO] en TARIFAS, y se activa solo en cuanto aparece una (la consola lo comprueba cada pocos segundos). A su derecha, un **número en rojo** dice cuántas tarifas quedan por revisar."));
-s.push(...recuadro("nota", "Catálogo DALI completo", ["Al completar una TARIFA, la consola pasa al catálogo DALI completo los códigos y precios del proveedor. Si un código DALI de la tarifa tiene asignado **otro proveedor** en DALI, no lo toca y lo avisa como «CASO IRREGULAR»: revísalo en DALI. Después, los precios y códigos de proveedor cambiados se envían a Catálogo Asignaciones (capítulo 8)."]));
+s.push(...recuadro("nota", "Catálogo DALI completo", ["Al completar una TARIFA, la consola pasa al catálogo DALI completo los códigos y precios del proveedor. Si un código DALI de la tarifa tiene asignado **otro proveedor** en DALI, no lo toca y lo avisa como «CASO IRREGULAR»: revísalo en DALI. Si la tarifa es solo para **algunos hoteles** (marcados en la cabecera), no es un caso irregular: la consola dice que esos artículos irán como **asignación local** de esos hoteles al crear el Registro Info. Después, los precios y códigos de proveedor cambiados se envían a Catálogo Asignaciones (capítulo 8)."]));
 
 // ── 7 ──────────────────────────────────────────────────────────────────────
 s.push(h1("7. Crear el Registro Info (RINFO)"));
@@ -378,7 +378,7 @@ s.push(...tabla(["Si ves…", "Qué significa", "Qué hacer"], [
   ["Ventana «Faltan los listados de SAP actualizados»", "Has guardado códigos SAP que aún no están en Productos.xlsx", "Descarga los dos listados de SAP a RECURSOS y pulsa «Ya están en RECURSOS» (capítulo 5)"],
   ["«La web queda PARCIALMENTE actualizada»", "Dejaste los listados de SAP para más tarde", "Cuando los descargues a RECURSOS, pulsa la Acción 2"],
   ["Artículos DALI activos sin código SAP", "Aún no tienen material SAP asignado", "Asígnalos con la Acción 5"],
-  ["«CASO IRREGULAR»", "El DALI tiene asignado otro proveedor en DALI", "Revisa en DALI el proveedor asignado de esos códigos"],
+  ["«CASO IRREGULAR»", "El DALI tiene asignado otro proveedor en DALI", "Revisa en DALI el proveedor asignado de esos códigos; si la tarifa es solo para algunos hoteles, márcalos en la tarifa y irán como asignación local"],
   ["«No se encontró Purchasing Info Records compatible»", "En TARIFAS no hay un Purchasing de ese proveedor", "Descárgalo de SAP (7 pasos) o crea el RINFO desde cero"],
   ["Error al guardar un archivo", "Seguramente está abierto en Excel", "Ciérralo en Excel y repite la acción"],
   ["«Usuario no autorizado.» al abrir", "Tu cuenta no es de administrador, no está activa o no tiene el permiso «Escribir desde la Consola Registro Info»", "Pide el permiso al administrador principal de Catálogo Asignaciones"],

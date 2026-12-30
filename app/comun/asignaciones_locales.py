@@ -33,6 +33,24 @@ def es_local(siglas):
     return 0 < len(set(siglas or ())) < TOTAL_HOTELES
 
 
+def aviso_otro_proveedor(n, proveedor, siglas):
+    """(30 dic 2026) Nivel y texto del aviso de la Acción 3 para los `n` artículos de la tarifa cuyo proveedor asignado
+    no es el de la tarifa (no cambian en el catálogo). Con algunos hoteles marcados no es un caso irregular: al crear
+    el Registro Info irán como asignación local de esos hoteles (`_asignacion_local_de_tarifa`). Sin hoteles marcados,
+    se recuerda que, si la tarifa es solo para algunos, hay que marcarlos. Devuelve (nivel, texto)."""
+    siglas = sorted(set(siglas or ()))
+    if es_local(siglas):
+        return "INFO", (f"  └ {n} código(s) DALI de la tarifa tienen otro Proveedor Asignado, no «{proveedor}»: no "
+                        "cambian en el catálogo general. Al crear el Registro Info se mandarán a Catálogo "
+                        f"Asignaciones como asignación local de {', '.join(siglas)}; el resto de hoteles no cambia:")
+    texto = (f"  ⚠  CASO IRREGULAR: {n} código(s) DALI de la tarifa NO tienen «{proveedor}» como Proveedor Asignado "
+             "en ARTICULOS_DALI.xlsx — fila(s) NO modificada(s)")
+    if not siglas:
+        texto += (". Si la tarifa es solo para algunos hoteles, márcalos en la tarifa: al crear el Registro Info se "
+                  "mandarán como asignación local de esos hoteles")
+    return "WARN", texto + ":"
+
+
 def clave_dali(v):
     """El código DALI como texto sin ceros delante («001956», 1956.0 y 1956 → «1956»), para compararlo."""
     n = _numero(v)
