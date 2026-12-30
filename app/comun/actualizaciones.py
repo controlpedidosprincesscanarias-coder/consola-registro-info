@@ -28,9 +28,11 @@ import json
 import ntpath
 import os
 import re
+import socket
 import ssl
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -61,6 +63,151 @@ def ssl_ctx():
     return ctx
 
 
+# ── (30 dic 2026) Conexión con GitHub ────────────────────────────────────────────────────────────────
+# Caso real: en un PC de la oficina el navegador abría GitHub, pero la Consola decía «No se pudo comprobar si hay
+# versión nueva (URLError)», sin el motivo. Ahora: se dice el motivo exacto (motivo_red), se reintenta esperando más
+# (ESPERAS) y, en Windows, se prueba por último a través de la conexión de Windows (PowerShell), que usa el mismo
+# proxy que el navegador, también si se configura con un script automático. Lo que se descarga se sigue comprobando
+# con su SHA-256: la vía de Windows no cambia la seguridad.
+ESPERAS = (15, 40)                      # segundos: primer intento y reintento
+CREATE_NO_WINDOW = 0x08000000           # PowerShell sin ventana negra
+_URL_SEGURA = re.compile(r"^https://[A-Za-z0-9.\-]+(/[A-Za-z0-9._~%/+=?&:\-]*)?$")
+
+
+class ErrorRed(OSError):
+    """No se ha podido llegar a GitHub ni directamente ni a través de Windows. `directo` y `windows` son los
+    motivos de cada intento (texto para el usuario)."""
+
+    def __init__(self, directo, windows):
+        super().__init__(f"{directo}; a través de Windows: {windows}")
+        self.directo, self.windows = directo, windows
+
+
+def motivo_red(e):
+    """El motivo de un fallo de red en castellano, para la consola."""
+    if isinstance(e, ErrorRed):
+        return f"directamente: {e.directo}; a través de Windows: {e.windows}"
+    if isinstance(e, urllib.error.HTTPError):
+        return "el proxy de la oficina pide usuario y contraseña" if e.code == 407 else f"GitHub responde {e.code}"
+    r = getattr(e, "reason", None) or e
+    texto = str(r)
+    if isinstance(r, (TimeoutError, socket.timeout)) or "timed out" in texto.lower():
+        return "GitHub ha tardado demasiado en responder (tiempo agotado)"
+    if isinstance(r, ssl.SSLError):
+        return ("certificado no reconocido: puede que el proxy o el antivirus de la oficina revisen las conexiones "
+                f"({texto})")
+    if isinstance(r, socket.gaierror):
+        return "no se encuentra la dirección de GitHub (DNS)"
+    if isinstance(r, (ConnectionRefusedError, ConnectionResetError, ConnectionAbortedError)):
+        return f"la conexión se ha cortado: cortafuegos, antivirus o proxy ({texto})"
+    if "407" in texto or "proxy authentication" in texto.lower():
+        return "el proxy de la oficina pide usuario y contraseña"
+    if "tunnel connection failed" in texto.lower():
+        return f"el proxy de la oficina no deja pasar la conexión ({texto})"
+    return f"{type(r).__name__}: {texto}" if texto else type(r).__name__
+
+
+def proxy_de_windows():
+    """Cómo tiene Windows el proxy de este usuario (para el registro de errores). '' fuera de Windows."""
+    if os.name != "nt":
+        return ""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Internet Settings") as k:
+            def leer(nombre):
+                try:
+                    return winreg.QueryValueEx(k, nombre)[0]
+                except OSError:
+                    return None
+            partes = []
+            if leer("AutoConfigURL"):
+                partes.append(f"script automático {leer('AutoConfigURL')}")
+            if leer("ProxyEnable") and leer("ProxyServer"):
+                partes.append(f"proxy {leer('ProxyServer')}")
+            return "Proxy de Windows: " + (", ".join(partes) if partes else "ninguno")
+    except Exception as e:  # noqa: BLE001 — solo es información para el registro
+        return f"Proxy de Windows: no se ha podido leer ({e})"
+
+
+class _Respuesta:
+    """Lo que devuelve la vía de Windows: un archivo temporal que se lee como la respuesta de urllib y se borra
+    al cerrarlo."""
+
+    def __init__(self, ruta):
+        self._ruta = ruta
+        self._f = open(ruta, "rb")
+        self.headers = {"Content-Length": str(os.path.getsize(ruta))}
+
+    def read(self, n=-1):
+        return self._f.read(n)
+
+    def close(self):
+        self._f.close()
+        try:
+            os.remove(self._ruta)
+        except OSError:
+            pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def _por_windows(url, accept=None, timeout=120):
+    """Descarga `url` con PowerShell (la conexión de Windows: su proxy, también por script automático, y las
+    credenciales del usuario). Devuelve una _Respuesta; lanza OSError con el motivo si falla."""
+    if not _URL_SEGURA.match(url):
+        raise OSError("dirección no válida")
+    fd, ruta = tempfile.mkstemp(prefix="consola_descarga_", suffix=".tmp")
+    os.close(fd)
+    comillas = lambda t: "'" + str(t).replace("'", "''") + "'"  # noqa: E731
+    cabeceras = f" -Headers @{{'Accept'={comillas(accept)}}}" if accept else ""
+    orden = ("$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; "
+             "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; "
+             "[Net.WebRequest]::DefaultWebProxy.Credentials=[Net.CredentialCache]::DefaultNetworkCredentials; "
+             f"Invoke-WebRequest -UseBasicParsing -Uri {comillas(url)} -OutFile {comillas(ruta)} "
+             f"-UserAgent {comillas(USER_AGENT)}{cabeceras}")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                            "-Command", orden], capture_output=True, text=True, timeout=timeout,
+                           creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        os.remove(ruta)
+        raise OSError(f"PowerShell no ha podido descargarlo ({type(e).__name__})") from e
+    if r.returncode != 0 or not os.path.getsize(ruta):
+        os.remove(ruta)
+        error = [l.strip() for l in (r.stderr or r.stdout or "").splitlines() if l.strip()]
+        raise OSError(error[0][:300] if error else f"PowerShell terminó con el código {r.returncode}")
+    return _Respuesta(ruta)
+
+
+def _pedir(url, accept=None, esperas=ESPERAS, por_windows=None):
+    """Abre `url` con urllib, reintentando con más espera; si no llega y estamos en Windows, a través de Windows.
+    Un error HTTP (404, 403…) se lanza tal cual: GitHub ha respondido, así que la conexión funciona."""
+    por_windows = (os.name == "nt") if por_windows is None else por_windows
+    cabeceras = {"User-Agent": USER_AGENT}
+    if accept:
+        cabeceras["Accept"] = accept
+    ultimo = None
+    for espera in esperas:
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers=cabeceras), timeout=espera,
+                                          context=ssl_ctx())
+        except urllib.error.HTTPError:
+            raise
+        except OSError as e:            # URLError, tiempo agotado, conexión cortada…
+            ultimo = e
+    if not por_windows:
+        raise ultimo
+    try:
+        return _por_windows(url, accept, timeout=max(esperas) * 3)
+    except OSError as e:
+        raise ErrorRed(motivo_red(ultimo), str(e)) from ultimo
+
+
 def datos_release(release):
     """Del JSON de /releases/latest, lo que hace falta: versión, notas y URLs del .exe y su .sha256.
     Devuelve None si la Release no trae el .exe o es un borrador / prerelease."""
@@ -82,13 +229,11 @@ def datos_release(release):
     }
 
 
-def consultar_ultima(timeout=10):
+def consultar_ultima(timeout=ESPERAS[0]):
     """La última Release publicada (datos_release) o None si aún no hay ninguna publicada (GitHub
     responde 404). Lanza la excepción de red en cualquier otro fallo."""
-    req = urllib.request.Request(API_ULTIMA, headers={
-        "Accept": "application/vnd.github+json", "User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx()) as resp:
+        with _pedir(API_ULTIMA, "application/vnd.github+json", esperas=(timeout, max(timeout, ESPERAS[-1]))) as resp:
             return datos_release(json.loads(resp.read().decode("utf-8")))
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -105,10 +250,9 @@ def notas_de_version(version, timeout=10):
         return None
     # Tal cual se escribió: «v 10.4.00» → «v10.4.00» (con «10.4.0» GitHub no la encuentra).
     etiqueta = "v" + ".".join(cifras)
-    req = urllib.request.Request(API_ETIQUETA.format(etiqueta), headers={
-        "Accept": "application/vnd.github+json", "User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx()) as resp:
+        with _pedir(API_ETIQUETA.format(etiqueta), "application/vnd.github+json",
+                    esperas=(timeout, max(timeout, ESPERAS[-1]))) as resp:
             release = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -157,8 +301,8 @@ def limpiar_restos(ruta_exe):
 
 
 def _abrir(url, timeout):
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    return urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx())
+    """(30 dic 2026) Con reintento y, en Windows, a través de Windows si no llega directamente (_pedir)."""
+    return _pedir(url, esperas=(timeout, timeout * 2))
 
 
 def descargar_y_verificar(info, ruta_exe, progreso=None, abrir=_abrir):

@@ -1111,7 +1111,15 @@ class InterfazApp:
             try:
                 info = _act.consultar_ultima()
             except Exception as e:  # noqa: BLE001
-                msg = f"No se pudo comprobar si hay versión nueva ({type(e).__name__})."
+                # (30 dic 2026) El motivo exacto, y el detalle en RECURSOS/consola_errores.txt para poder ayudar.
+                motivo = _act.motivo_red(e)
+                carpeta = getattr(self, "_carpeta_proyecto_txt", "") or ""
+                ruta = errores.guardar(os.path.join(carpeta, FOLDER_RECURSOS) if carpeta else "",
+                                       getattr(self, "_version_para_errores", ""),
+                                       f"No se pudo comprobar si hay versión nueva: {motivo}",
+                                       f"{type(e).__name__}: {e}\n{_act.proxy_de_windows()}")
+                msg = (f"No se pudo comprobar si hay versión nueva: {motivo}. Se puede descargar a mano en "
+                       f"{_act.URL_VERSIONES}" + (f" (detalle en {os.path.basename(ruta)})." if ruta else "."))
                 self.after(0, lambda: (setattr(self, "_estado_actualizacion", "no"), self.log_consola(msg, "WARN")))
                 return
             self.after(0, lambda: self._resultado_actualizacion(info, version_local))
