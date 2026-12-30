@@ -156,9 +156,7 @@ class TestAgrupar(Base):
         return PR.leer_purchasing(self.ruta, hoy=HOY)
 
     def test_una_tarifa_por_proveedor_y_por_grupo_de_precios(self):
-        catalogo = PR.mapa_catalogo([(5001, "ACEITE DEMO 1L", "UD", 10100001), ("5002", "x", "CJ", "E2"),
-                                     ("5003", "VINAGRE DEMO 1L", "UD", "E2")])
-        pls = PR.preparar_plantillas(self._datos(), catalogo, fecha=HOY)
+        pls = PR.preparar_plantillas(self._datos(), fecha=HOY)
         nombres = [p["nombre_archivo"] for p in pls]
         self.assertEqual(nombres, [
             "SUMINISTROS DEMO SL (GY-IT-LP-TA-SU-MG-GC-MT) [22-11-2026].xlsx",
@@ -169,17 +167,16 @@ class TestAgrupar(Base):
         self.assertEqual(demo2["siglas"], ["JN", "FV"])
         self.assertEqual(demo2["telefono"], "928111222")
         self.assertEqual({(f["sap"], f["precio"]) for f in demo2["filas"]}, {("E1", 4.10), ("E2", 1.20)})
-        # E2 tiene dos DALI en el catálogo → dos filas; E1 no está → descripción y unidad de SAP
-        e2 = [f for f in demo8["filas"] if f["sap"] == "E2"]
-        self.assertEqual([f["dali"] for f in e2], ["5002", "5003"])
-        e1 = [f for f in demo8["filas"] if f["sap"] == "E1"][0]
-        self.assertEqual((e1["dali"], e1["descripcion"], e1["formato"], e1["cod_prov"]),
-                         ("", "MATERIAL DEMO E1", "UN", "R1"))
+        # (30 dic 2026) Solo datos de SAP: una fila por material, con su descripción y unidad de SAP, sin DALI
+        self.assertEqual([f["sap"] for f in demo8["filas"]], ["E1", "E2"])
+        e1 = demo8["filas"][0]
+        self.assertNotIn("dali", e1)
+        self.assertEqual((e1["descripcion"], e1["formato"], e1["cod_prov"]), ("MATERIAL DEMO E1", "UN", "R1"))
         self.assertEqual(bebidas["siglas"], ["GY", "IT"])
 
     def test_todos_los_hoteles_con_el_mismo_precio_una_sola_tarifa(self):
         crear_purchasing(self.ruta, h1=[h1("1", "G1")], h3=[h3("1", "G1", c, 2.0) for c in TODOS])
-        pls = PR.preparar_plantillas(PR.leer_purchasing(self.ruta, hoy=HOY), {}, fecha=HOY)
+        pls = PR.preparar_plantillas(PR.leer_purchasing(self.ruta, hoy=HOY), fecha=HOY)
         self.assertEqual([p["nombre_archivo"] for p in pls], ["SUMINISTROS DEMO SL [22-11-2026].xlsx"])
         self.assertEqual(pls[0]["centros"], TODOS)
 
@@ -202,8 +199,7 @@ class TestPlantillaExcelYVuelta(Base):
                          h3=[h3("5300001", "10100001", "0110", 4.35), h3("5300001", "10100001", "0410", 4.35),
                              h3("5300002", "10100002", "0110", 1.2), h3("5300002", "10100002", "0410", 1.2)])
         from app.tarifas.plantilla_tarifa import escribir_plantilla
-        cat = PR.mapa_catalogo([(90001, "ACEITE DEMO 1L", "UD", 10100001)])
-        pl = PR.preparar_plantillas(PR.leer_purchasing(self.ruta, hoy=HOY), cat, fecha=HOY)[0]
+        pl = PR.preparar_plantillas(PR.leer_purchasing(self.ruta, hoy=HOY), fecha=HOY)[0]
         return escribir_plantilla(pl, self.tmp), pl
 
     def test_aspecto_de_la_plantilla(self):
@@ -214,14 +210,17 @@ class TestPlantillaExcelYVuelta(Base):
         self.assertEqual((ws["C1"].value, ws["C2"].value), (1000123, "SUMINISTROS DEMO SL"))
         self.assertIsNone(ws["C3"].value)                         # nuevo periodo, lo pone el proveedor
         self.assertEqual((ws["C5"].value, ws["D5"].value), ("0 línea", "0 general"))   # como la TARIFA final
+        # (30 dic 2026) Solo datos de SAP: sin CODIGO DALI, con la descripción y la unidad de SAP
         self.assertEqual([ws.cell(7, c).value for c in range(1, 11)],
-                         ["CODIGO SAP", "CODIGO DALI", "CODIGO PROVEEDOR", "DESCRIPCION", "FORMATO", "PRECIO",
-                          "DESCUENTO", "REGISTRO INFO", "PRECIO NUEVO", "FECHA INICIO"])
-        self.assertEqual([ws.cell(8, c).value for c in range(1, 9)],
-                         [10100001, 90001, "REF-1", "ACEITE DEMO 1L", "UD", 4.35, None, 5300001])
-        self.assertEqual(ws.cell(9, 8).value, 5300002)                   # Registro Info de cada material
-        self.assertIsNone(ws.cell(8, 8).fill.fgColor.rgb if ws.cell(8, 8).fill.fill_type else None)
-        self.assertEqual(ws.cell(8, 9).fill.fgColor.rgb[-6:], "FFF2A8")   # amarillo
+                         ["CODIGO SAP", "CODIGO PROVEEDOR", "DESCRIPCION SAP", "UNIDAD SAP", "PRECIO", "DESCUENTO",
+                          "REGISTRO INFO", "PRECIO NUEVO", "FECHA INICIO", None])
+        self.assertEqual([ws.cell(8, c).value for c in range(1, 8)],
+                         [10100001, "REF-1", "MATERIAL DEMO 10100001", "UN", 4.35, None, 5300001])
+        self.assertEqual(ws.cell(9, 7).value, 5300002)                   # Registro Info de cada material
+        self.assertEqual(ws.cell(8, 2).number_format, "@")               # código del proveedor como texto
+        self.assertIsNone(ws.cell(8, 7).fill.fgColor.rgb if ws.cell(8, 7).fill.fill_type else None)
+        self.assertEqual(ws.cell(8, 8).fill.fgColor.rgb[-6:], "FFF2A8")   # amarillo
+        self.assertTrue(DT.es_tarifa_solo_sap(ws))
         self.assertEqual(ws.freeze_panes, "A8")
         d = DT.leer_datos_tarifa(ruta)
         self.assertEqual(d["telefono"], "928111222")
@@ -242,10 +241,10 @@ class TestPlantillaExcelYVuelta(Base):
         # Lo que hace el proveedor: precio nuevo en una fila (otra con texto «1,30 €»), fecha y periodo
         wb = openpyxl.load_workbook(ruta)
         ws = wb.active
-        ws["I8"] = 4.60
-        ws["J8"] = dt.datetime(2027, 1, 1)
-        ws["I9"] = "1,30 €"
-        ws["J9"] = "15/01/2027"
+        ws["H8"] = 4.60
+        ws["I8"] = dt.datetime(2027, 1, 1)
+        ws["H9"] = "1,30 €"
+        ws["I9"] = "15/01/2027"
         ws["C3"] = "AÑO 2027"
         wb.save(ruta)
         ws = openpyxl.load_workbook(ruta, read_only=True, data_only=True).active
@@ -255,7 +254,7 @@ class TestPlantillaExcelYVuelta(Base):
     def test_periodo_sin_fin_reconocible_hasta_fin_de_anio(self):
         ruta, _pl = self._generar()
         wb = openpyxl.load_workbook(ruta)
-        wb.active["J8"] = "01/03/2027"
+        wb.active["I8"] = "01/03/2027"
         wb.save(ruta)
         self.assertEqual(DT.periodo_propuesto(ruta), "01/03/2027 - 31/12/2027")
 
@@ -273,6 +272,59 @@ class TestPlantillaExcelYVuelta(Base):
         wb.save(ruta)
         self.assertEqual(DT.precios_tarifa(openpyxl.load_workbook(ruta).active), ({"10100001": 2.5}, 0))
         self.assertEqual(DT.periodo_propuesto(ruta), "4º TRIMESTRE 2026")
+
+
+class TestSoloSap(Base):
+    """(30 dic 2026) La plantilla de la Acción 6 solo lleva datos de SAP y, devuelta por el proveedor, se lee por los
+    títulos de las columnas; la TARIFA de siempre se sigue leyendo igual."""
+
+    def test_columnas_por_los_titulos(self):
+        clasica = DT.columnas_de_cabecera(["CODIGO SAP", "CODIGO DALI", "CODIGO PROVEEDOR", "DESCRIPCION", "FORMATO",
+                                           "PRECIO", "DESCUENTO", "REGISTRO INFO"])
+        self.assertEqual((clasica["sap"], clasica["dali"], clasica["cod_prov"], clasica["precio"],
+                          clasica["registro_info"]), (0, 1, 2, 5, 7))
+        solo = DT.columnas_de_cabecera(["CODIGO SAP", "CODIGO PROVEEDOR", "DESCRIPCIÓN SAP", "UNIDAD SAP", "PRECIO",
+                                        "DESCUENTO", "REGISTRO INFO", "PRECIO NUEVO", "FECHA INICIO"])
+        self.assertEqual((solo["sap"], solo["dali"], solo["cod_prov"], solo["descripcion"], solo["formato"],
+                          solo["precio"], solo["registro_info"], solo["precio_nuevo"], solo["fecha_inicio"]),
+                         (0, None, 1, 2, 3, 4, 6, 7, 8))
+        # Sin títulos reconocibles: las columnas de siempre
+        self.assertEqual(DT.columnas_de_cabecera([None, None])["precio"], 5)
+
+    def _plantilla(self):
+        crear_purchasing(self.ruta,
+                         h1=[h1("5300001", "10100001", ref="0012"), h1("5300002", "10100002", ref="REF-2")],
+                         h3=[h3("5300001", "10100001", "0110", 4.35), h3("5300002", "10100002", "0110", 1.2)])
+        from app.tarifas.plantilla_tarifa import escribir_plantilla
+        return escribir_plantilla(PR.preparar_plantillas(PR.leer_purchasing(self.ruta, hoy=HOY), fecha=HOY)[0],
+                                  self.tmp)
+
+    def test_vuelve_al_rinfo_con_los_codigos_sap_y_de_proveedor(self):
+        ruta = self._plantilla()
+        ws = openpyxl.load_workbook(ruta, read_only=True, data_only=True).active
+        self.assertEqual(DT.materiales_tarifa(ws)[:2], [("10100001", "0012"), ("10100002", "REF-2")])
+        from app.comun.comprobar_purchasing import registros_de_tarifa
+        self.assertEqual(registros_de_tarifa(ruta), {"10100001": "5300001", "10100002": "5300002"})
+        self.assertEqual(DT.precios_nuevos(ruta, todas=True), [("", "10100001", 4.35), ("", "10100002", 1.2)])
+
+    def test_la_tarifa_de_siempre_se_lee_igual(self):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "TARIFA"
+        for i, t in enumerate(["CODIGO SAP", "CODIGO DALI", "CODIGO PROVEEDOR", "DESCRIPCION", "FORMATO", "PRECIO",
+                               "DESCUENTO", "REGISTRO INFO"], 1):
+            ws.cell(7, i, t)
+        for i, v in enumerate([10100001, 90001, "R-1", "ACEITE", "UD", 2.5, None, 5300001], 1):
+            ws.cell(8, i, v)
+        ruta = os.path.join(self.tmp, "CLASICA [01-12-2026].xlsx")
+        wb.save(ruta)
+        ws = openpyxl.load_workbook(ruta, read_only=True, data_only=True).active
+        self.assertFalse(DT.es_tarifa_solo_sap(ws))
+        self.assertEqual(DT.materiales_tarifa(ws), [("10100001", "R-1")])
+        self.assertEqual(DT.precios_tarifa(ws), ({"10100001": 2.5}, 0))
+        self.assertEqual(DT.precios_nuevos(ruta, todas=True), [("90001", "10100001", 2.5)])
+        from app.comun.comprobar_purchasing import registros_de_tarifa
+        self.assertEqual(registros_de_tarifa(ruta), {"10100001": "5300001"})
 
 
 class TestRegistroInfo(Base):
@@ -297,7 +349,7 @@ class TestRegistroInfo(Base):
                          h3=[h3("5300008221", "10100210", "0110", 1.19), h3("1", "10104146", "0110", 5.91)])
         d = PR.leer_purchasing(self.ruta, hoy=HOY)
         self.assertEqual(d["proveedores"]["1000123"]["registros"], {"10100210": "5300008221"})
-        filas = PR.preparar_plantillas(d, {}, fecha=HOY)[0]["filas"]
+        filas = PR.preparar_plantillas(d, fecha=HOY)[0]["filas"]
         self.assertEqual({f["sap"]: f["registro_info"] for f in filas}, {"10100210": "5300008221", "10104146": ""})
         self.assertEqual(d["proveedores"]["1000123"]["materiales"]["10104146"]["precios"]["0110"][0], 5.91)
 
@@ -322,21 +374,6 @@ class TestRegistroInfo(Base):
         ws["C4"] = "922000000"
         self.assertFalse(poner_telefono_del_purchasing(ws, {"telefono": "928230256"}))
         self.assertEqual(ws["C4"].value, "922000000")
-
-    def test_codigo_dali_de_la_ultima_tarifa_del_proveedor(self):
-        for nombre, codigo, segundos in (("SUMINISTROS DEMO SL [01-07-2026].xlsx", 321, -3600),
-                                         ("SUMINISTROS DEMO SL [23-11-2026].xlsx", 322, 0),
-                                         ("OTRO SA [23-11-2026].xlsx", 999, 0),
-                                         ("RINFO SUMINISTROS DEMO SL [23-11-2026].xlsx", 111, 60)):
-            wb = openpyxl.Workbook()
-            wb.active.title = "TARIFA"
-            wb.active["C1"], wb.active["C2"] = codigo, nombre.split(" [")[0].replace("RINFO ", "")
-            ruta = os.path.join(self.tmp, nombre)
-            wb.save(ruta)
-            t = time.time() + segundos
-            os.utime(ruta, (t, t))
-        self.assertEqual(PR.codigo_dali_de_tarifas(self.tmp, "Suministros  Demo SL"), 322)
-        self.assertIsNone(PR.codigo_dali_de_tarifas(self.tmp, "NADIE SL"))
 
     def test_rellenar_no_pisa_y_salta_sin_sap(self):
         wb = openpyxl.Workbook()
@@ -445,6 +482,9 @@ class TestBotonYVentana(unittest.TestCase):
         self.assertIn("DT.precios_tarifa(hoja_t)", inspect.getsource(creador_rinfo))
         self.assertIn("DT.precios_tarifa(hoja_t)", inspect.getsource(generador_existente))
         self.assertEqual(inspect.getsource(crear_registro_info).count("periodo=DT.periodo_propuesto("), 2)
+        # (30 dic 2026) y los materiales por los títulos de las columnas (la plantilla «solo SAP» no tiene DALI)
+        self.assertIn("DT.materiales_tarifa(hoja_tarifa)", inspect.getsource(creador_rinfo))
+        self.assertIn("DT.materiales_tarifa(hoja_t)", inspect.getsource(generador_existente))
 
 
 if __name__ == "__main__":

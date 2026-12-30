@@ -335,26 +335,9 @@ class CreadorRINFO:
                            if HOJA_TARIFA in wb_tarifa.sheetnames
                            else wb_tarifa.active)
 
-            for fila in hoja_tarifa.iter_rows(min_row=8, min_col=1,
-                                               max_col=3, values_only=True):
-                cod_sap  = fila[0]   # col A: CODIGO SAP
-                cod_prov = fila[2]   # col C: CODIGO PROVEEDOR
-
-                if cod_sap is None:
-                    continue
-
-                # Normalizar CODIGO SAP -> str sin decimales
-                cod_sap = normalizar_codigo_sap(cod_sap)
-                cod_sap_str = str(cod_sap).strip()
-
-                # Normalizar CODIGO PROVEEDOR -> str (puede ser alfanumerico)
-                if cod_prov is not None:
-                    cod_prov = normalizar_codigo_sap(cod_prov)
-                    cod_prov_str = str(cod_prov).strip()
-                else:
-                    cod_prov_str = None
-
-                articulos.append((cod_sap_str, cod_prov_str))
+            # (30 dic 2026) CODIGO SAP y CODIGO PROVEEDOR por los títulos de la tabla (A y C en la TARIFA de siempre;
+            # la plantilla «solo SAP» de la Acción 6 no tiene la columna CODIGO DALI).
+            articulos.extend(DT.materiales_tarifa(hoja_tarifa))
 
             wb_tarifa.close()
         except Exception as e:

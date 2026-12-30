@@ -248,6 +248,52 @@ def _norm_cab(v):
     return re.sub(r"\s+", " ", _texto(v)).upper()
 
 
+# (30 dic 2026) Columnas de la tabla de una TARIFA por su título (fila 7). La TARIFA de siempre (Acción 3) tiene
+# A = CODIGO SAP, B = CODIGO DALI, C = CODIGO PROVEEDOR, D = DESCRIPCION, E = FORMATO, F = PRECIO, G = DESCUENTO y
+# H = REGISTRO INFO, y así se sigue leyendo si los títulos no están. La plantilla «solo SAP» de la Acción 6 no lleva
+# nada de DALI (CODIGO SAP, CODIGO PROVEEDOR, DESCRIPCION SAP, UNIDAD SAP, PRECIO, DESCUENTO, REGISTRO INFO, PRECIO
+# NUEVO, FECHA INICIO): se lee por los títulos. Índices desde 0 (columna A); None si la tabla no tiene esa columna.
+COLUMNAS_CLASICAS = {"sap": 0, "dali": 1, "cod_prov": 2, "descripcion": 3, "formato": 4, "precio": 5,
+                     "descuento": 6, "registro_info": 7, "precio_nuevo": None, "fecha_inicio": None}
+_TITULOS = {"CODIGO SAP": "sap", "CODIGO DALI": "dali", "CODIGO PROVEEDOR": "cod_prov",
+            "DESCRIPCION": "descripcion", "DESCRIPCION SAP": "descripcion", "FORMATO": "formato",
+            "UNIDAD SAP": "formato", "PRECIO": "precio", "DESCUENTO": "descuento", "REGISTRO INFO": "registro_info",
+            "PRECIO NUEVO": "precio_nuevo", "FECHA INICIO": "fecha_inicio"}
+
+
+def columnas_de_cabecera(fila_cabecera):
+    """Las columnas de la tabla a partir de los valores de su fila de títulos (fila 7). Si no trae «CODIGO SAP», las
+    de siempre (COLUMNAS_CLASICAS), con PRECIO NUEVO y FECHA INICIO si están."""
+    titulos = {}
+    for i, v in enumerate(fila_cabecera or ()):
+        clave = _TITULOS.get(_norm_cab(v).replace("Ó", "O"))
+        if clave and clave not in titulos:
+            titulos[clave] = i
+    if "sap" not in titulos:
+        cols = dict(COLUMNAS_CLASICAS)
+        cols["precio_nuevo"] = titulos.get("precio_nuevo")
+        cols["fecha_inicio"] = titulos.get("fecha_inicio")
+        return cols
+    return {clave: titulos.get(clave) for clave in COLUMNAS_CLASICAS}
+
+
+def columnas_tabla(ws):
+    """columnas_de_cabecera de la fila 7 de la hoja."""
+    for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA, max_row=FILA_CABECERA_TABLA, values_only=True):
+        return columnas_de_cabecera(fila)
+    return dict(COLUMNAS_CLASICAS)
+
+
+def valor_col(fila, indice):
+    """El valor de la columna `indice` de una fila (None si no existe)."""
+    return fila[indice] if indice is not None and fila is not None and indice < len(fila) else None
+
+
+def es_tarifa_solo_sap(ws):
+    """True si la tabla no tiene columna CODIGO DALI (plantilla «solo SAP» de la Acción 6)."""
+    return columnas_tabla(ws)["dali"] is None
+
+
 def columnas_proveedor(ws):
     """Índices (0 = columna A) de PRECIO NUEVO y FECHA INICIO en la cabecera de la tabla (fila 7), o None."""
     nuevo = inicio = None
@@ -281,27 +327,44 @@ def numero(v):
 
 
 def precios_tarifa(ws):
-    """{código SAP: precio} de la tabla de la TARIFA (A = código SAP, F = PRECIO) desde la fila 8. Si la tarifa trae
-    la columna PRECIO NUEVO y el proveedor la ha rellenado (número mayor que 0), manda ese precio. Devuelve
-    (precios, cuántos son PRECIO NUEVO)."""
+    """{código SAP: precio} de la tabla de la TARIFA (CODIGO SAP y PRECIO; en la de siempre, A y F) desde la fila 8.
+    Si la tarifa trae la columna PRECIO NUEVO y el proveedor la ha rellenado (número mayor que 0), manda ese precio.
+    Devuelve (precios, cuántos son PRECIO NUEVO)."""
     from app.comun.sap_helpers import normalizar_codigo_sap
-    col_nuevo, _ = columnas_proveedor(ws)
+    cols = columnas_tabla(ws)
+    col_nuevo = cols["precio_nuevo"]
     precios, nuevos = {}, 0
     for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA + 1, values_only=True):
-        if not fila or fila[0] is None:
+        sap = valor_col(fila, cols["sap"])
+        if sap is None:
             continue
-        clave = str(normalizar_codigo_sap(fila[0])).strip()
+        clave = str(normalizar_codigo_sap(sap)).strip()
         if not clave:
             continue
-        precio = fila[5] if len(fila) > 5 else None
-        if col_nuevo is not None and len(fila) > col_nuevo:
-            nuevo = numero(fila[col_nuevo])
-            if nuevo is not None and nuevo > 0:
-                precio = nuevo
-                nuevos += 1
+        precio = valor_col(fila, cols["precio"])
+        nuevo = numero(valor_col(fila, col_nuevo))
+        if nuevo is not None and nuevo > 0:
+            precio = nuevo
+            nuevos += 1
         if precio is not None:
             precios[clave] = precio
     return precios, nuevos
+
+
+def materiales_tarifa(ws):
+    """[(código SAP, código proveedor o None)] de la tabla de la TARIFA, en su orden (CODIGO SAP y CODIGO PROVEEDOR;
+    en la de siempre, A y C). Lo usan el Creador y el Generador del RINFO."""
+    from app.comun.sap_helpers import normalizar_codigo_sap
+    cols = columnas_tabla(ws)
+    salida = []
+    for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA + 1, values_only=True):
+        sap = valor_col(fila, cols["sap"])
+        if sap is None:
+            continue
+        prov = valor_col(fila, cols["cod_prov"])
+        salida.append((str(normalizar_codigo_sap(sap)).strip(),
+                       str(normalizar_codigo_sap(prov)).strip() if prov is not None else None))
+    return salida
 
 
 def precios_nuevos(ruta_tarifa, todas=False):
@@ -317,20 +380,22 @@ def precios_nuevos(ruta_tarifa, todas=False):
         return []
     try:
         ws = wb["TARIFA"] if "TARIFA" in wb.sheetnames else wb.active
-        col_nuevo, _ = columnas_proveedor(ws)
+        cols = columnas_tabla(ws)
+        col_nuevo = cols["precio_nuevo"]
         if col_nuevo is None and not todas:
             return []
         salida = []
         for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA + 1, values_only=True):
             if not fila:
                 continue
-            precio = numero(fila[col_nuevo]) if col_nuevo is not None and len(fila) > col_nuevo else None
-            if todas and (precio is None or precio <= 0) and len(fila) > 5:
-                precio = numero(fila[5])
+            precio = numero(valor_col(fila, col_nuevo))
+            if todas and (precio is None or precio <= 0):
+                precio = numero(valor_col(fila, cols["precio"]))
             if precio is None or precio <= 0:
                 continue
-            sap = str(normalizar_codigo_sap(fila[0])).strip() if fila[0] is not None else ""
-            dali = fila[1] if len(fila) > 1 else None
+            sap_v = valor_col(fila, cols["sap"])
+            sap = str(normalizar_codigo_sap(sap_v)).strip() if sap_v is not None else ""
+            dali = valor_col(fila, cols["dali"])     # la plantilla «solo SAP» no lo trae: va por el código SAP
             if isinstance(dali, float) and dali.is_integer():
                 dali = int(dali)
             dali = _texto(dali)

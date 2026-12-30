@@ -89,7 +89,9 @@ def _numero(v):
 def leer_filas(filas_hoja):
     """De las filas de la hoja TARIFA (listas de valores): (proveedor, [filas]). Cada fila: codigo_dali, codigo_sap,
     codigo_proveedor, descripcion y precio (PRECIO NUEVO si lo trae y es mayor que 0; si no, PRECIO). Sin código DALI
-    o sin precio mayor que 0, la fila no va. (None, []) si no se encuentra «Proveedor:» o la cabecera."""
+    o sin precio mayor que 0, la fila no va. (None, []) si no se encuentra «Proveedor:» o la cabecera. Una tabla sin
+    columna CODIGO DALI (plantilla «solo SAP» de la Acción 6, 30 dic 2026) da las filas con codigo_dali None: se
+    completan con con_dali_del_catalogo."""
     proveedor, cab = None, None
     filas_hoja = [list(f or ()) for f in filas_hoja]
     for i, fila in enumerate(filas_hoja[:20]):
@@ -98,28 +100,57 @@ def leer_filas(filas_hoja):
                 if _norm(c) == "PROVEEDOR:":
                     proveedor = _texto(fila[j + 1]) if j + 1 < len(fila) else None
                     break
-        if cab is None and any(_norm(c) == "CODIGO DALI" for c in fila):
+        if cab is None and any(_norm(c) in ("CODIGO DALI", "CODIGO SAP") for c in fila):
             cab = (i, {_norm(c): j for j, c in enumerate(fila) if _norm(c)})
     if not proveedor or cab is None or "PRECIO" not in cab[1]:
         return None, []
     fila_cab, col = cab
+    solo_sap = "CODIGO DALI" not in col     # (30 dic 2026) plantilla «solo SAP» de la Acción 6: DALI del catálogo
     salida = []
     for fila in filas_hoja[fila_cab + 1:]:
         if not any(c not in (None, "") for c in fila):
             break                                    # fila en blanco: fin de la tabla
         valor = lambda nombre: fila[col[nombre]] if nombre in col and col[nombre] < len(fila) else None  # noqa: E731
-        dali = _numero(valor("CODIGO DALI"))
-        if dali is None or dali <= 0:
+        dali = None if solo_sap else _numero(valor("CODIGO DALI"))
+        if solo_sap and not _texto(valor("CODIGO SAP")):
+            continue
+        if not solo_sap and (dali is None or dali <= 0):
             continue
         precio = _numero(valor("PRECIO NUEVO"))
         if precio is None or precio <= 0:
             precio = _numero(valor("PRECIO"))
         if precio is None or precio <= 0:
             continue
-        salida.append({"codigo_dali": int(dali), "codigo_sap": _texto(valor("CODIGO SAP")),
+        salida.append({"codigo_dali": int(dali) if dali is not None else None,
+                       "codigo_sap": _texto(valor("CODIGO SAP")),
                        "codigo_proveedor": _texto(valor("CODIGO PROVEEDOR")),
-                       "descripcion": _texto(valor("DESCRIPCION")), "precio": round(precio, 4)})
+                       "descripcion": _texto(valor("DESCRIPCION") or valor("DESCRIPCION SAP")),
+                       "precio": round(precio, 4)})
     return proveedor, salida
+
+
+def con_dali_del_catalogo(filas, catalogo):
+    """(30 dic 2026) Las filas de una plantilla «solo SAP» (sin código DALI) pasan a los artículos del catálogo con
+    ese código SAP: una fila por artículo DALI, con sus datos. Las que ya traen DALI quedan igual; las de un SAP que
+    no está en el catálogo, fuera. `catalogo`: catalogo_local.leer_catalogo. Devuelve (filas, SAP sin artículo)."""
+    por_sap = {}
+    for clave, d in catalogo or ():
+        sap = _texto(d.get("cod_sap"))
+        if sap:
+            por_sap.setdefault(sap, []).append(clave)
+    salida, sin_articulo = [], []
+    for f in filas:
+        if f.get("codigo_dali") is not None:
+            salida.append(f)
+            continue
+        claves = por_sap.get(_texto(f.get("codigo_sap")) or "", [])
+        if not claves:
+            sin_articulo.append(f.get("codigo_sap"))
+        for clave in claves:
+            n = _numero(clave)
+            if n is not None and n > 0:
+                salida.append(dict(f, codigo_dali=int(n)))
+    return salida, sin_articulo
 
 
 def leer_tarifa(ruta_tarifa):
