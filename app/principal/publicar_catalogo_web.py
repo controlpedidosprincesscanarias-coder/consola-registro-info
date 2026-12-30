@@ -26,6 +26,7 @@ from app.comun import catalogo_web as W
 from app.comun import equivalencias_web
 from app.comun import estado_web
 from app.comun import precios_periodo as PP
+from app.comun import asignaciones_locales as AL
 from app.comun import renombres_proveedor
 from app.comun.credenciales import borrar_credenciales_dali
 from app.comun.tarifa_constants import C_ERROR, C_MUTED, C_SUCCESS
@@ -261,6 +262,45 @@ class PublicarCatalogoWeb:
                 log(f"  ⬆ Equivalencias: {r['completadas']} del Excel completada(s) en Catálogo Asignaciones "
                     "(estaban vacías en la web).", "OK")
 
+    def _enviar_asignaciones_locales(self, cliente, ruta_local):
+        """(30 dic 2026) Envía las asignaciones locales que esperan (tarifas con solo algunos hoteles marcados, ver
+        app/comun/asignaciones_locales.py). Devuelve cuántas tarifas se han enviado. Nunca para el envío de lo demás:
+        si falla, se dice en la consola y se reintenta la próxima vez."""
+        log = self.log_consola
+        recursos = os.path.dirname(ruta_local)
+        enviadas = 0
+        try:
+            for e in AL.leer_pendientes(recursos):
+                hoteles = ", ".join(e["hoteles"])
+                try:
+                    r = cliente.asignaciones_locales(e)
+                except W.ErrorWeb as err:
+                    if err.codigo == 400:           # no la aceptará nunca: que no se quede atascada
+                        AL.quitar(recursos, e)
+                        log(f"  ⚠ Asignación local de {e['proveedor']} ({hoteles}): la web no la acepta ({err}). No se "
+                            "volverá a enviar: revisa la tarifa y vuelve a hacer el Registro Info.", "WARN")
+                        continue
+                    motivo = "necesita la web v1.22.37" if err.codigo == 404 else err
+                    log(f"  ⚠ Asignaciones locales: sin enviar a Catálogo Asignaciones ({motivo}); saldrán con el "
+                        "próximo envío.", "WARN")
+                    break
+                AL.quitar(recursos, e)
+                enviadas += 1
+                cuando = (f"se aplicarán el {r.get('valida_desde') or e['valida_desde']}" if r.get("pendiente")
+                          else "ya se ven")
+                log(f"  ⬆ Asignación local de {e['proveedor']} para {hoteles}: {r.get('filas_aplicadas', '?')} "
+                    f"artículo(s), hasta el {e['valida_hasta']} ({cuando}). El resto de hoteles no cambia.", "OK")
+                no_encontrados = r.get("no_encontrados") or []
+                if no_encontrados:
+                    codigos = ", ".join(str(n.get("codigo_dali")) for n in no_encontrados[:15])
+                    log(f"    ⚠ {len(no_encontrados)} código(s) DALI que no están en el catálogo: {codigos}"
+                        f"{'…' if len(no_encontrados) > 15 else ''}.", "WARN")
+                for a in (r.get("avisos") or [])[:10]:
+                    log(f"    ⚠ {a}", "WARN")
+        except Exception as err:  # noqa: BLE001
+            log(f"  ⚠ Asignaciones locales: fallo al enviarlas ({err}); se intentará la próxima vez.", "WARN")
+        return enviadas
+
     def _enviar_precios_periodo(self, cliente, cache, ruta_local):
         """(24 dic 2026) Envía los precios con fechas que esperan (app/comun/precios_periodo.py) y, si la web ha cambiado
         alguno hoy (una oferta que ya vale), lo baja al Excel. Devuelve cuántos se han enviado. Nunca para el envío de lo
@@ -421,7 +461,9 @@ class PublicarCatalogoWeb:
             W.quitar_campos(dif, fus["bajar"])  # no bajó (Excel abierto): tampoco se sube, para no pisar la web
             if not any(dif.values()):
                 cache.guardar()
-                if not self._enviar_precios_periodo(cliente, cache, ruta_local):
+                enviados = self._enviar_precios_periodo(cliente, cache, ruta_local)
+                enviados += self._enviar_asignaciones_locales(cliente, ruta_local)
+                if not enviados:
                     log("  └ La web ya coincide con el catálogo local: no hay nada que enviar.", "OK")
                 return
 
@@ -493,6 +535,7 @@ class PublicarCatalogoWeb:
             W.acordar(cache, local)
             cache.guardar()
             self._enviar_precios_periodo(cliente, cache, ruta_local)   # después de los lotes: ya están las altas
+            self._enviar_asignaciones_locales(cliente, ruta_local)     # (30 dic 2026) tarifas de algunos hoteles
             pendientes = {g: len(v) for g, v in restantes.items() if v}
             if pendientes:
                 detalle = ", ".join(f"{W.NOMBRE_GRUPO[g]}: {n}" for g, n in pendientes.items())

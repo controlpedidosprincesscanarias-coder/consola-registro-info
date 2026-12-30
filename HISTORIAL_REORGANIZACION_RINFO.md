@@ -1452,7 +1452,19 @@ La Consola escribía el precio de una tarifa en el catálogo en cuanto se comple
 
 ---
 
+## 148. Asignaciones locales desde el RINFO de una tarifa con algunos hoteles (30 dic 2026, próxima compilación: v10.4.88) — PR en GitHub
+
+- Al guardar el RINFO de una TARIFA que marca solo algunos hoteles (no los 10), los artículos cuyo proveedor asignado no es el de la tarifa pasan a Catálogo Asignaciones como **asignación local** de esos hoteles (`app/comun/asignaciones_locales.py`, `AccionesTarifa._asignacion_local_de_tarifa`, `PublicarCatalogoWeb._enviar_asignaciones_locales`, `ClienteCatalogo.asignaciones_locales`). Ya no hace falta cargar la tarifa en «Importar asignación local» de la web, y no van al catálogo general (el resto de hoteles no ve ese proveedor ni ese precio).
+- Los artículos que ya tienen el proveedor de la tarifa siguen al precio general como siempre: una tarifa de la Acción 6 marca solo los hoteles donde ese proveedor tiene Registro Info, también la del proveedor general.
+- Valen con las fechas del RINFO; si aún no han empezado, la web (v1.22.37) las guarda y las aplica ese día, y hasta entonces esos hoteles ven el precio en gris con «desde …» en los artículos sin precio. Esperan en `RECURSOS/consola_asignaciones_pendientes.json` hasta que la web las tiene.
+- Corregido aparte: `tests/test_bloqueo_catalogo.py` dejaba restos de Tk que Python podía liberar dentro del hilo de otra prueba, y el proceso de pruebas se caía («Tcl_AsyncDelete: async handler deleted by the wrong thread») según el orden de las pruebas.
+- **Pruebas:** `tests/test_asignaciones_locales.py` (lectura de la tarifa, pendientes, final del RINFO con y sin fechas, con los 10 hoteles, con artículos del mismo proveedor, y el envío con una web falsa). Total: 674.
+- **No probado:** en Windows, con datos reales ni contra la web real (necesita la web v1.22.37 y su migración).
+
+---
+
 ## Próximos pasos, en orden de prioridad
+- **Probar en Windows las asignaciones locales desde el RINFO (sección 148):** una tarifa con algunos hoteles marcados de un proveedor local (como Fran y Chemi para JN y FV), con fechas que ya han empezado y con otras que empiezan más adelante, y ver en Catálogo Asignaciones → Asignaciones locales que salen esos hoteles y nada en el catálogo general.
 - **Probar en Windows los precios con fechas (sección 146):** una tarifa que empiece más adelante, una oferta puntual y un RINFO completo, y ver las fechas en la ficha del artículo de Catálogo Asignaciones.
 - **Auditoría del 9 dic 2026 (sección 139):** hecha. (1) v10.4.72 (sección 140); (3) v10.4.74 (sección 141); (2), (4) y (5) v10.4.76 (sección 142). Queda: comprar un certificado de firma de código y ponerlo en los secretos `FIRMA_PFX_BASE64` / `FIRMA_PFX_CLAVE` (decisión de Víctor); con el `.exe` firmado, se podría además comprobar la firma en la actualización automática. Si se quiere, repartir `accion_tarifa.py` (~1.900 líneas) como el generador.
 - ~~Paso «Generar plantilla Tarifa desde RINFO»~~ hecho (sección 90, Acción 6). Pendiente: probarlo en Windows con un RINFO y un Purchasing reales (arrastrar, la plantilla en Excel y la vuelta al RINFO con PRECIO NUEVO). ~~Si se quiere, que el PRECIO NUEVO pase también al catálogo y a Catálogo Asignaciones al crear el RINFO~~ hecho (sección 138, v10.4.68).
