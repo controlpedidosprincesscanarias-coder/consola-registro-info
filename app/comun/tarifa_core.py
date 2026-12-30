@@ -25,6 +25,7 @@ from tkinter import ttk
 from datetime import datetime
 import json
 import sys
+import threading
 
 from app.comun.tarifa_constants import (
     resource_path, RAIZ_PROYECTO,
@@ -240,6 +241,21 @@ def ajustar_geometria_pantalla(win, ancho, margen_alto=20):
 # ---------------------------------------------------------
 #  WIDGET: CONSOLA DE LOG
 # ---------------------------------------------------------
+def _en_hilo_principal(metodo):
+    """(30 dic 2026) La consola y la barra se usan también desde los hilos de las acciones: desde un hilo, la llamada
+    se programa en el hilo principal (`after(0, …)`, en el mismo orden que App.log_consola), porque tocar Tk desde un
+    hilo puede cerrar la app (se vio al hacer las capturas del manual: «Segmentation fault»)."""
+    import functools
+
+    @functools.wraps(metodo)
+    def envoltorio(self, *args, **kwargs):
+        if threading.current_thread() is not threading.main_thread():
+            self.after(0, lambda: metodo(self, *args, **kwargs))
+            return None
+        return metodo(self, *args, **kwargs)
+    return envoltorio
+
+
 class ConsolaLog(tk.Frame):
 
     COLORES = {
@@ -383,6 +399,7 @@ class ConsolaLog(tk.Frame):
         self.txt.config(state="disabled")
         self.txt.see("end")
 
+    @_en_hilo_principal
     def separador(self, texto=""):
         if not texto:
             linea = "─" * 58
@@ -394,6 +411,7 @@ class ConsolaLog(tk.Frame):
         self.txt.config(state="disabled")
         self.txt.see("end")
 
+    @_en_hilo_principal
     def limpiar(self):
         self.txt.config(state="normal")
         self.txt.delete("1.0", "end")
@@ -507,6 +525,7 @@ class CanvasProgressBar(tk.Frame):
             self._anim_job = None
 
     # ── API pública (misma que BarraProgreso) ─────────────────────
+    @_en_hilo_principal
     def set(self, valor, maximo=100, estado=""):
         self._stop()
         self._mode    = "determinate"
@@ -518,6 +537,7 @@ class CanvasProgressBar(tk.Frame):
             self._lbl_estado.config(text=estado)
         self._redraw()
 
+    @_en_hilo_principal
     def indeterminate(self, estado="Procesando..."):
         self._stop()
         self._mode     = "indeterminate"
@@ -526,6 +546,7 @@ class CanvasProgressBar(tk.Frame):
         self._lbl_pct.config(text="·  ·  ·", fg=C_MUTED)
         self._animate()
 
+    @_en_hilo_principal
     def ocupar(self, estado):
         """Empieza un trabajo en segundo plano: la barra se mueve con `estado` hasta liberar()."""
         if self._ocupados == 0 and self._mode == "complete":
@@ -534,6 +555,7 @@ class CanvasProgressBar(tk.Frame):
         self._texto_ocupado = estado
         self.indeterminate(estado)
 
+    @_en_hilo_principal
     def liberar(self):
         """Termina un trabajo en segundo plano; al acabar el último, se aplica el estado final pendiente."""
         self._ocupados = max(0, self._ocupados - 1)
@@ -547,6 +569,7 @@ class CanvasProgressBar(tk.Frame):
         else:
             self.reset(final[1])
 
+    @_en_hilo_principal
     def rotular(self, estado):
         """(v10.4.58) Cambia el texto de un trabajo en segundo plano que sigue en marcha (sin contar otro)."""
         if self._ocupados:
@@ -557,6 +580,7 @@ class CanvasProgressBar(tk.Frame):
     def ocupada(self):
         return self._ocupados > 0
 
+    @_en_hilo_principal
     def reset(self, estado="Listo"):
         if self._ocupados:
             self._final = ("reset", estado)
@@ -569,6 +593,7 @@ class CanvasProgressBar(tk.Frame):
         self._lbl_estado.config(text=estado)
         self._redraw()
 
+    @_en_hilo_principal
     def completado(self, estado="Completado"):
         if self._ocupados:
             self._final = ("completado", estado)

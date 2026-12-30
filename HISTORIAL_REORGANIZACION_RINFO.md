@@ -1472,6 +1472,16 @@ La Consola escribía el precio de una tarifa en el catálogo en cuanto se comple
 - **Pruebas:** `tests/test_actualizar_sin_conexion_directa.py` (motivos, reintento, error HTTP sin reintento, vía de Windows simulada, temporal que se borra, direcciones no válidas). Total: 684.
 - **No probado:** en Windows (PowerShell real) ni en el PC de la oficina que fallaba.
 
+## 150. Aviso de la Acción 3 con tarifas de algunos hoteles (30 dic 2026, próxima compilación: v10.4.92) — PR en GitHub
+
+- Caso real (30 dic 2026, tarifa de AMD para GY e IT): en la Acción 3 salía «CASO IRREGULAR: 132 código(s) DALI de la tarifa NO tienen … como Proveedor Asignado — fila(s) NO modificada(s)», aunque al crear el Registro Info esos 132 artículos sí iban, como debían, a Catálogo Asignaciones como asignación local de GY e IT (sección 148). El aviso hacía pensar que algo había ido mal.
+- `app/comun/asignaciones_locales.py`: `aviso_otro_proveedor(n, proveedor, siglas)` da el nivel y el texto según los hoteles marcados en la tarifa. **Algunos hoteles:** INFO, sin «CASO IRREGULAR»: esos artículos no cambian en el catálogo general y se mandarán como asignación local de esos hoteles al crear el Registro Info. **Ningún hotel marcado:** el aviso de siempre (WARN) y se recuerda marcar los hoteles si la tarifa es solo para algunos. **Los 10:** el aviso de siempre.
+- `app/principal/catalogo_dali.py` (`_actualizar_codigo_proveedor_catalogo_impl`) lee los hoteles de la tarifa (`datos_tarifa.leer_datos_tarifa`) y lo usa; la lista de códigos sale con el mismo nivel. No cambia qué se escribe en el catálogo ni en la web.
+- Manual: el recuadro «Catálogo DALI completo» (capítulo de la Acción 3) y la fila «CASO IRREGULAR» de los problemas frecuentes lo explican; regenerado con datos inventados (34 capturas) y copiado a `assets/`.
+- **Error encontrado al regenerar el manual (commit propio):** las capturas se cerraban con «Segmentation fault». El hilo de «Buscar» (`_buscar`, `app/principal/interfaz.py`) escribía el separador «INICIO DE BÚSQUEDA» y movía la barra de progreso tocando Tk desde el hilo, saltándose la protección de `log_consola`. Ahora `ConsolaLog.separador` / `limpiar` y los métodos públicos de `CanvasProgressBar` (`set`, `indeterminate`, `ocupar`, `liberar`, `rotular`, `reset`, `completado`) se programan en el hilo principal cuando los llama un hilo (`_en_hilo_principal`, `app/comun/tarifa_core.py`), en el mismo orden que la consola. En Windows no se había visto, pero el riesgo de que la Consola se cerrara sin avisar estaba ahí.
+- **Pruebas:** `test_aviso_de_otro_proveedor_segun_los_hoteles` en `tests/test_asignaciones_locales.py` y `tests/test_consola_desde_hilo.py` (separador, borrado y barra desde un hilo). Total: 689.
+- **No probado:** en Windows con una tarifa real (la Acción 3 de una tarifa con algunos hoteles marcados y otra sin ninguno).
+
 ---
 
 ## Próximos pasos, en orden de prioridad

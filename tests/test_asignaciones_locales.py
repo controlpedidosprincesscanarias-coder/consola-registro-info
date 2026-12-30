@@ -46,6 +46,25 @@ class TestLogica(unittest.TestCase):
         self.assertFalse(AL.es_local([]))
         self.assertFalse(AL.es_local(["GY", "IT", "LP", "TA", "SU", "MG", "GC", "MT", "JN", "FV"]))
 
+    def test_aviso_de_otro_proveedor_segun_los_hoteles(self):
+        # Algunos hoteles: no es irregular, se dice que irán como asignación local al crear el Registro Info.
+        nivel, texto = AL.aviso_otro_proveedor(132, PROV, ["IT", "GY"])
+        self.assertEqual(nivel, "INFO")
+        self.assertNotIn("IRREGULAR", texto)
+        self.assertIn("asignación local de GY, IT", texto)
+        self.assertIn("132 código(s)", texto)
+        # Sin hoteles marcados: sigue el aviso y se recuerda marcarlos.
+        nivel, texto = AL.aviso_otro_proveedor(5, PROV, [])
+        self.assertEqual(nivel, "WARN")
+        self.assertIn("CASO IRREGULAR", texto)
+        self.assertIn("márcalos", texto)
+        # Los 10: tarifa general, el aviso de siempre.
+        nivel, texto = AL.aviso_otro_proveedor(5, PROV, ["GY", "IT", "LP", "TA", "SU", "MG", "GC", "MT", "JN", "FV"])
+        self.assertEqual(nivel, "WARN")
+        self.assertIn("CASO IRREGULAR", texto)
+        self.assertNotIn("márcalos", texto)
+        self.assertNotIn("asignación local", texto)
+
     def test_lee_la_tarifa_como_la_web(self):
         prov, filas = AL.leer_filas(hoja(
             [10101643, "001956", None, "AGUACATE - KG", "KILOGRAMO", 2.5, 0],
