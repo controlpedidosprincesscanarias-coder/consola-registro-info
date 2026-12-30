@@ -27,6 +27,7 @@ import openpyxl  # noqa: E402
 
 from app.comun import datos_tarifa as DT  # noqa: E402
 from app.comun import plantilla_rinfo as PR  # noqa: E402
+from app.tarifas import plantilla_tarifa as PT  # noqa: E402
 
 try:
     import tkinter  # noqa: F401
@@ -302,7 +303,10 @@ class TestSoloSap(Base):
     def test_vuelve_al_rinfo_con_los_codigos_sap_y_de_proveedor(self):
         ruta = self._plantilla()
         ws = openpyxl.load_workbook(ruta, read_only=True, data_only=True).active
-        self.assertEqual(DT.materiales_tarifa(ws)[:2], [("10100001", "0012"), ("10100002", "REF-2")])
+        # La nota de debajo de la tabla («Indique el PRECIO NUEVO…») no es un material
+        self.assertEqual(DT.materiales_tarifa(ws), [("10100001", "0012"), ("10100002", "REF-2")])
+        self.assertFalse(DT.es_codigo_material(PT.NOTA))
+        self.assertTrue(DT.es_codigo_material(10100001))
         from app.comun.comprobar_purchasing import registros_de_tarifa
         self.assertEqual(registros_de_tarifa(ruta), {"10100001": "5300001", "10100002": "5300002"})
         self.assertEqual(DT.precios_nuevos(ruta, todas=True), [("", "10100001", 4.35), ("", "10100002", 1.2)])

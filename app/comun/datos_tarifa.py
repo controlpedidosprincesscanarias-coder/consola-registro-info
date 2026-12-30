@@ -289,6 +289,14 @@ def valor_col(fila, indice):
     return fila[indice] if indice is not None and fila is not None and indice < len(fila) else None
 
 
+def es_codigo_material(v):
+    """(30 dic 2026) True si el valor de la columna CODIGO SAP es un código (sin espacios y corto), y no un texto como
+    la nota que la plantilla de la Acción 6 pone debajo de la tabla («Indique el PRECIO NUEVO…»), que se leía como
+    material y el RINFO intentaba añadirlo."""
+    t = str(v).strip() if v is not None else ""
+    return bool(t) and len(t) <= 20 and not any(c.isspace() for c in t)
+
+
 def es_tarifa_solo_sap(ws):
     """True si la tabla no tiene columna CODIGO DALI (plantilla «solo SAP» de la Acción 6)."""
     return columnas_tabla(ws)["dali"] is None
@@ -336,7 +344,7 @@ def precios_tarifa(ws):
     precios, nuevos = {}, 0
     for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA + 1, values_only=True):
         sap = valor_col(fila, cols["sap"])
-        if sap is None:
+        if sap is None or not es_codigo_material(sap):
             continue
         clave = str(normalizar_codigo_sap(sap)).strip()
         if not clave:
@@ -359,7 +367,7 @@ def materiales_tarifa(ws):
     salida = []
     for fila in ws.iter_rows(min_row=FILA_CABECERA_TABLA + 1, values_only=True):
         sap = valor_col(fila, cols["sap"])
-        if sap is None:
+        if sap is None or not es_codigo_material(sap):
             continue
         prov = valor_col(fila, cols["cod_prov"])
         salida.append((str(normalizar_codigo_sap(sap)).strip(),
