@@ -26,6 +26,7 @@ Resumen de lo que dicen los apartados de `docs/FUNCIONAMIENTO.md` (allí, el por
 - Si los códigos SAP guardados no están en Productos.xlsx, el envío a la web espera a la guía de los listados (`_sap_esperando_listados`).
 - **Precios con fechas** (v10.4.84, `app/comun/precios_periodo.py`): en el Excel, solo el precio que vale hoy; uno que empieza más adelante y las ofertas van solo a la web (`POST /admin/catalogo/precios-periodo`, contrato), que los pone en su fecha. No escribir nunca un precio futuro en el catálogo.
 - **Asignaciones locales desde el RINFO** (v10.4.88, `app/comun/asignaciones_locales.py`): una TARIFA con **algunos** hoteles marcados manda a la web, como asignación local de esos hoteles, solo los artículos cuyo proveedor asignado **no** es el de la tarifa (`POST /admin/catalogo/asignaciones-locales`, contrato); esos no van al catálogo general. Los del mismo proveedor siguen al general: no quitar esa distinción (las tarifas de la Acción 6 marcan solo los hoteles con Registro Info). En la Acción 3 esos artículos salen como INFO, no como «CASO IRREGULAR» (`aviso_otro_proveedor`).
+- **Plantilla de la Acción 6 «solo SAP»** (v10.4.94, `app/tarifas/plantilla_tarifa.py`): sin código DALI ni la descripción y el formato de DALI. Al crear el RINFO, la tarifa se lee **por los títulos de la fila 7** (`datos_tarifa.columnas_tabla`; sin «CODIGO SAP», las columnas de siempre A..H): una lectura nueva de la tarifa usa `columnas_tabla`, no posiciones fijas. No cambiar los títulos de `CABECERAS` sin adaptar `_TITULOS`.
 - El código del proveedor siempre como **texto** (`codigo_como_texto` y formato «@»), nunca como número.
 - Una lectura de un Excel grande en solo lectura va con `lector_excel` (python-calamine); para escribir, openpyxl.
 
@@ -137,7 +138,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
 ```bash
 python -m unittest discover -s tests -v
 ```
-- 689 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
+- 692 pruebas (desde la raíz). Desde la v10.4.70 se pasan solas en cada PR (`.github/workflows/pruebas.yml`, Windows, mismas dependencias que la compilación). 25 de ellas importan `crear_registro_info` (que usa tkinter): sin tkinter se saltan. En Linux hay que lanzarlas con un Python que tenga tkinter y con `xvfb-run`.
 - Dependencias para probar: `pandas openpyxl xlrd pillow psutil python-calamine`. Para compilar, además `pyinstaller pywin32`.
 - Código muerto: `vulture tarifa_app.py app --min-confidence 60`, comprobando cada resultado con `grep` (también en cadenas) antes de quitar nada.
 - Nada de `shell=True` en `app/` (lo vigila `tests/test_errores.py`): para abrir un archivo, `abrir_con_su_programa`.

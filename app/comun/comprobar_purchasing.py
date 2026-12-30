@@ -24,7 +24,7 @@ import datetime as _dt
 import os
 import re
 
-from app.comun.datos_tarifa import CAB_REGISTRO_INFO, COL_REGISTRO_INFO
+from app.comun.datos_tarifa import CAB_REGISTRO_INFO, columnas_tabla, valor_col
 from app.comun.sap_helpers import normalizar_codigo_sap
 
 HOJA_1 = "Info general p.reg.info"
@@ -46,17 +46,15 @@ def registros_de_tarifa(ruta_tarifa):
         return {}
     try:
         ws = wb["TARIFA"] if "TARIFA" in wb.sheetnames else wb.active
-        salida, cabecera_ok = {}, False
-        for n, fila in enumerate(ws.iter_rows(min_row=7, values_only=True), start=7):
-            if n == 7:
-                cabecera_ok = (len(fila) >= COL_REGISTRO_INFO and
-                               _txt(fila[COL_REGISTRO_INFO - 1]).upper() == CAB_REGISTRO_INFO)
-                if not cabecera_ok:
-                    return {}
-                continue
-            if not fila or len(fila) < COL_REGISTRO_INFO:
-                continue
-            sap, reg = _txt(fila[0]), _txt(fila[COL_REGISTRO_INFO - 1])
+        # (30 dic 2026) Por los títulos (columnas_tabla): en la TARIFA de siempre REGISTRO INFO es la H; en la
+        # plantilla «solo SAP» de la Acción 6, otra. Sin ese título, no hay Registros Info.
+        cols = columnas_tabla(ws)
+        cabecera = next(ws.iter_rows(min_row=7, max_row=7, values_only=True), ())
+        if _txt(valor_col(cabecera, cols["registro_info"])).upper() != CAB_REGISTRO_INFO:
+            return {}
+        salida = {}
+        for fila in ws.iter_rows(min_row=8, values_only=True):
+            sap, reg = _txt(valor_col(fila, cols["sap"])), _txt(valor_col(fila, cols["registro_info"]))
             if sap and reg:
                 salida[sap] = reg
         return salida

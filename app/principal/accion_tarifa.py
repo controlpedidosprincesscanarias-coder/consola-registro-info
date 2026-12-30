@@ -52,23 +52,12 @@ class AccionesTarifa:
     def _generar_plantillas_rinfo(self, rutas, carpeta, carpeta_tarifas):
         """En un hilo: lee cada archivo, prepara las tarifas (una por proveedor y grupo de hoteles con los mismos
         precios) y las escribe en TARIFAS. Todo a la consola; ventana solo si no se pudo generar ninguna."""
-        from app.comun import catalogo_local as _cl
         from app.comun import plantilla_rinfo as PR
         from app.tarifas.plantilla_tarifa import escribir_plantilla
         self.after(0, lambda: self._barra.indeterminate("Generando plantillas…"))
         generadas, fallos = [], []
         try:
-            catalogo = {}
-            ruta_cat = _cl.localizar_catalogo(carpeta or None, carpeta_tarifas)
-            if ruta_cat:
-                try:
-                    catalogo = PR.mapa_catalogo(_cl.filas_formato_listado(ruta_cat))
-                except Exception as e:  # noqa: BLE001
-                    self.log_consola(f"  ⚠ No se pudo leer el catálogo ({e}): los códigos DALI quedarán vacíos.",
-                                     "WARN")
-            else:
-                self.log_consola("  ⚠ catalogo-dali-completo.xlsx no encontrado: los códigos DALI quedarán vacíos "
-                                 "y la descripción y el formato serán los de SAP.", "WARN")
+            # (30 dic 2026) La plantilla solo lleva datos de SAP: ya no se lee el catálogo DALI.
             for ruta in rutas:
                 nombre = os.path.basename(ruta)
                 self.log_consola(f"Leyendo {nombre}…", "INFO")
@@ -84,15 +73,7 @@ class AccionesTarifa:
                     continue
                 self._avisos_plantilla_rinfo(datos["avisos"])
                 existentes = os.listdir(carpeta_tarifas)
-                plantillas = PR.preparar_plantillas(datos, catalogo, existentes=existentes)
-                # (23 nov 2026) «Código:» como en la TARIFA final: el del proveedor en DALI, si hay una tarifa suya
-                for pl in plantillas:
-                    cod_dali = PR.codigo_dali_de_tarifas(carpeta_tarifas, pl["proveedor"])
-                    if cod_dali not in (None, ""):
-                        pl["codigo"] = cod_dali
-                    else:
-                        self.log_consola(f"  · «{pl['proveedor']}» no tiene TARIFA final en TARIFAS: en «Código:» va "
-                                         f"el código de SAP ({pl['codigo']}), no el de DALI.", "INFO")
+                plantillas = PR.preparar_plantillas(datos, existentes=existentes)
                 if not plantillas:
                     self.log_consola(f"  ⚠ {nombre} no tiene ningún precio vigente: no se genera ninguna plantilla.",
                                      "WARN")
@@ -106,11 +87,9 @@ class AccionesTarifa:
                         fallos.append(pl["nombre_archivo"])
                         continue
                     generadas.append(pl["nombre_archivo"])
-                    sin_dali = sum(1 for f in pl["filas"] if not f["dali"])
                     self.log_consola(
-                        f"  ✔ {pl['nombre_archivo']}: {len(pl['filas'])} artículos, hoteles "
-                        f"{', '.join(pl['siglas'])}, teléfono {pl['telefono'] or '(sin teléfono)'}"
-                        + (f"; {sin_dali} sin código DALI en el catálogo" if sin_dali else "") + ".", "OK")
+                        f"  ✔ {pl['nombre_archivo']}: {len(pl['filas'])} material(es) SAP, hoteles "
+                        f"{', '.join(pl['siglas'])}, teléfono {pl['telefono'] or '(sin teléfono)'}.", "OK")
         except Exception as e:  # noqa: BLE001 — en un hilo: que no muera en silencio
             self.log_consola(f"Error al generar las plantillas: {e}", "ERROR")
         if generadas:
@@ -227,6 +206,11 @@ class AccionesTarifa:
         nombre = os.path.basename(ruta_tarifa)
         siglas = ", ".join(hoteles)
         proveedor, filas = AL.leer_tarifa(ruta_tarifa)
+        filas, sin_articulo = AL.con_dali_del_catalogo(filas, catalogo)   # plantilla «solo SAP»: DALI por su SAP
+        if sin_articulo:
+            self.log_consola(f"  ⚠ {nombre}: {len(sin_articulo)} código(s) SAP sin artículo DALI en el catálogo, fuera "
+                             f"de la asignación local: {', '.join(str(c) for c in sin_articulo[:15])}"
+                             f"{'…' if len(sin_articulo) > 15 else ''}.", "WARN")
         asignado = {AL.clave_dali(k): d.get("proveedor") for k, d in catalogo}
         generales = {AL.clave_dali(f["codigo_dali"]) for f in filas if mismo_proveedor(asignado.get(AL.clave_dali(f["codigo_dali"])))}
         filas = [f for f in filas if AL.clave_dali(f["codigo_dali"]) not in generales]

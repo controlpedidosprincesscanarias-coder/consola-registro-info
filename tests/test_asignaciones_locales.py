@@ -65,6 +65,22 @@ class TestLogica(unittest.TestCase):
         self.assertNotIn("márcalos", texto)
         self.assertNotIn("asignación local", texto)
 
+    def test_plantilla_solo_sap_toma_el_dali_del_catalogo(self):
+        cab = ("CODIGO SAP", "CODIGO PROVEEDOR", "DESCRIPCION SAP", "UNIDAD SAP", "PRECIO", "DESCUENTO",
+               "REGISTRO INFO", "PRECIO NUEVO", "FECHA INICIO")
+        prov, filas = AL.leer_filas(hoja(["10100001", "R1", "ACEITE", "UN", 4.35, None, 5300001, 4.6, None],
+                                         ["10100002", "R2", "VINAGRE", "UN", 1.2, None, 5300002, None, None],
+                                         ["10100009", "R9", "SIN ARTICULO", "UN", 2.0, None, None, None, None],
+                                         cabecera=cab))
+        self.assertEqual(prov, PROV)
+        self.assertEqual([(f["codigo_dali"], f["codigo_sap"], f["precio"]) for f in filas],
+                         [(None, "10100001", 4.6), (None, "10100002", 1.2), (None, "10100009", 2.0)])
+        catalogo = [(5001, {"cod_sap": "10100001"}), (5002, {"cod_sap": 10100002}), (5003, {"cod_sap": "10100002"})]
+        filas, sin = AL.con_dali_del_catalogo(filas, catalogo)
+        self.assertEqual([(f["codigo_dali"], f["codigo_sap"]) for f in filas],
+                         [(5001, "10100001"), (5002, "10100002"), (5003, "10100002")])
+        self.assertEqual(sin, ["10100009"])
+
     def test_lee_la_tarifa_como_la_web(self):
         prov, filas = AL.leer_filas(hoja(
             [10101643, "001956", None, "AGUACATE - KG", "KILOGRAMO", 2.5, 0],

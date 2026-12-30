@@ -12,6 +12,9 @@ RINFO. Sería el mismo paso de Crear / Actualizar Registro Info SAP, pero a la i
   4. es el botón 6 (antes «Generar Listado Tarifa Proveedor Vacía», en construcción);
   5. lo que devuelve el proveedor entra tal cual en «Crear / Actualizar Registro Info SAP» (PRECIO NUEVO donde esté
      relleno; FECHA INICIO como fecha propuesta), ver datos_tarifa.precios_tarifa / periodo_propuesto.
+Desde el 30 dic 2026 la plantilla solo lleva datos de SAP (ni código DALI, ni descripción ni formato de DALI): una fila
+por material con su descripción y unidad de SAP, y en «Código:» el código SAP del proveedor. Al volver, la Consola la
+lee por los títulos de las columnas (datos_tarifa.columnas_tabla).
 
 Qué se lee del Purchasing (las mismas 4 hojas en un RINFO de la Consola y en uno descargado de SAP):
   Hoja 1 «Info general p.reg.info»: A registro info, C proveedor, D nombre, E material, F texto breve, N unidad de
@@ -221,28 +224,13 @@ def agrupar_por_precios(proveedor):
     return grupos
 
 
-def mapa_catalogo(filas_listado):
-    """{código SAP: [(código DALI, descripción DALI, unidad DALI)]} desde catalogo_local.filas_formato_listado."""
-    mapa = {}
-    for fila in filas_listado or ():
-        if not fila or len(fila) < 4 or fila[3] in (None, ""):
-            continue
-        sap = _txt(fila[3])
-        mapa.setdefault(sap, []).append((_txt(fila[0]), _txt(fila[1]), _txt(fila[2])))
-    return mapa
-
-
-def filas_tarifa(grupo, catalogo):
-    """Filas de la tabla de la tarifa (una por código DALI del catálogo; si el SAP no está, una con los datos de
-    SAP): dicts sap, dali, cod_prov, descripcion, formato, precio."""
-    filas = []
-    for mat, m, (precio, _ini, _fin) in grupo["materiales"]:
-        dalis = catalogo.get(mat) or [("", "", "")]
-        for dali, desc, unidad in dalis:
-            filas.append({"sap": mat, "dali": dali, "cod_prov": m["cod_prov_mat"],
-                          "descripcion": desc or m["texto"], "formato": unidad or m["um"], "precio": precio,
-                          "registro_info": grupo.get("registros", {}).get(mat, "")})
-    return filas
+def filas_tarifa(grupo):
+    """Filas de la tabla de la tarifa, una por material, solo con datos de SAP (30 dic 2026: la plantilla no lleva
+    nada de DALI): dicts sap, cod_prov, descripcion (texto breve de SAP), formato (unidad de pedido de SAP), precio y
+    registro_info."""
+    return [{"sap": mat, "cod_prov": m["cod_prov_mat"], "descripcion": m["texto"], "formato": m["um"],
+             "precio": precio, "registro_info": grupo.get("registros", {}).get(mat, "")}
+            for mat, m, (precio, _ini, _fin) in grupo["materiales"]]
 
 
 _NO_VALIDO = re.compile(r'[\\/:*?"<>|]+')
@@ -264,7 +252,7 @@ def nombre_archivo(nombre_proveedor, siglas, todas, fecha, existentes=()):
     return nombre
 
 
-def preparar_plantillas(datos, catalogo, fecha=None, existentes=()):
+def preparar_plantillas(datos, fecha=None, existentes=()):
     """Todas las tarifas que hay que escribir: [{"nombre_archivo", "proveedor", "codigo", "telefono", "centros",
     "siglas", "filas"}]."""
     fecha = fecha or _dt.date.today()
@@ -273,7 +261,7 @@ def preparar_plantillas(datos, catalogo, fecha=None, existentes=()):
     for p in datos["proveedores"].values():
         grupos = agrupar_por_precios(p)
         for g in grupos:
-            filas = filas_tarifa(g, catalogo)
+            filas = filas_tarifa(g)
             if not filas:
                 continue
             nombre = nombre_archivo(p["nombre"], g["siglas"], len(grupos) == 1, fecha, ocupados)
@@ -309,41 +297,6 @@ def registros_info_de(ruta, nombre_proveedor=None, codigo_proveedor=None):
     REGISTRO INFO de la TARIFA final de la Acción 3. Los números no cambian (Víctor), así que vale un Purchasing
     antiguo. Proveedor por código o por nombre exacto; si el Purchasing solo tiene uno, ese. {} si no se encuentra."""
     return datos_proveedor_de(ruta, nombre_proveedor, codigo_proveedor).get("registros", {})
-
-
-def codigo_dali_de_tarifas(carpeta_tarifas, nombre_proveedor):
-    """(23 nov 2026) El «Código:» (C1, el código del proveedor en DALI) de la TARIFA final más reciente de ese
-    proveedor en TARIFAS, para que la plantilla de la Acción 6 lleve el mismo. None si no hay ninguna."""
-    import os
-    import openpyxl
-    nombre = " ".join(str(nombre_proveedor or "").upper().split())
-    if not nombre:
-        return None
-    candidatos = []
-    try:
-        entradas = list(os.scandir(carpeta_tarifas))
-    except OSError:
-        return None
-    for e in entradas:
-        n = e.name
-        if (not e.is_file() or n.startswith("~$") or n.upper().startswith("RINFO ")
-                or not re.search(r"\[\d{2}-\d{2}-\d{4}\]\.xlsx$", n, re.IGNORECASE)):
-            continue
-        try:
-            wb = openpyxl.load_workbook(e.path, read_only=True, data_only=True)
-            try:
-                ws = wb["TARIFA"] if "TARIFA" in wb.sheetnames else wb.active
-                filas = [f[0] if f else None
-                         for f in ws.iter_rows(min_row=1, max_row=2, min_col=3, max_col=3, values_only=True)]
-                c1 = filas[0] if filas else None
-                c2 = filas[1] if len(filas) > 1 else None
-            finally:
-                wb.close()
-        except Exception:  # noqa: BLE001 — un archivo que no se puede leer no cuenta
-            continue
-        if c1 not in (None, "") and " ".join(str(c2 or "").upper().split()) == nombre:
-            candidatos.append((e.stat().st_mtime, c1))
-    return max(candidatos)[1] if candidatos else None
 
 
 def rellenar_registros_info(ws, registros, fila_desde=8):

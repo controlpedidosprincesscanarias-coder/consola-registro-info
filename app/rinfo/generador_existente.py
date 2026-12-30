@@ -521,20 +521,9 @@ class GeneradorDesdeExistente(GeneradorHoja1, GeneradorHoja2, GeneradorHoja3, Ge
             hoja_t = (wb_tarifa[HOJA_TARIFA]
                       if HOJA_TARIFA in wb_tarifa.sheetnames
                       else wb_tarifa.active)
-            for fila in hoja_t.iter_rows(min_row=8, min_col=1,
-                                          max_col=3, values_only=True):
-                cod_sap  = fila[0]
-                cod_prov = fila[2]
-                if cod_sap is None:
-                    continue
-                cod_sap = normalizar_codigo_sap(cod_sap)
-                cod_sap_str = str(cod_sap).strip()
-                if cod_prov is not None:
-                    cod_prov = normalizar_codigo_sap(cod_prov)
-                    cod_prov_str = str(cod_prov).strip()
-                else:
-                    cod_prov_str = None
-                codigos_tarifa.append((cod_sap_str, cod_prov_str))
+            # (30 dic 2026) Por los títulos de la tabla: la plantilla «solo SAP» de la Acción 6 no tiene la columna
+            # CODIGO DALI (en la TARIFA de siempre, A y C, como antes).
+            codigos_tarifa.extend(DT.materiales_tarifa(hoja_t))
             wb_tarifa.close()
         except Exception as e:
             _log(self._parent, f"Error al leer tarifa: {e}", "ERROR")

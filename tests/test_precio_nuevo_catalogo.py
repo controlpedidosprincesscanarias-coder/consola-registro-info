@@ -72,9 +72,8 @@ class Base(unittest.TestCase):
                          h1=[h1("5300001", "10100001", ref="REF-1"), h1("5300002", "10100002", ref="REF-2")],
                          h3=[h3("5300001", "10100001", "0110", 4.35), h3("5300002", "10100002", "0110", 1.2)])
         from app.tarifas.plantilla_tarifa import escribir_plantilla
-        cat = PR.mapa_catalogo([(90001, "ACEITE DEMO 1L", "UD", 10100001), (90002, "VINAGRE DEMO", "UD", 10100002)])
         pl = PR.preparar_plantillas(PR.leer_purchasing(os.path.join(self.tarifas, "Purchasing Info Records.xlsx"),
-                                                       hoy=HOY), cat, fecha=HOY)[0]
+                                                       hoy=HOY), fecha=HOY)[0]
         self.tarifa = escribir_plantilla(pl, self.tarifas)
 
     def tearDown(self):
@@ -92,8 +91,9 @@ class TestPreciosNuevos(Base):
         self.assertEqual(DT.precios_nuevos(self.tarifa), [])
 
     def test_lee_las_filas_rellenas_de_la_plantilla_real(self):
-        self.rellenar(I8=4.6, I9="1,30 €")
-        self.assertEqual(DT.precios_nuevos(self.tarifa), [("90001", "10100001", 4.6), ("90002", "10100002", 1.3)])
+        # (30 dic 2026) La plantilla «solo SAP» no trae el código DALI: va vacío y se casa por el código SAP
+        self.rellenar(H8=4.6, H9="1,30 €")
+        self.assertEqual(DT.precios_nuevos(self.tarifa), [("", "10100001", 4.6), ("", "10100002", 1.3)])
 
     def test_tarifa_sin_columna_precio_nuevo(self):
         ruta = os.path.join(self.tarifas, "NORMAL [01-12-2026].xlsx")
@@ -139,7 +139,7 @@ class TestAlCatalogo(Base):
         return {str(k): d.get("precio") for k, d in C.leer_catalogo(self.cat)}
 
     def test_pasa_al_catalogo_y_a_la_web(self):
-        self.rellenar(I8=4.6, I9=1.3)
+        self.rellenar(H8=4.6, H9=1.3)
         self.app._precio_nuevo_al_catalogo_hilo(self.tarifa, ("SUMINISTROS DEMO SL",))
         self.assertEqual(self.precios(), {"90001": 4.6, "90002": 1.3}, "«S.L.» y «SL» se parecen al 90 %")
         self.app._publicar_catalogo_web.assert_called_once()
@@ -153,14 +153,14 @@ class TestAlCatalogo(Base):
         self.assertEqual(self.app.logs, [])
 
     def test_otro_proveedor_no_cambia_y_avisa(self):
-        self.rellenar(I8=4.6)
+        self.rellenar(H8=4.6)
         self.app._precio_nuevo_al_catalogo_hilo(self.tarifa, ("BEBIDAS EJEMPLO SA",))
         self.assertEqual(self.precios()["90001"], 4.35)
         self.app._publicar_catalogo_web.assert_not_called()
         self.assertTrue(any("otro proveedor" in m for n, m in self.app.logs if n == "WARN"))
 
     def test_catalogo_abierto_en_excel(self):
-        self.rellenar(I8=4.6)
+        self.rellenar(H8=4.6)
         with mock.patch.object(C, "escribir_campos", side_effect=PermissionError):
             self.app._precio_nuevo_al_catalogo_hilo(self.tarifa, ("SUMINISTROS DEMO SL",))
         self.app._publicar_catalogo_web.assert_not_called()

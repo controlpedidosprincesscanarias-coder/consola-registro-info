@@ -729,16 +729,11 @@ def captura_plantilla_tarifa(nombre="c_plantilla_tarifa"):
     datos = {"proveedores": OrderedDict([("1009999", {"codigo": "1009999", "nombre": "SUMINISTROS DEMO SL",
                                                       "telefono": "928000000", "materiales": materiales,
                                                       "registros": registros})])}
-    catalogo = PR.mapa_catalogo([(90001 + i, t, "UD", m) for i, (m, t) in
-                                 enumerate((("10100001", "ACEITE DE OLIVA DEMO 1L"),
-                                            ("10100002", "VINAGRE DE EJEMPLO 1L"),
-                                            ("10100003", "SAL MARINA MODELO 1KG"),
-                                            ("10100004", "AZUCAR DEMO 1KG")))])
     tmp = tempfile.mkdtemp(prefix="plantilla_manual_")
-    pls = PR.preparar_plantillas(datos, catalogo, fecha=_dt.date(2026, 11, 22))
+    pls = PR.preparar_plantillas(datos, fecha=_dt.date(2026, 11, 22))
     ruta = escribir_plantilla(pls[0], tmp)
     _foto_excel(ruta, nombre, f"{pls[0]['nombre_archivo']} - Excel",
-                [("C3:D3", "ir"), ("B4:C4", "ir"), ("E1:H6", "r"), ("F8:F11", "b"), ("H8:H11", "b"), ("I7:J11", "b")])
+                [("C3:D3", "ir"), ("B4:C4", "ir"), ("E1:H6", "r"), ("E8:E11", "b"), ("G8:G11", "b"), ("H7:I11", "b")])
 
 
 def main():
