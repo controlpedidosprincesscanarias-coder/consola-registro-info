@@ -1463,7 +1463,19 @@ La Consola escribía el precio de una tarifa en el catálogo en cuanto se comple
 
 ---
 
+## 149. Actualizar aunque la Consola no llegue directamente a GitHub (30 dic 2026, próxima compilación: v10.4.90) — PR en GitHub
+
+- Caso real (30 dic 2026): en un PC de la oficina, recién publicada la v10.4.88, la Consola decía «No se pudo comprobar si hay versión nueva (URLError)». El navegador sí abría GitHub (y `releases/latest` con la v10.4.88), y la Consola sí llegaba a Catálogo Asignaciones: el problema era solo la conexión de la Consola con GitHub, y el aviso no decía por qué.
+- `app/comun/actualizaciones.py`: `_pedir` reintenta esperando más (15 y 40 s; antes, una vez y 10 s) y, en Windows, prueba por último a través de la conexión de Windows (`_por_windows`, PowerShell `Invoke-WebRequest`: mismo proxy que el navegador, también con script automático, y credenciales del usuario). Lo usan la consulta de la versión, las notas de una versión y la descarga del `.exe` y su `.sha256`, que se sigue comprobando igual.
+- El aviso dice el motivo en castellano (`motivo_red`) y el enlace para descargarla a mano; `RECURSOS/consola_errores.txt` guarda el error y el proxy de Windows (`proxy_de_windows`), para saber qué pasa en ese PC.
+- Este cambio se nota a partir de la v10.4.90: el PC que no llega a GitHub tiene que instalarla a mano una vez (descargando `TARIFA_Finder.exe` de la página de versiones).
+- **Pruebas:** `tests/test_actualizar_sin_conexion_directa.py` (motivos, reintento, error HTTP sin reintento, vía de Windows simulada, temporal que se borra, direcciones no válidas). Total: 684.
+- **No probado:** en Windows (PowerShell real) ni en el PC de la oficina que fallaba.
+
+---
+
 ## Próximos pasos, en orden de prioridad
+- **Probar en el PC de la oficina que no llegaba a GitHub (sección 149):** instalar a mano la v10.4.90 y, en la siguiente versión, ver si se actualiza sola; si no, mirar el motivo en la consola y en `RECURSOS/consola_errores.txt`.
 - **Probar en Windows las asignaciones locales desde el RINFO (sección 148):** una tarifa con algunos hoteles marcados de un proveedor local (como Fran y Chemi para JN y FV), con fechas que ya han empezado y con otras que empiezan más adelante, y ver en Catálogo Asignaciones → Asignaciones locales que salen esos hoteles y nada en el catálogo general.
 - **Probar en Windows los precios con fechas (sección 146):** una tarifa que empiece más adelante, una oferta puntual y un RINFO completo, y ver las fechas en la ficha del artículo de Catálogo Asignaciones.
 - **Auditoría del 9 dic 2026 (sección 139):** hecha. (1) v10.4.72 (sección 140); (3) v10.4.74 (sección 141); (2), (4) y (5) v10.4.76 (sección 142). Queda: comprar un certificado de firma de código y ponerlo en los secretos `FIRMA_PFX_BASE64` / `FIRMA_PFX_CLAVE` (decisión de Víctor); con el `.exe` firmado, se podría además comprobar la firma en la actualización automática. Si se quiere, repartir `accion_tarifa.py` (~1.900 líneas) como el generador.
