@@ -141,11 +141,18 @@ class AccionesTarifa:
         from app.comun import precios_periodo as PP
         from app.comun.rinfo_expres import fmt_precio
         from app.rinfo.comun_rinfo import UMBRAL_SIMILITUD, _similitud
+        from app.comun import asignaciones_locales as AL
         try:
             r = PP.rango(fechas)
+            # (30 dic 2026, decisión de Víctor) Tarifa con solo algunos hoteles marcados: los artículos cuyo proveedor
+            # asignado no es el de la tarifa van a Catálogo Asignaciones como asignación local de esos hoteles, y no al
+            # catálogo general (los del mismo proveedor siguen como siempre: una tarifa de la Acción 6 marca solo los
+            # hoteles con Registro Info, también la del proveedor general).
+            hoteles = DT.leer_datos_tarifa(ruta_tarifa)["siglas"]
+            local = AL.es_local(hoteles)
             nuevos = DT.precios_nuevos(ruta_tarifa)
             todos = DT.precios_nuevos(ruta_tarifa, todas=True) if r else []
-            if not nuevos and not todos:
+            if not nuevos and not todos and not local:
                 return
             carpeta_tarifas = os.path.dirname(os.path.abspath(ruta_tarifa))
             ruta = catalogo_local.localizar_catalogo(carpeta_tarifas=carpeta_tarifas)
@@ -167,6 +174,12 @@ class AccionesTarifa:
             self._adquirir_lock_catalogo_con_aviso()
             try:
                 catalogo = catalogo_local.leer_catalogo(ruta)
+                if local:
+                    enviados = self._asignacion_local_de_tarifa(ruta_tarifa, hoteles, r, catalogo, mismo, ruta)
+                    nuevos = [x for x in nuevos if AL.clave_dali(x[0]) not in enviados]
+                    todos = [x for x in todos if AL.clave_dali(x[0]) not in enviados]
+                    if not nuevos and not todos:
+                        return
                 cambios, omitidos = DT.precio_nuevo_para_catalogo(catalogo, nuevos, mismo)
                 casados = []
                 DT.precio_nuevo_para_catalogo(catalogo, todos, mismo, casados)
@@ -202,6 +215,38 @@ class AccionesTarifa:
                                         "fechas de los precios del Registro Info")
         except Exception as e:  # noqa: BLE001 — el RINFO ya está guardado: solo se avisa
             self.log_consola(f"  ⚠ No se pudo pasar el PRECIO NUEVO al catálogo: {e}", "WARN")
+
+    def _asignacion_local_de_tarifa(self, ruta_tarifa, hoteles, r, catalogo, mismo_proveedor, ruta_catalogo):
+        """(30 dic 2026) Al guardar el RINFO de una tarifa con solo algunos hoteles marcados, deja apuntado el envío a
+        Catálogo Asignaciones, como asignación local de esos hoteles, de sus artículos cuyo proveedor asignado en el
+        catálogo no es el de la tarifa (app/comun/asignaciones_locales.py), y lanza el envío. Devuelve los códigos DALI
+        enviados (`clave_dali`), que ya no van al catálogo general. Se llama desde el hilo de _precio_nuevo_al_catalogo,
+        con el catálogo ya leído."""
+        from app.comun import asignaciones_locales as AL
+        from app.comun import precios_periodo as PP
+        nombre = os.path.basename(ruta_tarifa)
+        siglas = ", ".join(hoteles)
+        proveedor, filas = AL.leer_tarifa(ruta_tarifa)
+        asignado = {AL.clave_dali(k): d.get("proveedor") for k, d in catalogo}
+        generales = {AL.clave_dali(f["codigo_dali"]) for f in filas if mismo_proveedor(asignado.get(AL.clave_dali(f["codigo_dali"])))}
+        filas = [f for f in filas if AL.clave_dali(f["codigo_dali"]) not in generales]
+        if not filas:
+            return set()          # todos son ya de ese proveedor (o no hay ninguno): tarifa general, como siempre
+        if not proveedor:
+            self.log_consola(f"  ⚠ {nombre}: no se ha encontrado «Proveedor:»: no se crea la asignación local para "
+                             f"{siglas}. Cárgala en «Importar asignación local».", "WARN")
+            return set()
+        if not r:
+            self.log_consola(f"  ⚠ {nombre}: sin las fechas del Registro Info no se puede crear la asignación local para "
+                             f"{siglas} en Catálogo Asignaciones. Cárgala en «Importar asignación local».", "WARN")
+            return set()
+        AL.anotar(os.path.dirname(ruta_catalogo), AL.envio(proveedor, hoteles, r, filas, nombre))
+        self.log_consola(f"Tarifa de {proveedor} solo para {siglas}: {len(filas)} artículo(s) a Catálogo Asignaciones "
+                         f"como asignación local, {PP.texto_fechas(r)}. El catálogo general y el resto de hoteles no "
+                         "cambian." + (f" Los {len(generales)} que ya tienen a {proveedor} como proveedor asignado "
+                                       "siguen en el precio general." if generales else ""), "INFO")
+        self._publicar_catalogo_web(f"asignación local de {proveedor} ({siglas})")
+        return {AL.clave_dali(f["codigo_dali"]) for f in filas}
 
     @staticmethod
     def _registros_info_para_tarifa(carpeta_tarifas):

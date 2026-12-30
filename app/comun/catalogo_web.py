@@ -541,6 +541,11 @@ class ClienteCatalogo:
         return self._peticion("POST", "/admin/catalogo/precios-periodo",
                               {"archivo": archivo, "filas": [{c: f[c] for c in campos} for f in filas]}, timeout=120)
 
+    def asignaciones_locales(self, envio):
+        """(30 dic 2026, web v1.22.37) Asignaciones locales de una tarifa con solo algunos hoteles marcados (ver
+        app/comun/asignaciones_locales.py): la web las aplica en esos hoteles, ya o el día que empieza el periodo."""
+        return self._peticion("POST", "/admin/catalogo/asignaciones-locales", envio, timeout=180)
+
     def lote(self, origen, filas, simular, proveedor_tarifa=None, archivo=None, sincronizado_desde=None,
              renombres_proveedor=None):
         cuerpo = {"origen": origen, "simular": bool(simular), "filas": filas}
