@@ -111,7 +111,7 @@ def escribir_plantilla(plantilla, carpeta_tarifas):
     ws.cell(fila + 1, 1).font = Font(name="Arial", size=10, italic=True, color="7F6000")
 
     # ── Anchos, altos, filtros y paneles (como transformar_tarifa, paso 31) ──
-    anchos_min = {1: 14, 2: 18, 3: 30}
+    anchos_min = {1: 15, 2: 23, 3: 30}
     for c in range(1, 4):
         largo = max([len(_texto_visible(ws.cell(r, c).value, c)) for r in list(range(1, 6)) + list(range(8, ultima + 1))]
                     or [0])

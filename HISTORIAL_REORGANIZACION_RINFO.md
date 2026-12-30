@@ -1482,9 +1482,19 @@ La Consola escribía el precio de una tarifa en el catálogo en cuanto se comple
 - **Pruebas:** `test_aviso_de_otro_proveedor_segun_los_hoteles` en `tests/test_asignaciones_locales.py` y `tests/test_consola_desde_hilo.py` (separador, borrado y barra desde un hilo). Total: 689.
 - **No probado:** en Windows con una tarifa real (la Acción 3 de una tarifa con algunos hoteles marcados y otra sin ninguno).
 
+## 151. La plantilla de la Acción 6 solo con datos de SAP (30 dic 2026, próxima compilación: v10.4.94) — PR en GitHub
+
+- La plantilla de revisión de precios que se envía al proveedor («Generar plantilla Tarifa desde RINFO») llevaba el código DALI y la descripción y el formato de DALI, sacados del catálogo. Ahora solo lleva datos de SAP: **CODIGO SAP, CODIGO PROVEEDOR, DESCRIPCION SAP, UNIDAD SAP, PRECIO, DESCUENTO, REGISTRO INFO, PRECIO NUEVO y FECHA INICIO** (A..I), una fila por material (antes, una por artículo DALI). La descripción y la unidad son las del Purchasing (H1 F y N). En «Código:» va el código SAP del proveedor. Ya no se lee el catálogo (`mapa_catalogo` y `codigo_dali_de_tarifas` se quitan).
+- **La vuelta**: al cambiar las columnas de sitio, todo lo que lee una tarifa al crear el RINFO va ahora por los **títulos de la fila 7** (`datos_tarifa.columnas_tabla` / `columnas_de_cabecera`). Sin el título «CODIGO SAP», se leen las columnas de siempre (A..H), así que la TARIFA de la Acción 3 se lee igual. Cambian: el Creador y el Generador (`materiales_tarifa`, antes las columnas A y C a mano), `precios_tarifa`, `precios_nuevos` (sin DALI, el PRECIO NUEVO va a los artículos del catálogo con ese SAP, como ya hacía `precio_nuevo_para_catalogo`), `comprobar_purchasing.registros_de_tarifa` («¿Purchasing al día?») y `asignaciones_locales.leer_filas` (sin DALI, `con_dali_del_catalogo` busca los artículos de cada SAP; los SAP sin artículo se dicen en la consola).
+- **Error encontrado (commit propio):** la nota que la plantilla pone debajo de la tabla, en la columna A («Indique el PRECIO NUEVO…»), la leían el Creador y el Generador como un código SAP, y el RINFO intentaba añadirla como material nuevo. Ahora solo cuentan los valores con forma de código (`es_codigo_material`).
+- Manual regenerado con datos inventados (la captura de la plantilla y su texto).
+- **Pruebas:** `TestSoloSap` en `tests/test_plantilla_rinfo.py` (columnas por los títulos, la vuelta de la plantilla y la TARIFA de siempre), `test_plantilla_solo_sap_toma_el_dali_del_catalogo` en `tests/test_asignaciones_locales.py`, y las de la plantilla y del PRECIO NUEVO adaptadas. Total: 692.
+- **No probado:** en Windows con un Purchasing real: generar la plantilla, rellenarla como el proveedor, crear el RINFO con ella (el PRECIO NUEVO y la FECHA INICIO) y ver los precios en Catálogo Asignaciones.
+
 ---
 
 ## Próximos pasos, en orden de prioridad
+- **Probar en Windows la plantilla «solo SAP» de la Acción 6 (sección 151)** con un Purchasing real, de ida y vuelta: generar, rellenar PRECIO NUEVO y FECHA INICIO, crear el RINFO y ver los precios en Catálogo Asignaciones.
 - **Probar en el PC de la oficina que no llegaba a GitHub (sección 149):** instalar a mano la v10.4.90 y, en la siguiente versión, ver si se actualiza sola; si no, mirar el motivo en la consola y en `RECURSOS/consola_errores.txt`.
 - **Probar en Windows las asignaciones locales desde el RINFO (sección 148):** una tarifa con algunos hoteles marcados de un proveedor local (como Fran y Chemi para JN y FV), con fechas que ya han empezado y con otras que empiezan más adelante, y ver en Catálogo Asignaciones → Asignaciones locales que salen esos hoteles y nada en el catálogo general.
 - **Probar en Windows los precios con fechas (sección 146):** una tarifa que empiece más adelante, una oferta puntual y un RINFO completo, y ver las fechas en la ficha del artículo de Catálogo Asignaciones.
