@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import tempfile
+import gc
 import threading
 import time
 import unittest
@@ -99,6 +100,7 @@ class ContadorIncompletos(unittest.TestCase):
             r = tk.Tk()
         except Exception:  # noqa: BLE001
             self.skipTest("sin pantalla")
+        app = None
         try:
             from app.principal.interfaz import InterfazApp
             app = object.__new__(InterfazApp)
@@ -113,6 +115,10 @@ class ContadorIncompletos(unittest.TestCase):
             self.assertFalse(app._lbl_n_incompletos.winfo_manager())
         finally:
             r.destroy()
+            # Que Python libere aquí, en el hilo principal, lo que queda de Tk: si lo hace más tarde dentro de un hilo
+            # de otra prueba, el proceso entero se cae («Tcl_AsyncDelete: async handler deleted by the wrong thread»).
+            app = r = None
+            gc.collect()
 
 
 if __name__ == "__main__":
