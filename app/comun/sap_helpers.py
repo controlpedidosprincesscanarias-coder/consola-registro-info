@@ -164,8 +164,7 @@ def formatear_clave_pir(clave_pir):
     partes = [p for p in (clave_pir[0], clave_pir[1], clave_pir[2], clave_pir[3]) if p]
     return "|".join(partes) if partes else str(clave_pir)
 
-def eliminar_filas_agrupadas(ws: "openpyxl.worksheet.worksheet.Worksheet",
-                               filas) -> None:
+def eliminar_filas_agrupadas(ws, filas) -> None:
     """
     Elimina físicamente de `ws` todas las filas de `filas`, agrupando los
     índices consecutivos en rangos y llamando a ws.delete_rows(inicio,

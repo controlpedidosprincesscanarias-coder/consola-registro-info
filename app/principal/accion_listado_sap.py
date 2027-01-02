@@ -124,7 +124,6 @@ class AccionListadoSap:
         lee ARTICULOS_DALI.xlsx y construye tabla_dali, clave=codigo DALI
         normalizado (str), valor=(subfamilia, igic).
         """
-        import openpyxl
         # ── LECTURA 2: ARTICULOS_DALI.xlsx ───────────────────────────
         # Clave cruce: col A (índice 0) → Código DALI
         # Col E (índice 4) → SUBFAMILIA  → lookup en TABLA_SUBFAMILIA
@@ -232,7 +231,7 @@ class AccionListadoSap:
             return 0
 
         limpiados = 0
-        for cod_sap, candidatos in conflictos.items():
+        for candidatos in conflictos.values():
             for cod_dali, _es, fila, _desc in candidatos:
                 if cod_dali in a_borrar:
                     ws.cell(fila, 4).value = None
@@ -520,8 +519,7 @@ class AccionListadoSap:
         self.after(0, lambda: self._barra.completado(
             f"SAP actualizado — {act_dali} filas ✔"))
 
-        def _mostrar_resultado(ap=act_productos, ad=act_dali,
-                               sp=sin_productos, sd=sin_dali,
+        def _mostrar_resultado(sp=sin_productos, sd=sin_dali,
                                ssf=sin_subfam, si=sin_igic):
             # (20 nov 2026, petición de Víctor) Sin ventana «Actualización completada con advertencias»: el resumen
             # va a la consola, con el detalle que ya estaba en ella.
@@ -790,7 +788,7 @@ class AccionListadoSap:
                 messagebox.showwarning(
                     "Archivos no encontrados",
                     "❌  No se encontraron los siguientes archivos\n"
-                    f"    en la carpeta RECURSOS:\n\n"
+                    "    en la carpeta RECURSOS:\n\n"
                     + "".join(f"   • {f}\n" for f in otros) +
                     f"\n📁  Ruta buscada:\n   {recursos_path}")
             return

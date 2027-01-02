@@ -39,15 +39,6 @@ def listar(carpeta_tarifas: str) -> list:
     return salida
 
 
-def hay(carpeta_tarifas: str) -> bool:
-    """True si en TARIFAS hay al menos una tarifa [INCOMPLETO]."""
-    try:
-        with os.scandir(carpeta_tarifas) as it:
-            return any(e.is_file() and es_incompleto(e.name) for e in it)
-    except (OSError, TypeError):
-        return False
-
-
 def contar(carpeta_tarifas: str) -> int:
     """(2 dic 2026, petición de Víctor) Cuántas tarifas [INCOMPLETO] hay en TARIFAS: el número rojo del botón 4."""
     try:

@@ -237,37 +237,6 @@ def escribir_campos(ruta, cambios):
         wb.close()
 
 
-def conservar_sap_local(ruta_nuevo, tabla_sap_local):
-    """Tras descargar el catálogo de la web (que sustituye al local): los artículos que en el catálogo LOCAL tenían
-    código SAP y en el descargado no tienen ninguno conservan sus datos SAP locales. Sin LISTADO, un código SAP
-    escrito en la Consola que todavía no se haya enviado a la web («Ahora no», sin conexión) solo está en el
-    catálogo local: así no se pierde. Si los dos tienen código y no coinciden, manda la web.
-    Devuelve la lista de códigos DALI conservados."""
-    con_sap = {c: d for c, d in tabla_sap_local.items() if d.get("cod_sap")}
-    if not con_sap:
-        return []
-    wb, ws, mapa = abrir_para_editar(ruta_nuevo)
-    try:
-        conservados = []
-        c_clave, c_sap = mapa["clave"], mapa["cod_sap"]
-        for n, fila in enumerate(ws.iter_rows(min_row=CATALOGO_PRIMERA_FILA_DATOS, values_only=True),
-                                 start=CATALOGO_PRIMERA_FILA_DATOS):
-            clave = _como_numero(fila[c_clave - 1] if len(fila) >= c_clave else None)
-            local = con_sap.get(str(clave).strip())
-            if not local or (fila[c_sap - 1] if len(fila) >= c_sap else None) not in (None, ""):
-                continue
-            for campo in CATALOGO_CLAVES_SAP:
-                if campo in mapa and local.get(campo) not in (None, ""):
-                    valor = _como_numero(local[campo]) if campo == "cod_sap" else local[campo]
-                    ws.cell(row=n, column=mapa[campo]).value = valor
-            conservados.append(str(clave))
-        if conservados:
-            wb.save(ruta_nuevo)
-        return conservados
-    finally:
-        wb.close()
-
-
 # ── Paso único del LISTADO al catálogo ────────────────────────────────────────────────────────────────
 def _igual(a, b):
     na = "" if a in (None, "") else str(_como_numero(a)).strip()

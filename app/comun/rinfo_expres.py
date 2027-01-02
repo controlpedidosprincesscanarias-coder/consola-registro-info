@@ -410,22 +410,6 @@ def calcular_tramos(periodos, inicio, fin, precio):
     return {"quitar": quitar, "cambiar": cambiar, "nuevas": nuevas, "resultado": resultado}
 
 
-def huecos(resultado, desde, hasta):
-    """[(inicio, fin)] sin precio entre `desde` y `hasta` en el resultado (para avisar)."""
-    salida, cursor = [], desde
-    for a, b, _p, _t in sorted(resultado, key=lambda t: t[0]):
-        if b < cursor:
-            continue
-        if a > cursor:
-            salida.append((cursor, min(a - DIA, hasta)))
-        cursor = max(cursor, b + DIA)
-        if cursor > hasta:
-            break
-    if cursor <= hasta:
-        salida.append((cursor, hasta))
-    return [h for h in salida if h[0] <= h[1]]
-
-
 def resumen_cambios(plan):
     """Cuenta filas: {"materiales", "hoteles", "nuevas", "cambiadas", "quitadas", "bajas"}. `plan`: {(mat, centro):
     tramos}; «bajas»: material y hotel marcados para borrado."""

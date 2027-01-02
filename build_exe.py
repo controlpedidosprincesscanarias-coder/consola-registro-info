@@ -77,7 +77,7 @@ def _leer_version(base):
 def main():
     base = os.path.dirname(os.path.abspath(__file__))
     app_version = _leer_version(base)
-    exe_name = f"TARIFA_Finder"
+    exe_name = "TARIFA_Finder"
 
     script_main     = os.path.join(base, "tarifa_app.py")
     # (nov 2026, etapa 2) Los módulos viven en app/ y PyInstaller los incluye solo al seguir

@@ -292,13 +292,6 @@ def datos_proveedor_de(ruta, nombre_proveedor=None, codigo_proveedor=None):
     return {"registros": dict(elegido["registros"]), "telefono": elegido.get("telefono") or ""}
 
 
-def registros_info_de(ruta, nombre_proveedor=None, codigo_proveedor=None):
-    """(22 nov 2026, petición de Víctor) {código SAP: Registro Info} del proveedor en un Purchasing, para la columna
-    REGISTRO INFO de la TARIFA final de la Acción 3. Los números no cambian (Víctor), así que vale un Purchasing
-    antiguo. Proveedor por código o por nombre exacto; si el Purchasing solo tiene uno, ese. {} si no se encuentra."""
-    return datos_proveedor_de(ruta, nombre_proveedor, codigo_proveedor).get("registros", {})
-
-
 def rellenar_registros_info(ws, registros, fila_desde=8):
     """Escribe en la columna REGISTRO INFO (H) de la hoja de una TARIFA el Registro Info de cada fila según su código
     SAP (columna A). No toca las filas sin código SAP ni las que ya tienen uno. Devuelve cuántas ha rellenado."""

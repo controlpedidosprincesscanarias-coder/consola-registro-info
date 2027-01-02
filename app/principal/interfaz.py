@@ -25,7 +25,7 @@ from app.comun.tarifa_constants import (
 from app.comun.tarifa_core import (
     guardar_config,
     TARIFA_NAME, FOLDER_TARIFAS, FOLDER_RECURSOS,
-    buscar_tarifa, listar_xls, ConsolaLog, CanvasProgressBar, abrir_con_su_programa,
+    buscar_tarifa, listar_xls, ConsolaLog, CanvasProgressBar,
 )
 from app.comun import incompletos
 from app.comun.selector_fecha import fecha_cabecera
@@ -515,7 +515,7 @@ class InterfazApp:
             side="left", fill="x", expand=True, padx=(6, 0), pady=(1, 0))
 
     def _boton_accion(self, parent, numero, texto, icono, cmd,
-                      strip_color=C_MID, fg="white", state="normal", wip=False,
+                      strip_color=C_MID, state="normal", wip=False,
                       color=None):
         """Botón de acción con franja de color, número, icono y texto."""
         if color is not None:
@@ -566,7 +566,6 @@ class InterfazApp:
                                 fg=C_DARK,
                                 font=("Segoe UI", 7, "bold"), padx=6, pady=2)
             wip_lbl.pack(side="right", padx=6)
-            frm._wip_w = wip_lbl
 
         # Hover y click
         if enabled:
@@ -824,7 +823,7 @@ class InterfazApp:
         else:
             self.after(0, _escribir)
 
-    def _set_estado(self, encontrado, ruta="", fecha="", reset_resultado=True):
+    def _set_estado(self, encontrado, ruta="", fecha=""):
         if encontrado:
             self._lbl_estado_icon.config(fg=C_SUCCESS, text="●")
             self._lbl_estado.config(fg=C_SUCCESS,

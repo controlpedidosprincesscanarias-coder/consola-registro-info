@@ -17,7 +17,6 @@ import os
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 from unittest import mock
 
@@ -221,7 +220,7 @@ class TestPlantillaExcelYVuelta(Base):
         self.assertEqual(ws.cell(8, 2).number_format, "@")               # código del proveedor como texto
         self.assertIsNone(ws.cell(8, 7).fill.fgColor.rgb if ws.cell(8, 7).fill.fill_type else None)
         self.assertEqual(ws.cell(8, 8).fill.fgColor.rgb[-6:], "FFF2A8")   # amarillo
-        self.assertTrue(DT.es_tarifa_solo_sap(ws))
+        self.assertTrue(DT.columnas_tabla(ws)["dali"] is None)
         self.assertEqual(ws.freeze_panes, "A8")
         d = DT.leer_datos_tarifa(ruta)
         self.assertEqual(d["telefono"], "928111222")
@@ -323,7 +322,7 @@ class TestSoloSap(Base):
         ruta = os.path.join(self.tmp, "CLASICA [01-12-2026].xlsx")
         wb.save(ruta)
         ws = openpyxl.load_workbook(ruta, read_only=True, data_only=True).active
-        self.assertFalse(DT.es_tarifa_solo_sap(ws))
+        self.assertFalse(DT.columnas_tabla(ws)["dali"] is None)
         self.assertEqual(DT.materiales_tarifa(ws), [("10100001", "R-1")])
         self.assertEqual(DT.precios_tarifa(ws), ({"10100001": 2.5}, 0))
         self.assertEqual(DT.precios_nuevos(ruta, todas=True), [("90001", "10100001", 2.5)])
@@ -339,11 +338,11 @@ class TestRegistroInfo(Base):
                          h1=[h1("5300001", "10100001"), h1("5300009", "10100009", borrado="X"),
                              h1("5400001", "20200001", prov="2000456", nombre="BEBIDAS EJEMPLO SA")],
                          h3=[h3("5300001", "10100001", "0110", 1.0)])
-        self.assertEqual(PR.registros_info_de(self.ruta, "SUMINISTROS DEMO SL"),
+        self.assertEqual(PR.datos_proveedor_de(self.ruta, "SUMINISTROS DEMO SL").get("registros", {}),
                          {"10100001": "5300001", "10100009": "5300009"})
-        self.assertEqual(PR.registros_info_de(self.ruta, "otro nombre", codigo_proveedor="2000456"),
+        self.assertEqual(PR.datos_proveedor_de(self.ruta, "otro nombre", codigo_proveedor="2000456").get("registros", {}),
                          {"20200001": "5400001"})
-        self.assertEqual(PR.registros_info_de(self.ruta, "NO ESTÁ"), {})        # dos proveedores y ninguno casa
+        self.assertEqual(PR.datos_proveedor_de(self.ruta, "NO ESTÁ").get("registros", {}), {})        # dos proveedores y ninguno casa
 
     def test_rinfo_de_la_consola_sin_los_correlativos_provisionales(self):
         """(23 nov 2026, caso real) En un RINFO de la Consola los materiales nuevos llevan en la columna A un
@@ -359,7 +358,7 @@ class TestRegistroInfo(Base):
 
     def test_un_solo_proveedor_aunque_el_nombre_no_case(self):
         crear_purchasing(self.ruta, h1=[h1("5300001", "10100001")], h3=[])
-        self.assertEqual(PR.registros_info_de(self.ruta, "Suministros Demo, S.L."), {"10100001": "5300001"})
+        self.assertEqual(PR.datos_proveedor_de(self.ruta, "Suministros Demo, S.L.").get("registros", {}), {"10100001": "5300001"})
 
     def test_datos_del_proveedor_con_telefono(self):
         crear_purchasing(self.ruta, h1=[h1("5300000001", "10100001", tel="928 230 256")], h3=[])

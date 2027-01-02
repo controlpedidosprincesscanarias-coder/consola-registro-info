@@ -124,7 +124,7 @@ class GeneradorHoja2:
         saltadas_duplicado = 0
 
         saltadas_sin_tarifa = 0
-        for bloque, (cod_centro, nom_centro) in enumerate(centros):
+        for cod_centro, nom_centro in centros:
             for reg_info, material in filas_nuevas_h1:
 
                 # Normalizar clave de material para la comprobación

@@ -30,6 +30,22 @@ D = dt.date
 HOY = D(2026, 12, 1)
 
 
+def huecos(resultado, desde, hasta):
+    """[(inicio, fin)] sin precio entre `desde` y `hasta` en el resultado de RX.tramos (comprobación de las pruebas)."""
+    salida, cursor = [], desde
+    for a, b, _p, _t in sorted(resultado, key=lambda t: t[0]):
+        if b < cursor:
+            continue
+        if a > cursor:
+            salida.append((cursor, min(a - RX.DIA, hasta)))
+        cursor = max(cursor, b + RX.DIA)
+        if cursor > hasta:
+            break
+    if cursor <= hasta:
+        salida.append((cursor, hasta))
+    return [h for h in salida if h[0] <= h[1]]
+
+
 def h2(reg, mat, centro, borrado=None):
     return {1: reg, 6: centro, 10: mat, 40: borrado}
 
@@ -53,7 +69,7 @@ class Tramos(unittest.TestCase):
                          [(D(2026, 1, 1), D(2026, 11, 30), 2.35, "recortado"),
                           (D(2026, 12, 1), D(2026, 12, 31), 1.95, "nuevo"),
                           (D(2027, 1, 1), D(2027, 3, 31), 2.35, "reanuda")])
-        self.assertEqual(RX.huecos(t["resultado"], D(2026, 1, 1), D(2027, 3, 31)), [])
+        self.assertEqual(huecos(t["resultado"], D(2026, 1, 1), D(2027, 3, 31)), [])
 
     def test_corregir_un_periodo_lo_sustituye(self):
         t = RX.calcular_tramos([p(3, D(2026, 7, 1), D(2026, 12, 31), 9.0), p(4, D(2027, 1, 1), D(2027, 6, 30), 2.0)],
@@ -84,7 +100,7 @@ class Tramos(unittest.TestCase):
         t = RX.calcular_tramos(periodos, D(2026, 12, 5), D(2027, 1, 15), 0.9)
         self.assertEqual(t["cambiar"], [(3, None, D(2026, 12, 4)), (4, D(2027, 1, 16), None)])
         self.assertEqual(t["quitar"], [])
-        self.assertEqual(RX.huecos(t["resultado"], D(2026, 1, 1), D(2027, 2, 28)), [])
+        self.assertEqual(huecos(t["resultado"], D(2026, 1, 1), D(2027, 2, 28)), [])
 
 
 class FechasYPrecios(unittest.TestCase):
