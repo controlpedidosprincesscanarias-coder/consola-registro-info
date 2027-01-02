@@ -21,6 +21,11 @@ class VersionAutomatica(unittest.TestCase):
         # Petición de Víctor (23 nov 2026): tras la v10.2.100 (en borrador), la v 10.4.00.
         self.assertEqual(V.siguiente("10.4.00", ["10.2.98", "10.2.100"]), "10.4.00")
         self.assertEqual(V.siguiente("10.4.00", ["10.2.100", "10.4.00"]), "10.4.02")
+
+    def test_salto_a_10_5_00(self):
+        # (2 ene 2027) Tras la v10.4.98, la v 10.5.00 (no la 10.4.100); después, 10.5.02.
+        self.assertEqual(V.siguiente("10.5.00", ["10.4.96", "10.4.98"]), "10.5.00")
+        self.assertEqual(V.siguiente("10.5.00", ["10.4.98", "10.5.00"]), "10.5.02")
         self.assertEqual(V.siguiente("10.4.00", ["10.4.98"]), "10.4.100")
 
     def test_el_codigo_por_debajo_no_cuenta(self):

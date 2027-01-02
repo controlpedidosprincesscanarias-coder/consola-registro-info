@@ -52,6 +52,7 @@ class Versiones(unittest.TestCase):
         self.assertTrue(A.es_mas_nueva("10.2.100", "v 10.2.98"))
         self.assertTrue(A.es_mas_nueva("10.4.00", "v 10.2.100"))   # salto a la v 10.4.00 (23 nov 2026)
         self.assertFalse(A.es_mas_nueva("10.4.00", "v 10.4.0"))
+        self.assertTrue(A.es_mas_nueva("10.5.00", "v 10.4.98"))    # salto a la v 10.5.00 (2 ene 2027)
         self.assertFalse(A.es_mas_nueva("10.2.38", "v 10.2.38"))
         self.assertFalse(A.es_mas_nueva("10.2.36", "v 10.2.38"))
         self.assertFalse(A.es_mas_nueva("", "v 10.2.38"))

@@ -1514,6 +1514,12 @@ Revisión completa de la Consola (`vulture --min-confidence 60`, `ruff` con las 
 - **Pruebas:** 700 (una menos: la de `conservar_sap_local`), todas bien con `xvfb-run`; la Consola arranca sin avisos con `python -X dev`.
 - **No probado:** en Windows (compilar y abrir el `.exe`, un RINFO nuevo con duplicados para ver el aviso de la Hoja 2).
 
+## 154. Salto de versión a la v10.5.00 (2 ene 2027) — PR en GitHub
+
+- `APP_VERSION` de `tarifa_app.py` pasa a «v 10.5.00». Como es mayor que todas las Releases, la compilación siguiente a la v10.4.98 será la **v10.5.00** (no la 10.4.100), y después 10.5.02, 10.5.04… (`compilacion/version.py`, sin cambios).
+- **Pruebas:** `test_salto_a_10_5_00` (`tests/test_version.py`) y el aviso de actualización de la v10.4.98 a la v10.5.00 (`tests/test_actualizaciones.py`). Total: 701.
+- **No probado:** la compilación de la v10.5.00 (se verá en la próxima).
+
 ---
 
 ## Próximos pasos, en orden de prioridad
