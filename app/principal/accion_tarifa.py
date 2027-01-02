@@ -794,7 +794,7 @@ class AccionesTarifa:
 
                 self.consola.separador("FIN DE TRANSFORMACI\xd3N")
                 self._ruta_tarifa = None
-                self.after(0, lambda: self._set_estado(False, reset_resultado=False))
+                self.after(0, lambda: self._set_estado(False))
                 self.after(10, lambda: self._habilitar_btn_resultado(True))
 
                 # ── Mensaje resumen con duplicados ───────────
@@ -960,7 +960,7 @@ class AccionesTarifa:
                                         if not _sin_duplicados:
                                             _motivos.append("existen duplicados en el archivo")
                                         self.log_consola(
-                                            f"  ⚠ Archivo mantiene [INCOMPLETO]: "
+                                            "  ⚠ Archivo mantiene [INCOMPLETO]: "
                                             + "; ".join(_motivos), "WARN")
                             elif resp is False:
                                 # Abrir el Excel directamente

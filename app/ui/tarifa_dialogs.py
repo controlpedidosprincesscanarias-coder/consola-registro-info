@@ -717,7 +717,7 @@ class VentanaSAPFaltantes(tk.Toplevel):
 
                     _filas_a_limpiar = []
                     _dali_limpiados  = []
-                    for cod_sap, candidatos in conflictos.items():
+                    for candidatos in conflictos.values():
                         for cod_dali, es_existente, fila, _desc in candidatos:
                             if cod_dali in a_borrar:
                                 if es_existente:
@@ -883,7 +883,7 @@ class VentanaSAPFaltantes(tk.Toplevel):
 
     @property
     def filas_quitadas(self):
-        """(v10.4.36) Filas de DALI repetidos quitadas de la tarifa al guardar."""
+        """(v10.4.36) Filas de DALI repetidos quitadas de la tarifa al guardar (lo comprueban las pruebas)."""
         return self._filas_quitadas
 
     @property

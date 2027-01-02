@@ -100,7 +100,6 @@ class Ventana(unittest.TestCase):
         self.assertIs(self.root.grab_current(), otra)            # la que era modal vuelve a serlo
 
     def test_la_ventana_de_tarifas_abierta_se_cierra_y_se_aplaza(self):
-        import tkinter as tk
         from app.principal.interfaz import InterfazApp
         from app.ui.tarifa_dialogs import VentanaSeleccionXLS
         app = object.__new__(InterfazApp)

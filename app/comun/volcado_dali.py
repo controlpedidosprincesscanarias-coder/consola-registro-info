@@ -24,9 +24,6 @@ PREGUNTA = "¿Desea revisar ARTICULOS_DALI.xlsx en Excel antes de actualizar Cat
 TEXTO_REVISANDO = ("Se ha abierto ARTICULOS_DALI.xlsx en Excel. Revisa y corrige lo que necesites, guarda y "
                    "cierra Excel, y pulsa «Actualizar Catálogo Asignaciones».")
 TEXTO_SIN_REVISAR = "Pulsa «Actualizar Catálogo Asignaciones» para pasar los artículos al catálogo y a la web."
-AVISO_MAS_TARDE = ("No se ha actualizado nada: ni catalogo-dali-completo.xlsx ni Catálogo Asignaciones.\n\n"
-                   "ARTICULOS_DALI.xlsx se queda en RECURSOS. Cuando quieras, pulsa otra vez la Acción 1: "
-                   "ofrecerá usar ese archivo para actualizar.")
 
 # Estados del Excel al pulsar «Actualizar Catálogo Asignaciones»
 ABIERTO = "abierto"              # sigue abierto en Excel: no se puede leer lo guardado con seguridad

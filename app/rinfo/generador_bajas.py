@@ -255,8 +255,6 @@ class GeneradorBajas:
                 n_aj_limpiados_h1 += 1
 
         COL_AN_H2 = 40   # AN — «Organización de compras marcada para borrado» (1-based)
-        COL_AO_H2 = 41   # AO — «Nueva» de Hoja 2 (1-based) -- este SÍ es el
-                         # segmento que SAP tenía realmente eliminado.
         n_an_limpiados_h2 = 0
         if self.HOJA_2 in wb.sheetnames:
             ws_h2_limpiar = wb[self.HOJA_2]
@@ -760,7 +758,7 @@ class GeneradorBajas:
             #    la fila más reciente (mayor fecha_i) de cada grupo.
             n_j_cerradas_h3 = 0
 
-            for (mat, centro), filas in _grupos_baja.items():
+            for filas in _grupos_baja.values():
                 # Ordenar por fecha_i desc: None al final (período sin inicio conocido)
                 filas_ord = sorted(
                     filas,

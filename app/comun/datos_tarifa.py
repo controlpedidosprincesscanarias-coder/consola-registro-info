@@ -297,11 +297,6 @@ def es_codigo_material(v):
     return bool(t) and len(t) <= 20 and not any(c.isspace() for c in t)
 
 
-def es_tarifa_solo_sap(ws):
-    """True si la tabla no tiene columna CODIGO DALI (plantilla «solo SAP» de la Acción 6)."""
-    return columnas_tabla(ws)["dali"] is None
-
-
 def columnas_proveedor(ws):
     """Índices (0 = columna A) de PRECIO NUEVO y FECHA INICIO en la cabecera de la tabla (fila 7), o None."""
     nuevo = inicio = None

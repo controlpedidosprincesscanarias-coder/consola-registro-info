@@ -79,7 +79,6 @@ class VentanaRinfoExpres(tk.Toplevel):
         self._precio_hotel = {}         # (material, centro) → StringVar
         self._hotel_on = {}             # (material, centro) → BooleanVar
         self._cero = {}                 # material → StringVar: qué hacer con un precio 0 (RX.CERO_*; "" sin elegir)
-        self._periodo_elegido = None
         self._pendiente = None
         self._construir()
         if texto_inicial:
@@ -149,7 +148,7 @@ class VentanaRinfoExpres(tk.Toplevel):
         fm = tk.Frame(padre, bg=C_BG)
         fm.pack(fill="x")
         self._btn_modo = {}
-        for clave, texto, ayuda in MODOS:
+        for clave, texto, _ayuda in MODOS:
             b = tk.Radiobutton(fm, text=texto, variable=self._modo, value=clave, indicatoron=False,
                                font=FONT_BOLD, padx=10, pady=6, bg="#DCE4EF", selectcolor=C_ACCENT,
                                relief="flat", cursor="hand2", command=self._cambiar_modo)
@@ -524,7 +523,7 @@ class VentanaRinfoExpres(tk.Toplevel):
             self._agrandar()
         for w in self._frm_mats.winfo_children():
             w.destroy()
-        for mat, info in det.items():
+        for mat in det:
             self._precio.setdefault(mat, tk.StringVar())
             self._por_hotel.setdefault(mat, tk.BooleanVar(value=False))
             self._cero.setdefault(mat, tk.StringVar(value=""))
@@ -647,7 +646,6 @@ class VentanaRinfoExpres(tk.Toplevel):
     def _cambiar_modo(self):
         modo = self._modo.get()
         self._lbl_ayuda_modo.config(text=next(a for c, _t, a in MODOS if c == modo))
-        self._periodo_elegido = None
         if self._datos and self._datos.get("detalle"):
             self._aplicar_fechas(*RX.fechas_por_modo(modo, self._hoy, self._periodos_ref()))
 
@@ -779,7 +777,6 @@ class VentanaRinfoExpres(tk.Toplevel):
     def _elegir_periodo(self, periodo):
         if self._modo.get() != "corregir":
             return
-        self._periodo_elegido = periodo
         self._aplicar_fechas(*RX.fechas_por_modo("corregir", self._hoy, None, periodo))
 
     # ── Paso 3 ────────────────────────────────────────────────────────────────────────────────────────────────

@@ -113,7 +113,6 @@ class VentanaListadosSap(tk.Toplevel):
         # con `or 1` solo bajaba)
         from app.ui import rueda_raton
         rueda_raton.activar(self, canvas)
-        self._guia = guia
 
         def titulo(texto):
             tk.Label(guia, text=texto, font=FONT_BOLD, fg=C_ACCENT2, bg=C_CARD, anchor="w").pack(

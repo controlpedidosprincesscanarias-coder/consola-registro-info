@@ -12,7 +12,6 @@ import os
 import re
 from tkinter import messagebox
 import datetime as _dt_mod          # módulo completo — usado en lógica de fechas de baja
-from datetime import datetime
 import openpyxl
 from app.comun import datos_tarifa as DT  # (22 nov 2026) PRECIO NUEVO de la plantilla del proveedor
 from app.comun.catalogo_local import abrir_como_listado  # v10.2.50: catálogo con forma de LISTADO

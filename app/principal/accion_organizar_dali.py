@@ -278,7 +278,7 @@ class AccionOrganizarDali:
 
                     lineas += [
                         "",
-                        f"📁  Puede acceder al listado en:",
+                        "📁  Puede acceder al listado en:",
                         f"   {ruta}",
                     ]
 

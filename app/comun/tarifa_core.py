@@ -578,6 +578,7 @@ class CanvasProgressBar(tk.Frame):
 
     @property
     def ocupada(self):
+        """True mientras hay un trabajo en segundo plano contado (lo comprueban las pruebas)."""
         return self._ocupados > 0
 
     @_en_hilo_principal

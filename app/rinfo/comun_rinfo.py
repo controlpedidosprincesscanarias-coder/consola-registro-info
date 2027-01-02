@@ -130,7 +130,7 @@ def _postprocesar_para_sap(ruta_xlsx: str, ruta_purchasing_ref: str) -> int:
     )
     sst_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-        f'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
         f'count="{len(shared)}" uniqueCount="{len(shared)}">{sst_items}</sst>'
     ).encode("utf-8")
     new_contents["xl/sharedStrings.xml"] = sst_xml
@@ -159,9 +159,9 @@ def _postprocesar_para_sap(ruta_xlsx: str, ruta_purchasing_ref: str) -> int:
             rels_ref = rels_ref.replace(
                 "</Relationships>",
                 f'<Relationship Id="rId{nxt}" ' +
-                f'Type="http://schemas.openxmlformats.org/officeDocument/2006' +
-                f'/relationships/sharedStrings" Target="sharedStrings.xml"/>' +
-                f"</Relationships>",
+                'Type="http://schemas.openxmlformats.org/officeDocument/2006' +
+                '/relationships/sharedStrings" Target="sharedStrings.xml"/>' +
+                "</Relationships>",
             )
         new_contents["xl/_rels/workbook.xml.rels"] = rels_ref.encode("utf-8")
 
@@ -832,7 +832,7 @@ def _buscar_purchasing_compatible(nombre_proveedor: str,
 # ─────────────────────────────────────────────────────────────────────────────
 
 # (v10.4.70) La implementación está en app/comun/sap_helpers.py (una sola versión, la que prueban las pruebas).
-from app.comun.sap_helpers import eliminar_filas_agrupadas as _eliminar_filas_agrupadas  # noqa: E402
+from app.comun.sap_helpers import eliminar_filas_agrupadas as _eliminar_filas_agrupadas  # noqa: E402,F401 — la importan los generadores
 
 def _log(app_o_consola, mensaje: str, nivel: str = "INFO"):
     """

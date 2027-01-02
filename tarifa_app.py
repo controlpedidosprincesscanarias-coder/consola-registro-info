@@ -72,9 +72,6 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
         # con DPAPI y se borra la copia en claro (ver credenciales.py).
         if migrar_credenciales_dali(self.config_data):
             guardar_config(self.config_data)
-        # Memoria de sesión: una vez resuelto el aviso de catalogo-dali-completo.xlsx
-        # desactualizado (Acción 2/3), no se repregunta hasta reiniciar la app.
-        self._catalogo_verificado_sesion = False
         # Bloqueo global de catalogo-dali-completo.xlsx (2026-09-24): más de
         # una acción puede querer escribir este archivo a la vez (regenerarlo
         # tras Acciones 2/3, actualizar código proveedor al completar una

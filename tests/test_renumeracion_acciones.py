@@ -44,23 +44,23 @@ class Botones(unittest.TestCase):
 class TarifasIncompletas(unittest.TestCase):
     def test_solo_cuentan_las_tarifas_incompletas(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertFalse(incompletos.hay(d))
+            self.assertEqual(0, incompletos.contar(d))
             for nombre in ("SUMINISTROS DEMO SL [19-11-2026].xlsx",            # completa
                            "RINFO SUMINISTROS DEMO SL [INCOMPLETO] [19-11-2026].xlsx",   # RINFO: no cuenta
                            "notas [INCOMPLETO].txt"):                          # otro archivo
                 open(os.path.join(d, nombre), "w").close()
             os.mkdir(os.path.join(d, "PAPELERIA EJEMPLO [INCOMPLETO] [18-11-2026].xlsx"))  # carpeta: no cuenta
-            self.assertFalse(incompletos.hay(d))
+            self.assertEqual(0, incompletos.contar(d))
             self.assertEqual(incompletos.listar(d), [])
             open(os.path.join(d, "SUMINISTROS DEMO SL [INCOMPLETO] [19-11-2026].xlsx"), "w").close()
             open(os.path.join(d, "menaje modelo [incompleto] [17-11-2026].XLSX"), "w").close()
-            self.assertTrue(incompletos.hay(d))
+            self.assertEqual(2, incompletos.contar(d))
             self.assertEqual([a["nombre"] for a in incompletos.listar(d)],
                              ["menaje modelo [incompleto] [17-11-2026].XLSX",
                               "SUMINISTROS DEMO SL [INCOMPLETO] [19-11-2026].xlsx"])
 
     def test_sin_carpeta(self):
-        self.assertFalse(incompletos.hay(os.path.join(tempfile.gettempdir(), "no-existe-demo-123")))
+        self.assertEqual(0, incompletos.contar(os.path.join(tempfile.gettempdir(), "no-existe-demo-123")))
         self.assertEqual(incompletos.listar(""), [])
 
 

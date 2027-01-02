@@ -88,7 +88,6 @@ class VentanaVolcadoDali(tk.Toplevel):
         # Oculto (sin pack) hasta contestar a la pregunta
         self._btn_actualizar = self._boton(abajo, "⬆  Actualizar Catálogo Asignaciones", self._actualizar,
                                            principal=True)
-        self._abajo = abajo
         self._btn_cerrar = self._boton(abajo, "Cerrar sin actualizar", self._cerrar_sin_actualizar)
         self._btn_cerrar.pack(side="right", ipadx=10, ipady=4)
 

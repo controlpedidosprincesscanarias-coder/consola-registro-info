@@ -21,7 +21,6 @@ from contextlib import nullcontext
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.comun import catalogo_web as W  # noqa: E402
 from app.comun import equivalencias_tarifa as EQ  # noqa: E402
-from app.comun.sap_helpers import CATALOGO_COLUMNAS, CATALOGO_FILA_CABECERA  # noqa: E402
 from tests.test_equivalencias_web import WebFalsa, _columna, _excel  # noqa: E402
 
 try:

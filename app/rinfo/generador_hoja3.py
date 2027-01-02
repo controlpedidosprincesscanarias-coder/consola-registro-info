@@ -115,8 +115,8 @@ class GeneradorHoja3:
         saltadas_dup_h3   = 0
         idx_escritura_h3  = 0   # filas efectivamente escritas (excluye duplicados)
 
-        for idx_local, (reg_info, tipo_reg, desc_cat, org_comp,
-                         centro, material, txt_mat, grp_art) in enumerate(filas_h2_nuevas):
+        for (reg_info, tipo_reg, desc_cat, org_comp,
+                         centro, material, txt_mat, grp_art) in filas_h2_nuevas:
 
             # Normalizar clave antes del guard para poder construirla
             if material is not None:

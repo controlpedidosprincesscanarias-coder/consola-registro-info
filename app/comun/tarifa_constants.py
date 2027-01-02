@@ -79,7 +79,6 @@ FONT_BOLD    = ("Segoe UI",  9, "bold")
 FONT_LOG     = ("Consolas",  8)   # sobreescrito en runtime por ConsolaLog
 FONT_SMALL   = ("Segoe UI",  8)
 FONT_TINY    = ("Segoe UI",  7)
-FONT_SECTION = ("Segoe UI",  7, "bold")
 
 
 

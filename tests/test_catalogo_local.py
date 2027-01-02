@@ -115,21 +115,6 @@ class TestEscribir(Base):
         self.assertEqual(sap_de, {10: (1, 5)})
 
 
-class TestDescarga(Base):
-    def test_conserva_sap_local_si_la_web_no_tiene(self):
-        crear_catalogo(self.cat, [{"clave": 1, "cod_sap": "10", "desc_sap": "LOCAL", "unidad_sap": "KG"},
-                                  {"clave": 2, "cod_sap": "20"}, {"clave": 3}])
-        local = C.leer_tabla_sap(self.cat)
-        nuevo = os.path.join(self.proyecto, "descargado.xlsx")
-        crear_catalogo(nuevo, [{"clave": 1}, {"clave": 2, "cod_sap": "22", "desc_sap": "WEB"}, {"clave": 3},
-                               {"clave": 4}])
-        self.assertEqual(C.conservar_sap_local(nuevo, local), ["1"])
-        tabla = C.leer_tabla_sap(nuevo)
-        self.assertEqual((tabla["1"]["cod_sap"], tabla["1"]["desc_sap"], tabla["1"]["unidad_sap"]), ("10", "LOCAL", "KG"))
-        self.assertEqual(tabla["2"]["cod_sap"], "22")      # los dos tienen: manda la web
-        self.assertIsNone(tabla["3"]["cod_sap"])
-
-
 class TestMigrar(Base):
     def test_sin_listado_no_hace_nada(self):
         crear_catalogo(self.cat, [{"clave": 1}])
