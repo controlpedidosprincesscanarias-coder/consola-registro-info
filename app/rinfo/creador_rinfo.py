@@ -750,7 +750,9 @@ class CreadorRINFO:
         _log(self._parent,
              f"Hoja2 rellenada: {len(filas_expandidas)} filas "
              f"({len(filas_h1)} artículos × {NUM_BLOQUES} bloques) — "
-             f"centros: {codigos_str} — {matches} cruces con el catálogo.", "OK")
+             f"centros: {codigos_str} — {matches} cruces con el catálogo"
+             + (f" ({saltadas_dup_h2_cr} omitida(s) por duplicado funcional)" if saltadas_dup_h2_cr else "")
+             + ".", "OK")
 
     # ── Paso 7c: Relleno completo de Hoja 3 ──────────────────────────────────
     def _renumerar_col_k_h3(self, wb) -> None:
