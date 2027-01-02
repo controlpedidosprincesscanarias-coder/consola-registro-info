@@ -91,7 +91,7 @@ def main():
     # (nov 2026) Todo lo de assets/ se usa y va dentro del .exe: los logos y las imágenes que
     # antes estaban incrustadas en base64 en el código, y el manual de usuario con su índice para
     # «Consultar el manual» (se regeneran con docs/manuales_fuente/generar.sh).
-    ASSETS_NECESARIOS = ("logo.png", "logo.ico", "logo_dali_articulos.png", "logo_sap.png",
+    ASSETS_NECESARIOS = ("logo.png", "logo.ico", "logo_dali_articulos.png",
                          "Manual_Usuario_ConsolaRegistroInfo.pdf",
                          "manual_indice.json",
                          # (13 nov 2026) guía «Faltan los listados de SAP actualizados» (compilacion/generar_guia_sap.py)

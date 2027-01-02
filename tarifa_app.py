@@ -17,7 +17,6 @@ import threading
 
 from app.comun.tarifa_constants import (
     C_DARK, C_ACCENT, C_ACCENT2, C_ACCENT_DIM, C_BG, C_MUTED,
-    SAP_LOGO_PNG,
 )
 from app.comun.tarifa_core import (
     resource_path, poner_icono_aplicacion,
@@ -37,6 +36,7 @@ from app.comun.bloqueo_catalogo import BloqueoCatalogo
 from app.comun.tarifa_core import FOLDER_RECURSOS
 from app.principal.interfaz import InterfazApp
 from app.ui import ventana_notas_version as notas_version
+from app.ui.sello_sap import crear_sello as crear_sello_sap
 from app.principal.accion_organizar_dali import AccionOrganizarDali
 from app.principal.accion_listado_dali import AccionListadoDali
 from app.principal.accion_listado_sap import AccionListadoSap
@@ -52,7 +52,6 @@ from app.principal.accion_rinfo_expres import AccionRinfoExpres
 # DALI y Acciones 4/6 (tarifa). Aquí quedan __init__, la cabecera y el pie (usan APP_VERSION).
 class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap, CatalogoDali, AccionesTarifa,
           PublicarCatalogoWeb, AccionAsignarSap, AccionRinfoExpres, tk.Tk):
-    # SAP_LOGO_PNG (ruta de assets/logo_sap.png) centralizado en tarifa_constants.py
 
     def __init__(self):
         super().__init__()
@@ -172,24 +171,14 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
                  bg=C_DARK, fg="#6A90B8",
                  font=("Segoe UI", 9)).pack(anchor="w", pady=(1, 0))
         tk.Label(frm_titles,
-                 text="Módulo: Gestión de Tarifas  —  DALI · SAP",
+                 text="Módulo: Gestión de Tarifas  —  SAP S/4HANA Cloud · DALI",
                  bg=C_DARK, fg=C_MUTED,
                  font=("Segoe UI", 8)).pack(anchor="w", pady=(1, 0))
 
-        # ── Lado derecho: logo SAP + reloj ────────────────────────────────
-        try:
-            from PIL import Image as _Img, ImageTk as _ImgTk
-            _sap_pil = _Img.open(SAP_LOGO_PNG).resize((72, 26), _Img.LANCZOS)
-            _sap_bg  = _Img.new("RGBA", _sap_pil.size, (6, 13, 24, 255))
-            (_sap_bg.paste(_sap_pil, mask=_sap_pil.split()[3])
-             if _sap_pil.mode == "RGBA" else _sap_bg.paste(_sap_pil))
-            self._sap_header_img = _ImgTk.PhotoImage(_sap_bg)
-            tk.Label(contenido, image=self._sap_header_img,
-                     bg=C_DARK, cursor="arrow").pack(side="right", padx=(14, 0))
-        except Exception:
-            tk.Label(contenido, text="SAP", bg="#1B4F8A", fg="#FFFFFF",
-                     font=("Segoe UI", 10, "bold"), padx=8, pady=2).pack(
-                         side="right", padx=(14, 0))
+        # ── Lado derecho: sello «SAP en producción» + reloj ───────────────
+        # (v10.4.96) Desde el 1 de enero de 2027 el almacén trabaja con SAP (app/ui/sello_sap.py).
+        self._sello_sap = crear_sello_sap(contenido)
+        self._sello_sap.pack(side="right", padx=(14, 0))
 
         # Reloj en vivo
         frm_clock = tk.Frame(contenido, bg=C_DARK)

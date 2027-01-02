@@ -82,8 +82,6 @@ FONT_TINY    = ("Segoe UI",  7)
 FONT_SECTION = ("Segoe UI",  7, "bold")
 
 
-# (nov 2026) Logo SAP del panel: antes en base64 aquí; ahora en assets/logo_sap.png.
-SAP_LOGO_PNG = resource_path("assets/logo_sap.png")
 
 # ---------------------------------------------------------
 #  DICCIONARIOS SAP — Acción 1 (Organizar DALI)

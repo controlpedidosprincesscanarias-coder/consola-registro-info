@@ -22,6 +22,8 @@ import os
 # silencio y no salían nunca. Lo vigila tests/test_accion1_mensajes.py.
 from tkinter import messagebox
 
+from app.comun import articulos_faltan
+
 from app.comun import volcado_dali
 
 
@@ -79,35 +81,17 @@ class AccionOrganizarDali:
                         except Exception:
                             _info_fecha = "(no se pudo leer la fecha)"
 
-                        _faltantes = []
-                        if not os.path.exists(file1):
-                            _faltantes.append("ARTICULOS1.xls")
-                        if not os.path.exists(file2):
-                            _faltantes.append("ARTICULOS2.xls")
-                        _faltantes.append(f"(o, en su lugar, {articulos_htm.NOMBRE_HTM})")
-                        _msg_falta = "\n".join(f"   \u2022 {f}" for f in _faltantes)
-
+                        # (v10.4.96) Ventana con el estilo de la Consola en lugar del messagebox antiguo
+                        _faltan = articulos_faltan.faltantes(file1, file2, articulos_htm.NOMBRE_HTM)
                         _respuesta = [None]
 
-                        def _preguntar(r=_respuesta):
-                            r[0] = messagebox.askyesno(
-                                "Archivos ARTICULOS no encontrados",
-                                f"\u274c  No se encontraron los siguientes archivos en RECURSOS/:\n\n"
-                                f"{_msg_falta}\n\n"
-                                f"Para obtenerlos, acceda a DALI \u2192 opci\u00f3n 331,\n"
-                                f"descargue el listado con los filtros:\n\n"
-                                f"   ARTICULOS1:  C\u00f3digo, Descripci\u00f3n, Unidad,\n"
-                                f"               Naturaleza, Familia, Subfamilia\n\n"
-                                f"   ARTICULOS2:  C\u00f3digo, Descripci\u00f3n, Unidad,\n"
-                                f"               Impuesto Compra, Proveedor por Defecto,\n"
-                                f"               No permitir compra\n\n"
-                                f"\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n"
-                                f"Se ha encontrado un ARTICULOS_DALI.xlsx existente:\n\n"
-                                f"   {_info_fecha}\n\n"
-                                f"\u00bfDesea usar este archivo para actualizar el cat\u00e1logo\n"
-                                f"y Cat\u00e1logo Asignaciones?",
-                                icon="warning"
-                            )
+                        def _preguntar(r=_respuesta, fa=_faltan, fe=_info_fecha):
+                            try:
+                                from app.ui.ventana_articulos_faltan import preguntar as _preg_faltan
+                                r[0] = _preg_faltan(self, fa, recursos_path, info_fecha=fe) == "usar"
+                            except Exception as _e:  # noqa: BLE001 — sin ventana, el hilo no puede quedarse esperando
+                                self.log_consola(f"No se pudo abrir la ventana de la Acción 1: {_e}", "ERROR")
+                                r[0] = False
 
                         self.after(0, _preguntar)
                         # Esperar sin límite de tiempo a que el usuario responda el diálogo
@@ -134,43 +118,14 @@ class AccionOrganizarDali:
                             self.after(0, lambda: self._barra.reset("Cancelado"))
                             return
                     else:
-                        # No hay .xls ni ARTICULOS_DALI.xlsx → informar y explicar descarga
-                        _faltantes = []
-                        if not os.path.exists(file1):
-                            _faltantes.append("ARTICULOS1.xls")
-                        if not os.path.exists(file2):
-                            _faltantes.append("ARTICULOS2.xls")
-                        _faltantes.append(f"(o, en su lugar, {articulos_htm.NOMBRE_HTM})")
-                        _msg_falta = "\n".join(f"   \u2022 {f}" for f in _faltantes)
-                        self.after(0, lambda mf=_msg_falta: messagebox.showerror(
-                            "Archivos ARTICULOS no encontrados",
-                            f"\u274c  No se encontraron en RECURSOS/:\n\n"
-                            f"{mf}\n\n"
-                            f"Tambi\u00e9n se verific\u00f3 que no existe un\n"
-                            f"ARTICULOS_DALI.xlsx previo en RECURSOS/.\n\n"
-                            f"\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n"
-                            f"\ud83d\udce5  C\u00f3mo descargar desde DALI (opci\u00f3n 131):\n\n"
-                            f"  ARTICULOS1  \u2192  seleccione en este orden:\n"
-                            f"     1. C\u00f3digo\n"
-                            f"     2. Descripci\u00f3n\n"
-                            f"     3. Unidad\n"
-                            f"     4. Familia\n"
-                            f"     5. Subfamilia\n"
-                            f"     6. Naturaleza\n\n"
-                            f"  ARTICULOS2  \u2192  seleccione en este orden:\n"
-                            f"     1. C\u00f3digo\n"
-                            f"     2. Descripci\u00f3n\n"
-                            f"     3. Unidad\n"
-                            f"     4. Impuesto Compra\n"
-                            f"     5. Proveedor por Defecto\n"
-                            f"     6. No permitir compra\n\n"
-                            f"Guarde los archivos descargados en la carpeta:\n"
-                            f"   \ud83d\udcc1  RECURSOS/\n"
-                            f"con los nombres exactos  ARTICULOS1.xls  y  ARTICULOS2.xls.\n\n"
-                            f"Tambi\u00e9n vale  ARTICULOS.htm : el listado de DALI en informe\n"
-                            f"con las 9 columnas en un solo archivo.\n\n"
-                            f"A continuaci\u00f3n vuelva a ejecutar la Acci\u00f3n 1."
-                        ))
+                        # No hay .xls ni ARTICULOS_DALI.xlsx → explicar cómo descargarlo (v10.4.96: ventana nueva)
+                        _faltan = articulos_faltan.faltantes(file1, file2, articulos_htm.NOMBRE_HTM)
+
+                        def _explicar(fa=_faltan):
+                            from app.ui.ventana_articulos_faltan import preguntar as _preg_faltan
+                            _preg_faltan(self, fa, recursos_path)
+
+                        self.after(0, _explicar)
                         self.log_consola("Proceso cancelado: faltan ARTICULOS1/2.xls y no hay fichero previo.", "ERROR")
                         self.consola.separador("FIN ORGANIZACIÓN DALI")
                         self.after(0, lambda: self._barra.reset("Faltan archivos"))

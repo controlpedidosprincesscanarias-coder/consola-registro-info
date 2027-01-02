@@ -20,7 +20,7 @@ from app.comun.tarifa_constants import (
     C_DARK, C_MID, C_SIDEBAR, C_CARD, C_BORDER, C_HOVER,
     C_ACCENT, C_ACCENT2, C_ACCENT_DIM,
     C_TEXT_LIGHT, C_MUTED, C_SUCCESS, C_ERROR, C_WARNING,
-    C_LOG_BG, SAP_LOGO_PNG, C_N_POR_GENERAR, C_N_INCOMPLETAS, C_N_TARIFA_XLS,
+    C_LOG_BG, C_N_POR_GENERAR, C_N_INCOMPLETAS, C_N_TARIFA_XLS,
 )
 from app.comun.tarifa_core import (
     guardar_config,
@@ -373,17 +373,9 @@ class InterfazApp:
         frm_sap_inner = tk.Frame(frm_sap, bg=_SAP_BG, padx=10, pady=7)
         frm_sap_inner.pack(fill="both", expand=True)
 
-        try:
-            from PIL import Image as _Image, ImageTk as _ImageTk
-            _sap_pil = _Image.open(SAP_LOGO_PNG).resize(
-                (72, 26), _Image.LANCZOS)
-            self._sap_logo_img = _ImageTk.PhotoImage(_sap_pil)
-            _sap_icon = tk.Label(frm_sap_inner, image=self._sap_logo_img,
-                                  bg=_SAP_BG, cursor="hand2")
-        except Exception:
-            _sap_icon = tk.Label(frm_sap_inner, text="SAP",
-                                  bg=_SAP_BG, fg="#FFFFFF",
-                                  font=("Segoe UI", 11, "bold"))
+        # (v10.4.96) Sin imagen: assets/logo_sap.png estaba dañado desde que se añadió y siempre salía este texto.
+        _sap_icon = tk.Label(frm_sap_inner, text="SAP", bg="#0A6ED1", fg="#FFFFFF",
+                             font=("Segoe UI", 11, "bold"), padx=7, pady=1, cursor="hand2")
         _sap_icon.pack(side="left", padx=(6, 10))
 
         frm_sap_txt = tk.Frame(frm_sap_inner, bg=_SAP_BG)

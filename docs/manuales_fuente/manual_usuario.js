@@ -86,7 +86,8 @@ s.push(...leyenda([[1, "**Carpeta del proyecto**: la ruta y el botón 📁 para 
   [9, "**guardar log** guarda la consola en un .txt; **limpiar** la vacía."],
   [10, "**Accesos rápidos**: portal de **SAP S/4HANA**, **Crear / Actualizar Registro Info SAP** (capítulo 7) y **Manual de usuario** (abre este PDF)."],
   [11, "**Versión** instalada. Púlsala para ver las **novedades** de esa versión."],
-  [12, "**Catálogo Asignaciones**: ● en verde, conectado; en rojo, «sin conexión desde las HH:MM» (capítulo 8, «Si no se puede acceder a Catálogo Asignaciones»)."]]));
+  [12, "**Catálogo Asignaciones**: ● en verde, conectado; en rojo, «sin conexión desde las HH:MM» (capítulo 8, «Si no se puede acceder a Catálogo Asignaciones»)."],
+  [13, "**SAP en producción**: desde el **1 de enero de 2027** el almacén trabaja con **SAP** (S/4HANA Cloud), el nuevo sistema de almacén. Los Registros Info que prepara la consola se cargan en él."]]));
 s.push(...recuadro("consejo", "Copiar y pegar con el botón derecho", ["En toda la consola, como en Catálogo Asignaciones: con el **clic derecho** sobre un código, una descripción o cualquier celda con contenido, se **copia**; sobre un campo **vacío** donde se puede escribir (por ejemplo, el código SAP de la Acción 5 o los códigos del RINFO exprés), se **pega** lo copiado. Junto al ratón sale «✔ Copiado» o «✔ Pegado». Las contraseñas nunca se copian."]));
 s.push(...recuadro("consejo", "Lee la consola", ["Las líneas **WARN** (amarillas) no son errores, pero piden que revises algo: códigos SAP que faltan, duplicados, proveedores distintos… Si algo «se queda parado», mira la última línea de la consola antes de volver a pulsar."]));
 
@@ -120,7 +121,7 @@ s.push(...recuadro("nota", "Columna «Conversión DALI - SAP» (equivalencias)",
 s.push(...recuadro("nota", "Adiós al LISTADO CODIGOS DALI - SAP", ["Hasta noviembre de 2026 había además un **LISTADO CODIGOS DALI - SAP.xlsx** con casi los mismos datos. Ya no se usa: todo está en el catálogo.",
   "La primera vez que se abre la versión nueva, la consola pasa al catálogo los datos SAP del LISTADO, deja un informe con las diferencias que hubiera (**RECURSOS/paso_listado_a_catalogo_….txt**) y le cambia el nombre a «LISTADO CODIGOS DALI - SAP (antiguo, ya no se usa).xlsx». No se borra: puedes guardarlo como copia."]));
 s.push(h2("Acción 1 — Organizar artículos DALI"));
-s.push(...pasos(["Exporta de DALI el listado de artículos como **ARTICULOS.htm** (un solo archivo) o, como antes, en **ARTICULOS1.xls** y **ARTICULOS2.xls**, y déjalo en **RECURSOS**.",
+s.push(...pasos(["Exporta de DALI (opción 131) el listado de artículos como **ARTICULOS.htm**, un solo informe con **9 columnas en este orden**: Código, Descripción, Unidad, Familia, Subfamilia, Naturaleza, Impuesto Compra, Proveedor por Defecto y No permitir compra (o, como antes, en **ARTICULOS1.xls** y **ARTICULOS2.xls**), y déjalo en **RECURSOS**.",
   "Pulsa **1 · Organizar artículos DALI**. La consola lee los artículos, quita duplicados y genera **ARTICULOS_DALI.xlsx**.",
   "Si un código aparece repetido con datos distintos, te avisa y guarda el detalle en RECURSOS (INCIDENCIAS_DUPLICADOS_DALI…). Los archivos exportados de DALI se borran al terminar.",
   "Al terminar sale el resumen con la pregunta **¿Desea revisar ARTICULOS_DALI.xlsx en Excel antes de actualizar Catálogo Asignaciones?** (ver la imagen)."]));
@@ -129,6 +130,14 @@ s.push(...leyenda([[1, "Resumen de la Acción 1: artículos transferidos, códig
   [2, "**Sí, abrir el Excel**: abre ARTICULOS_DALI.xlsx para revisarlo y corregir lo que haga falta. **No**: sigue sin abrirlo."],
   [3, "El botón **Actualizar Catálogo Asignaciones** no aparece hasta que contestas. Si has abierto el Excel, **guarda y ciérralo** antes de pulsarlo: si sigue abierto, la consola te lo recuerda y espera. Al pulsarlo, pasa al catálogo los datos de DALI (descripción, unidad, familia, proveedor asignado, activo…), código a código, y envía a la web lo que haya cambiado (capítulo 8)."],
   [4, "**Cerrar sin actualizar**: no cambia ni el catálogo ni la web. ARTICULOS_DALI.xlsx se queda en RECURSOS y, la próxima vez que pulses la Acción 1 sin una descarga nueva de DALI, te ofrecerá usarlo."]]));
+s.push(p("Si pulsas la Acción 1 y en RECURSOS **no hay una descarga nueva** de DALI, sale esta ventana:"));
+s.push(...imagen("c_articulos_faltan", 14, "Acción 1 sin listado nuevo, con un ARTICULOS_DALI.xlsx anterior (datos de ejemplo)."));
+s.push(...leyenda([[1, "**Lo que falta** en RECURSOS: el informe **ARTICULOS.htm** o, como antes, ARTICULOS1.xls y ARTICULOS2.xls."],
+  [2, "**Cómo descargarlo de DALI** (opción 131): un solo informe **ARTICULOS.htm** con **9 columnas en este orden**: Código, Descripción, Unidad, Familia, Subfamilia, Naturaleza, Impuesto Compra, Proveedor por Defecto y No permitir compra."],
+  [3, "**El listado anterior**: el ARTICULOS_DALI.xlsx que ya está en RECURSOS, con la fecha en que se generó."],
+  [4, "**Usar el existente y actualizar**: sigue con ese archivo (sale el resumen de siempre, para revisarlo y actualizar Catálogo Asignaciones)."],
+  [5, "**Abrir RECURSOS** abre la carpeta para guardar ahí lo que descargues. **Cancelar** no hace nada."]]));
+s.push(p("Si tampoco hay un ARTICULOS_DALI.xlsx anterior, la misma ventana solo explica cómo descargarlo, con **Abrir RECURSOS** y **Cerrar**."));
 s.push(...recuadro("nota", "ARTICULOS.htm o ARTICULOS1/2.xls", ["Con **ARTICULOS.htm** basta un archivo: trae los mismos datos que los dos .xls. La consola comprueba que ha leído tantos artículos como dice el «Total Líneas» del informe y, si no cuadra, lo avisa en la consola.",
   "Si en RECURSOS están las dos descargas, usa **la más reciente** (y la consola dice cuál). Al terminar se borran las tres."]));
 s.push(p("Los artículos nuevos de DALI se añaden. El **código SAP**, el **código de proveedor** y el **precio** de cada artículo se conservan; si un artículo cambia de proveedor asignado, su código de proveedor y su precio se vacían y la consola lo avisa como «CASO IRREGULAR»."));
