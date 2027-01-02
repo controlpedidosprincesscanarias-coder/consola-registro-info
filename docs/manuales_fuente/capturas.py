@@ -384,8 +384,8 @@ def pasos(app):
          lambda v: [(de_clase(v, "Text"), 1, "ir"), (boton(v, "Actualizar ahora"), 2, "t"), (boton(v, "Más tarde"), 3, "t")]),
         # (v10.4.96) Acción 1 sin listado nuevo de DALI, con un ARTICULOS_DALI.xlsx anterior
         ("c_articulos_faltan", lambda: __import__("app.ui.ventana_articulos_faltan", fromlist=["x"]).VentanaArticulosFaltan(
-            app, [("ARTICULOS1.xls", "no está en RECURSOS"), ("ARTICULOS2.xls", "no está en RECURSOS"),
-                  ("ARTICULOS.htm", "o, en su lugar, el informe con las 9 columnas en un solo archivo")],
+            app, [("ARTICULOS.htm", "el informe de DALI con las 9 columnas, en un solo archivo"),
+                  ("ARTICULOS1.xls + ARTICULOS2.xls", "o, como antes, los dos listados por separado")],
             RECURSOS, info_fecha="29/12/2026  12:40", abrir=lambda r: None),
          lambda v: [(B(v, "No se encuentran").master, 1, "r"), (B(v, "Cómo descargarlo").master, 2, "r"),
                     (B(v, "Ya hay un listado").master, 3, "r"), (boton(v, "Usar el existente"), 4, "b"),

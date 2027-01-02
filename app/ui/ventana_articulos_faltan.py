@@ -74,20 +74,21 @@ class VentanaArticulosFaltan(tk.Toplevel):
             tk.Label(fila, text=f"•  {nombre}", font=FONT_BOLD, fg=C_TEXT_LIGHT, bg=C_CARD).pack(side="left")
             tk.Label(fila, text=f"  {detalle}", font=FONT_LABEL, fg=C_MUTED, bg=C_CARD).pack(side="left")
 
-        # Cómo descargarlo
+        # Cómo descargarlo (2 ene 2027: un solo informe ARTICULOS.htm con las 9 columnas, en este orden)
         como = self._tarjeta(f"📥  Cómo descargarlo de DALI (opción {AF.OPCION_DALI})", C_ACCENT)
+        tk.Label(como, text="Un solo informe, ARTICULOS.htm, con estas 9 columnas y en este orden:", font=FONT_LABEL,
+                 fg=C_TEXT_LIGHT, bg=C_CARD, anchor="w").pack(fill="x", pady=(4, 2))
         columnas = tk.Frame(como, bg=C_CARD)
-        columnas.pack(fill="x", pady=(4, 0))
-        for i, (nombre, campos) in enumerate((("ARTICULOS1.xls", AF.COLUMNAS_ARTICULOS1),
-                                              ("ARTICULOS2.xls", AF.COLUMNAS_ARTICULOS2))):
+        columnas.pack(fill="x")
+        for i, grupo in enumerate((AF.COLUMNAS_HTM[:5], AF.COLUMNAS_HTM[5:])):
             col = tk.Frame(columnas, bg=C_CARD)
-            col.pack(side="left", anchor="n", padx=(0 if i == 0 else 28, 0))
-            tk.Label(col, text=nombre, font=FONT_BOLD, fg=C_ACCENT2, bg=C_CARD, anchor="w").pack(anchor="w")
-            for n, campo in enumerate(campos, start=1):
-                tk.Label(col, text=f"{n}. {campo}", font=FONT_LABEL, fg=C_TEXT_LIGHT, bg=C_CARD,
-                         anchor="w").pack(anchor="w")
-        tk.Label(como, text="Guárdalos en RECURSOS con esos nombres exactos (o el informe ARTICULOS.htm) y vuelve "
-                            "a pulsar la Acción 1.", font=FONT_LABEL, fg=C_MUTED, bg=C_CARD, anchor="w",
+            col.pack(side="left", anchor="n", padx=(0 if i == 0 else 36, 0))
+            for n, campo in enumerate(grupo, start=1 + 5 * i):
+                tk.Label(col, text=f"{n}. {campo}", font=FONT_LABEL, fg=C_ACCENT2 if n > 6 else C_TEXT_LIGHT,
+                         bg=C_CARD, anchor="w").pack(anchor="w")
+        tk.Label(como, text="Guárdalo en RECURSOS con el nombre ARTICULOS.htm y vuelve a pulsar la Acción 1. También "
+                            "valen, como antes, ARTICULOS1.xls (columnas 1 a 6) y ARTICULOS2.xls (código, descripción, "
+                            "unidad y las columnas 7 a 9).", font=FONT_LABEL, fg=C_MUTED, bg=C_CARD, anchor="w",
                  justify="left", wraplength=600).pack(fill="x", pady=(6, 0))
 
         # El ARTICULOS_DALI.xlsx anterior, si lo hay

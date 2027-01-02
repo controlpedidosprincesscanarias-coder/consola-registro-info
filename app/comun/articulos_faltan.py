@@ -11,18 +11,18 @@ son de Víctor Alejandro Martín Andrade (VAMA).
 import os
 
 OPCION_DALI = "131"
-COLUMNAS_ARTICULOS1 = ("Código", "Descripción", "Unidad", "Familia", "Subfamilia", "Naturaleza")
-COLUMNAS_ARTICULOS2 = ("Código", "Descripción", "Unidad", "Impuesto Compra", "Proveedor por Defecto",
-                       "No permitir compra")
+# (2 ene 2027) Lo habitual es un solo archivo: el informe ARTICULOS.htm con estas 9 columnas, en este orden (las 6 de
+# ARTICULOS1 y, a continuación, las 3 propias de ARTICULOS2). Es el orden que lee app/acciones/articulos_htm.py.
+COLUMNAS_HTM = ("Código", "Descripción", "Unidad", "Familia", "Subfamilia", "Naturaleza", "Impuesto Compra",
+                "Proveedor por Defecto", "No permitir compra")
 
 
 def faltantes(ruta1, ruta2, nombre_htm):
-    """Los archivos que faltan en RECURSOS, para enseñarlos: [(nombre, descripción)]."""
-    salida = []
-    for ruta, nombre in ((ruta1, "ARTICULOS1.xls"), (ruta2, "ARTICULOS2.xls")):
-        if not os.path.exists(ruta):
-            salida.append((nombre, "no está en RECURSOS"))
-    salida.append((nombre_htm, "o, en su lugar, el informe con las 9 columnas en un solo archivo"))
+    """Lo que falta en RECURSOS, para enseñarlo: [(nombre, descripción)]. Primero el informe .htm (lo habitual) y,
+    como alternativa, los dos .xls de antes, si falta alguno."""
+    salida = [(nombre_htm, "el informe de DALI con las 9 columnas, en un solo archivo")]
+    if not (os.path.exists(ruta1) and os.path.exists(ruta2)):
+        salida.append(("ARTICULOS1.xls + ARTICULOS2.xls", "o, como antes, los dos listados por separado"))
     return salida
 
 

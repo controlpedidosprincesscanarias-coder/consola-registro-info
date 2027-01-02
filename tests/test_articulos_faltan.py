@@ -27,7 +27,13 @@ class TestTextos(unittest.TestCase):
             a1 = os.path.join(d, "ARTICULOS1.xls")
             open(a1, "w").close()
             faltan = AF.faltantes(a1, os.path.join(d, "ARTICULOS2.xls"), "ARTICULOS.htm")
-        self.assertEqual([n for n, _ in faltan], ["ARTICULOS2.xls", "ARTICULOS.htm"])
+        self.assertEqual([n for n, _ in faltan], ["ARTICULOS.htm", "ARTICULOS1.xls + ARTICULOS2.xls"])
+
+    def test_las_9_columnas_en_el_orden_que_lee_la_consola(self):
+        from app.acciones import articulos_htm
+        self.assertEqual(len(AF.COLUMNAS_HTM), len(articulos_htm.COLUMNAS))
+        self.assertEqual(AF.COLUMNAS_HTM[:6], ("Código", "Descripción", "Unidad", "Familia", "Subfamilia", "Naturaleza"))
+        self.assertEqual(AF.COLUMNAS_HTM[6:], ("Impuesto Compra", "Proveedor por Defecto", "No permitir compra"))
 
     def test_con_y_sin_listado_anterior(self):
         con = AF.textos("30/12/2026  12:45")
