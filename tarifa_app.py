@@ -17,7 +17,6 @@ import threading
 
 from app.comun.tarifa_constants import (
     C_DARK, C_ACCENT, C_ACCENT2, C_ACCENT_DIM, C_BG, C_MUTED,
-    SAP_LOGO_PNG,
 )
 from app.comun.tarifa_core import (
     resource_path, poner_icono_aplicacion,
@@ -52,7 +51,6 @@ from app.principal.accion_rinfo_expres import AccionRinfoExpres
 # DALI y Acciones 4/6 (tarifa). Aquí quedan __init__, la cabecera y el pie (usan APP_VERSION).
 class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap, CatalogoDali, AccionesTarifa,
           PublicarCatalogoWeb, AccionAsignarSap, AccionRinfoExpres, tk.Tk):
-    # SAP_LOGO_PNG (ruta de assets/logo_sap.png) centralizado en tarifa_constants.py
 
     def __init__(self):
         super().__init__()
@@ -176,20 +174,10 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
                  bg=C_DARK, fg=C_MUTED,
                  font=("Segoe UI", 8)).pack(anchor="w", pady=(1, 0))
 
-        # ── Lado derecho: logo SAP + reloj ────────────────────────────────
-        try:
-            from PIL import Image as _Img, ImageTk as _ImgTk
-            _sap_pil = _Img.open(SAP_LOGO_PNG).resize((72, 26), _Img.LANCZOS)
-            _sap_bg  = _Img.new("RGBA", _sap_pil.size, (6, 13, 24, 255))
-            (_sap_bg.paste(_sap_pil, mask=_sap_pil.split()[3])
-             if _sap_pil.mode == "RGBA" else _sap_bg.paste(_sap_pil))
-            self._sap_header_img = _ImgTk.PhotoImage(_sap_bg)
-            tk.Label(contenido, image=self._sap_header_img,
-                     bg=C_DARK, cursor="arrow").pack(side="right", padx=(14, 0))
-        except Exception:
-            tk.Label(contenido, text="SAP", bg="#1B4F8A", fg="#FFFFFF",
-                     font=("Segoe UI", 10, "bold"), padx=8, pady=2).pack(
-                         side="right", padx=(14, 0))
+        # ── Lado derecho: SAP + reloj ─────────────────────────────────────
+        # (v10.4.96) Sin imagen: assets/logo_sap.png estaba dañado desde que se añadió y siempre salía este texto.
+        tk.Label(contenido, text="SAP", bg="#1B4F8A", fg="#FFFFFF",
+                 font=("Segoe UI", 10, "bold"), padx=8, pady=2).pack(side="right", padx=(14, 0))
 
         # Reloj en vivo
         frm_clock = tk.Frame(contenido, bg=C_DARK)

@@ -73,7 +73,7 @@ Desde la etapa 2 (nov 2026) el código está en el paquete `app/`, y `tarifa_app
   - El antiguo autotest `--test` está en `tests/test_casos_limite_pir.py`.
 - `app/tarifas/transformar_tarifa.py` — transforma la tarifa del proveedor al formato de trabajo. `app/tarifas/plantilla_tarifa.py` — escribe la plantilla de revisión de precios de la Acción 6 (v10.2.94).
 - `app/acciones/organizar_dali.py` — lógica de la Acción 1, sin tkinter.
-- `assets/` (en la raíz): `logo.png`, `logo.ico`, `logo_dali_articulos.png`, `logo_sap.png`, las guías de SAP (`guia_sap_*.png`, `guia_borrar_registro_*.png`) y el manual. Todos se usan y van dentro del `.exe` (`ASSETS_NECESARIOS` en `build_exe.py`). Las imágenes van en `assets/` y se cargan con `resource_path()`; no se incrustan en base64 en el código.
+- `assets/` (en la raíz): `logo.png`, `logo.ico`, `logo_dali_articulos.png`, las guías de SAP (`guia_sap_*.png`, `guia_borrar_registro_*.png`) y el manual. Todos se usan y van dentro del `.exe` (`ASSETS_NECESARIOS` en `build_exe.py`). Las imágenes van en `assets/` y se cargan con `resource_path()`; no se incrustan en base64 en el código.
 - `tests/`.
 - **Arranque:** lo pesado (pandas) se importa dentro de la acción que lo usa, no al arrancar. No volver a importarlo arriba del todo en `tarifa_app.py`.
 - **Icono** (`assets/logo.ico`, nov 2026): corona dorada sobre un cuadrado azul marino con borde dorado, para distinguirlo del Organizador (la corona sola). Se genera con `python compilacion/generar_icono.py` a partir de `compilacion/corona_icono.png`, un tamaño a la vez para que se vea nítido a 16 y 32 px. Lo ponen en las ventanas y en la barra de tareas `poner_icono_aplicacion()` y `cargar_icono_ventana()` (`tarifa_core.py`).
