@@ -1491,6 +1491,16 @@ La Consola escribía el precio de una tarifa en el catálogo en cuanto se comple
 - **Pruebas:** `TestSoloSap` en `tests/test_plantilla_rinfo.py` (columnas por los títulos, la vuelta de la plantilla y la TARIFA de siempre), `test_plantilla_solo_sap_toma_el_dali_del_catalogo` en `tests/test_asignaciones_locales.py`, y las de la plantilla y del PRECIO NUEVO adaptadas. Total: 692.
 - **No probado:** en Windows con un Purchasing real: generar la plantilla, rellenarla como el proveedor, crear el RINFO con ella (el PRECIO NUEVO y la FECHA INICIO) y ver los precios en Catálogo Asignaciones.
 
+## 152. Cabecera «SAP en producción» y ventana nueva de la Acción 1 sin listado de DALI (2 ene 2027, próxima compilación: v10.4.96) — PR en GitHub
+
+- **Error encontrado (commit propio):** `assets/logo_sap.png` no era una imagen válida desde que se añadió (ya el base64 de antes de noviembre estaba dañado): la cabecera y el botón de SAP de los accesos rápidos siempre enseñaban el texto de reserva. Se quitan el archivo, `SAP_LOGO_PNG` y su entrada en `build_exe.py`.
+- **Cabecera:** a la derecha, el sello **«SAP EN PRODUCCIÓN»** (`app/ui/sello_sap.py`): recuadro con borde dorado, el distintivo «SAP» en el azul de SAP, un punto verde y «Nuevo sistema de almacén · desde el 01/01/2027» y «S/4HANA Cloud · Princess Hotels Canarias». Dibujado con Tk, sin imágenes. Antes del 1 de enero diría «SAP LLEGA EL 1 DE ENERO» con el punto ámbar (`textos_sello`). El subtítulo pasa a «Módulo: Gestión de Tarifas — SAP S/4HANA Cloud · DALI». En los accesos rápidos, «SAP» como distintivo azul.
+- **Acción 1 sin listado nuevo de DALI:** los dos `messagebox` antiguos (con ARTICULOS_DALI.xlsx anterior: «¿Desea usar este archivo…?»; sin él: cómo descargarlo) pasan a una ventana con el estilo de la Consola (`app/ui/ventana_articulos_faltan.py`, textos en `app/comun/articulos_faltan.py`): lo que falta, cómo descargarlo de DALI (columnas de ARTICULOS1 y ARTICULOS2), el listado anterior con su fecha y los botones «Usar el existente y actualizar», «Abrir RECURSOS» y «Cancelar» (o solo «Abrir RECURSOS» y «Cerrar» si no hay anterior). Si la ventana no se pudiera abrir, el hilo no se queda esperando (lo dice en la consola).
+- **Error corregido de paso:** el mensaje con el listado anterior decía «DALI → opción 331»; el resto de avisos de la Acción 1 dicen «opción 131», que es la buena.
+- Manual: sello (marca 13 de la ventana principal) y la ventana nueva de la Acción 1; regenerado con datos inventados (35 capturas) y copiado a `assets/`. La marca 5 de la ventana principal usa la barra de progreso si no encuentra el texto.
+- **Pruebas:** `tests/test_sello_sap.py` (textos antes y después del 1 de enero, sin imágenes, el logo dañado fuera) y `tests/test_articulos_faltan.py` (lo que falta, con y sin listado anterior, opción 131, botones de la ventana). Total: 700.
+- **No probado:** en Windows (con Segoe UI; en Linux la letra es otra y los tamaños no se notan) ni la Acción 1 real sin listado.
+
 ---
 
 ## Próximos pasos, en orden de prioridad

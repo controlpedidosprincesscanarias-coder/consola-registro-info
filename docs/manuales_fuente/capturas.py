@@ -382,6 +382,14 @@ def pasos(app):
                                                          "consulta del manual by @x in #12\n* Correcciones menores by @x in #13",
                                                          "url_exe": "", "url_sha": ""}, tarifa_app.APP_VERSION, app.log_consola),
          lambda v: [(de_clase(v, "Text"), 1, "ir"), (boton(v, "Actualizar ahora"), 2, "t"), (boton(v, "Más tarde"), 3, "t")]),
+        # (v10.4.96) Acción 1 sin listado nuevo de DALI, con un ARTICULOS_DALI.xlsx anterior
+        ("c_articulos_faltan", lambda: __import__("app.ui.ventana_articulos_faltan", fromlist=["x"]).VentanaArticulosFaltan(
+            app, [("ARTICULOS1.xls", "no está en RECURSOS"), ("ARTICULOS2.xls", "no está en RECURSOS"),
+                  ("ARTICULOS.htm", "o, en su lugar, el informe con las 9 columnas en un solo archivo")],
+            RECURSOS, info_fecha="29/12/2026  12:40", abrir=lambda r: None),
+         lambda v: [(B(v, "No se encuentran").master, 1, "r"), (B(v, "Cómo descargarlo").master, 2, "r"),
+                    (B(v, "Ya hay un listado").master, 3, "r"), (boton(v, "Usar el existente"), 4, "b"),
+                    (boton(v, "Abrir RECURSOS"), 5, "b")]),
         ("c_principal", None, marcas_principal),
     ]
     return lista
@@ -592,7 +600,7 @@ def marcas_principal(v):
         (caja_de(v, [w for w in widgets(v) if texto(w).startswith(("TARIFAS", "RECURSOS")) or "RAÍZ" in texto(w)]), 2, "r"),
         (B(v, "Crear estructura PROYECTO"), 3, "ir"),
         (B(v, "Localizar").master.master if B(v, "Localizar") else None, 4, "tr"),
-        (prog, 5, "r"),
+        (prog or getattr(v, "_barra", None), 5, "r"),   # (v10.4.96) si no sale el texto, la barra
         (caja_de(v, [B(v, "Organizar artículos DALI").master, B(v, "RINFO exprés").master]), 6, "tr"),
         (B(v, "Consultar el manual").master, 7, "tr"),
         (v.consola, 8, "ir"),
@@ -600,6 +608,7 @@ def marcas_principal(v):
         (B(v, "ACCESOS RÁPIDOS").master, 10, "t"),
         (B(v, "v 10.", n=0), 11, "l"),
         (getattr(v, "_lbl_web", None), 12, "l"),
+        (getattr(v, "_sello_sap", None), 13, "b"),   # (v10.4.96) sello «SAP en producción»
     ]
 
 
