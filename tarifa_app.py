@@ -36,6 +36,7 @@ from app.comun.bloqueo_catalogo import BloqueoCatalogo
 from app.comun.tarifa_core import FOLDER_RECURSOS
 from app.principal.interfaz import InterfazApp
 from app.ui import ventana_notas_version as notas_version
+from app.ui.sello_sap import crear_sello as crear_sello_sap
 from app.principal.accion_organizar_dali import AccionOrganizarDali
 from app.principal.accion_listado_dali import AccionListadoDali
 from app.principal.accion_listado_sap import AccionListadoSap
@@ -170,14 +171,14 @@ class App(InterfazApp, AccionOrganizarDali, AccionListadoDali, AccionListadoSap,
                  bg=C_DARK, fg="#6A90B8",
                  font=("Segoe UI", 9)).pack(anchor="w", pady=(1, 0))
         tk.Label(frm_titles,
-                 text="Módulo: Gestión de Tarifas  —  DALI · SAP",
+                 text="Módulo: Gestión de Tarifas  —  SAP S/4HANA Cloud · DALI",
                  bg=C_DARK, fg=C_MUTED,
                  font=("Segoe UI", 8)).pack(anchor="w", pady=(1, 0))
 
-        # ── Lado derecho: SAP + reloj ─────────────────────────────────────
-        # (v10.4.96) Sin imagen: assets/logo_sap.png estaba dañado desde que se añadió y siempre salía este texto.
-        tk.Label(contenido, text="SAP", bg="#1B4F8A", fg="#FFFFFF",
-                 font=("Segoe UI", 10, "bold"), padx=8, pady=2).pack(side="right", padx=(14, 0))
+        # ── Lado derecho: sello «SAP en producción» + reloj ───────────────
+        # (v10.4.96) Desde el 1 de enero de 2027 el almacén trabaja con SAP (app/ui/sello_sap.py).
+        self._sello_sap = crear_sello_sap(contenido)
+        self._sello_sap.pack(side="right", padx=(14, 0))
 
         # Reloj en vivo
         frm_clock = tk.Frame(contenido, bg=C_DARK)
