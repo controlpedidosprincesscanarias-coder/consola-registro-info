@@ -188,14 +188,14 @@ def poner_icono_aplicacion(root):
         pass
     try:
         from PIL import Image, ImageTk
-        ico = Image.open(ruta)
         imagenes = []
-        for lado in (256, 64, 48, 32, 24, 16):
-            try:
-                ico.size = (lado, lado)          # elige ese tamaño dentro del .ico
-            except (ValueError, KeyError):
-                continue
-            imagenes.append(ImageTk.PhotoImage(ico.convert("RGBA"), master=root))
+        with Image.open(ruta) as ico:            # (v10.4.98) cerrado al terminar: antes el .ico quedaba abierto
+            for lado in (256, 64, 48, 32, 24, 16):
+                try:
+                    ico.size = (lado, lado)      # elige ese tamaño dentro del .ico
+                except (ValueError, KeyError):
+                    continue
+                imagenes.append(ImageTk.PhotoImage(ico.convert("RGBA"), master=root))
         if imagenes:
             root.iconphoto(True, *imagenes)
             root._iconos_app = imagenes          # que no los borre el recolector

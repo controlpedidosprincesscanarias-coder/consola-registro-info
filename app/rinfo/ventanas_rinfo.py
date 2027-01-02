@@ -607,9 +607,9 @@ class VentanaMaterialesParaReactivar(tk.Toplevel):
     def _cargar_imagen(self, nombre, ancho_destino):
         try:
             from PIL import Image, ImageTk
-            img = Image.open(resource_path(f"assets/{nombre}"))
-            alto_destino = int(img.height * (ancho_destino / img.width))
-            img = img.resize((ancho_destino, alto_destino), Image.LANCZOS)
+            with Image.open(resource_path(f"assets/{nombre}")) as img:     # (v10.4.98) se cierra el archivo
+                alto_destino = int(img.height * (ancho_destino / img.width))
+                img = img.resize((ancho_destino, alto_destino), Image.LANCZOS)
             return ImageTk.PhotoImage(img)
         except Exception:
             return None
